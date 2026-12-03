@@ -1,0 +1,63 @@
+import { buildApp } from './app';
+import { connectDb, disconnectDb } from './config/db';
+import { loadEnv } from './config/env';
+import type { Env } from './config/env';
+import { loadEnvFile } from './config/loadEnvFile';
+import { createLogger } from './config/logger';
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+const start = async (): Promise<void> => {
+  let env: Env;
+  try {
+    loadEnvFile();
+    env = loadEnv();
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : 'Invalid environment'}\n`);
+    process.exit(1);
+  }
+
+  const logger = createLogger(env);
+  await connectDb(env, logger);
+
+  const app = buildApp({ env, logger });
+  const server = app.listen(env.port, (error?: Error) => {
+    if (error) {
+      logger.error({ errorName: error.name, code: (error as NodeJS.ErrnoException).code }, 'API failed to listen');
+      disconnectDb()
+        .catch(() => undefined)
+        .finally(() => process.exit(1));
+      return;
+    }
+    logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'API listening');
+  });
+
+  let shuttingDown = false;
+  const shutdown = (reason: string, exitCode: number): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ reason }, 'Shutting down');
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+    server.close(() => {
+      disconnectDb()
+        .catch(() => undefined)
+        .finally(() => process.exit(exitCode));
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT', 0));
+  process.on('SIGTERM', () => shutdown('SIGTERM', 0));
+  process.on('unhandledRejection', (reason) => {
+    logger.error({ errorName: reason instanceof Error ? reason.name : 'UnknownRejection' }, 'Unhandled rejection');
+    shutdown('unhandledRejection', 1);
+  });
+  process.on('uncaughtException', (error) => {
+    logger.error({ errorName: error.name }, 'Uncaught exception');
+    shutdown('uncaughtException', 1);
+  });
+};
+
+start().catch((error: unknown) => {
+  process.stderr.write(`Failed to start: ${error instanceof Error ? error.name : 'unknown error'}\n`);
+  process.exit(1);
+});
