@@ -1,0 +1,62 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import type { Express, Router } from 'express';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import type { Env } from './config/env';
+import type { Logger } from './config/logger';
+import { getAllowedOrigins } from './config/origins';
+import { createErrorHandler } from './middlewares/errorHandler';
+import { mongoSanitize } from './middlewares/mongoSanitize';
+import { notFound } from './middlewares/notFound';
+import { createRateLimiter } from './middlewares/rateLimit';
+import { sanitizeInput } from './middlewares/sanitizeInput';
+import { createVerifyOrigin } from './middlewares/verifyOrigin';
+import { createApiRouter } from './routes';
+import { createHealthRouter } from './routes/healthRoutes';
+
+type AppDeps = {
+  env: Env;
+  logger: Logger;
+  isDbReady?: () => boolean;
+  apiRouter?: Router;
+};
+
+const GLOBAL_RATE_LIMIT = { windowMs: 15 * 60 * 1000, limit: 600 };
+
+// Builds the app without opening a port or connecting to the database (testable with supertest).
+const buildApp = ({
+  env,
+  logger,
+  isDbReady = () => mongoose.connection.readyState === 1,
+  apiRouter = createApiRouter(),
+}: AppDeps): Express => {
+  const app = express();
+  const allowedOrigins = getAllowedOrigins(env);
+
+  app.set('trust proxy', env.trustProxyHops);
+
+  app.use(helmet());
+  app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+  // Health checks sit before body parsing and rate limiting so uptime monitors never get throttled.
+  app.use('/api/v1/health', createHealthRouter({ isDbReady }));
+
+  app.use(express.json({ limit: '10kb' }));
+  app.use(cookieParser());
+  app.use(mongoSanitize);
+  app.use(sanitizeInput);
+  app.use(createVerifyOrigin(allowedOrigins));
+  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
+
+  app.use('/api/v1', apiRouter);
+
+  app.use(notFound);
+  app.use(createErrorHandler({ env, logger }));
+
+  return app;
+};
+
+export { buildApp };
+export type { AppDeps };
