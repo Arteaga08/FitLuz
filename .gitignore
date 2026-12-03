@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment and secrets (only *.example files are versioned)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Build output
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Sensitive data that must never be committed (backups, exports, patient files)
+*.sql
+*.dump
+backups/
+exports/
+*.csv
+!docs/**/*.csv
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Test and tooling caches
+.vitest/
+.turbo/
+.cache/
