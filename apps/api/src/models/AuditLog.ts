@@ -34,6 +34,18 @@ auditLogSchema.pre(APPEND_ONLY_OPERATIONS, () => {
   throw new Error('AuditLog is append-only');
 });
 
+// save() writes through the native driver and skips query hooks, so block it for existing documents.
+auditLogSchema.pre('save', function () {
+  if (!this.isNew) throw new Error('AuditLog is append-only');
+});
+
+// bulkWrite also skips query hooks: only inserts are allowed.
+auditLogSchema.pre('bulkWrite', (operations) => {
+  if (operations.some((operation) => !('insertOne' in operation))) {
+    throw new Error('AuditLog is append-only');
+  }
+});
+
 const AuditLog = model('AuditLog', auditLogSchema);
 
 export { AuditLog };

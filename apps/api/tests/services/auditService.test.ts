@@ -35,6 +35,16 @@ describe('redactSnapshot', () => {
     });
   });
 
+  it('keeps dates and ObjectIds intact while still redacting sensitive keys', () => {
+    const at = new Date();
+    const id = new mongoose.Types.ObjectId();
+    const result = redactSnapshot({ at, id, n: 1, notes: 'x' }) as Record<string, unknown>;
+    expect(result.at).toBe(at);
+    expect(result.id).toBe(id);
+    expect(result.n).toBe(1);
+    expect(result).not.toHaveProperty('notes');
+  });
+
   it('passes primitives and undefined through', () => {
     expect(redactSnapshot(undefined)).toBeUndefined();
     expect(redactSnapshot('ok')).toBe('ok');
@@ -78,6 +88,24 @@ describe('AuditLog model', () => {
     await expect(AuditLog.deleteOne({ _id: entry._id })).rejects.toThrow(/append-only/);
     await expect(AuditLog.deleteMany({})).rejects.toThrow(/append-only/);
     expect(await AuditLog.countDocuments()).toBe(1);
+  });
+
+  it('rejects modifying a loaded entry through save()', async () => {
+    const entry = await AuditLog.create({ actorType: 'system', action: 'a.b', module: 'm' });
+    const loaded = await AuditLog.findById(entry._id);
+    loaded!.action = 'tampered';
+    await expect(loaded!.save()).rejects.toThrow(/append-only/);
+    expect((await AuditLog.findById(entry._id))?.action).toBe('a.b');
+  });
+
+  it('rejects bulkWrite operations other than insertOne', async () => {
+    const entry = await AuditLog.create({ actorType: 'system', action: 'a.b', module: 'm' });
+    await expect(
+      AuditLog.bulkWrite([{ updateOne: { filter: { _id: entry._id }, update: { $set: { action: 'x' } } } }]),
+    ).rejects.toThrow(/append-only/);
+    await expect(AuditLog.bulkWrite([{ deleteMany: { filter: {} } }])).rejects.toThrow(/append-only/);
+    expect(await AuditLog.countDocuments()).toBe(1);
+    expect((await AuditLog.findById(entry._id))?.action).toBe('a.b');
   });
 
   it('declares the indexes used by the audit panel', async () => {
