@@ -1,0 +1,17 @@
+{
+  "name": "app-monorepo",
+  "private": true,
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm --filter @app/shared build && pnpm --filter @app/api build",
+    "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @app/shared build && pnpm -r test",
+    "audit:prod": "pnpm audit --prod"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
