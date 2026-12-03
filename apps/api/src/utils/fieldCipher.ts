@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
-const MIN_SECRET_LENGTH = 32;
+const MIN_SECRET_LENGTH = 48;
 
 type FieldCipher = {
   encrypt: (plainText: string) => string;

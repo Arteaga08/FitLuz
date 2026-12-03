@@ -50,7 +50,9 @@ describe('createFieldCipher', () => {
     expect(() => cipher.decrypt('aa:bb:cc')).toThrow(/Malformed/);
   });
 
-  it('rejects secrets shorter than 32 characters', () => {
-    expect(() => createFieldCipher('short')).toThrow(/at least 32/);
+  it('rejects secrets shorter than 48 characters', () => {
+    expect(() => createFieldCipher('s'.repeat(47))).toThrow(/at least 48/);
+    expect(() => createFieldCipher('s'.repeat(48))).not.toThrow();
+    expect(() => createFieldCipher('short')).toThrow(/at least 48/);
   });
 });

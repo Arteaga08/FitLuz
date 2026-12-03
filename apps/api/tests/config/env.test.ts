@@ -36,9 +36,11 @@ describe('loadEnv', () => {
     );
   });
 
-  it('rejects secrets shorter than 32 characters', () => {
-    expect(() => loadEnv(validSource({ JWT_SECRET: 'short' }))).toThrow(/JWT_SECRET must be at least 32/);
-    expect(() => loadEnv(validSource({ ENCRYPTION_KEY: 'short' }))).toThrow(/ENCRYPTION_KEY must be at least 32/);
+  it('rejects secrets shorter than 48 characters', () => {
+    expect(() => loadEnv(validSource({ JWT_SECRET: 'a'.repeat(47) }))).toThrow(/JWT_SECRET must be at least 48/);
+    expect(() => loadEnv(validSource({ JWT_SECRET: 'a'.repeat(48) }))).not.toThrow();
+    expect(() => loadEnv(validSource({ JWT_SECRET: 'short' }))).toThrow(/JWT_SECRET must be at least 48/);
+    expect(() => loadEnv(validSource({ ENCRYPTION_KEY: 'short' }))).toThrow(/ENCRYPTION_KEY must be at least 48/);
   });
 
   it('never echoes secret values in the error message', () => {

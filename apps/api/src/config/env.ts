@@ -14,7 +14,7 @@ type Env = Readonly<{
 }>;
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'production', 'test'];
-const MIN_SECRET_LENGTH = 32;
+const MIN_SECRET_LENGTH = 48;
 const DB_NAME_PATTERN = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)/;
 
 const parseBoolean = (raw: string | undefined, fallback: boolean, name: string, errors: string[]): boolean => {
