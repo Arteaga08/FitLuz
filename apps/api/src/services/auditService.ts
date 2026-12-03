@@ -36,9 +36,16 @@ const REDACTED_KEYS = new Set([
   'notes',
 ]);
 
+// Dates, ObjectIds, Buffers and other class instances must pass through untouched.
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (value === null || typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
 const redactSnapshot = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(redactSnapshot);
-  if (value !== null && typeof value === 'object') {
+  if (isPlainObject(value)) {
     const result: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(value)) {
       if (!REDACTED_KEYS.has(key)) result[key] = redactSnapshot(nested);
