@@ -1,13 +1,23 @@
 import type { PatientStatus } from '@app/shared';
 import type { ConsentService } from '../services/consentService';
+import type { PatientExportService } from '../services/patientExportService';
 import type { PatientInput, PatientService } from '../services/patientService';
 import { asyncHandler } from '../utils/asyncHandler';
 import { getActor } from '../utils/requestActor';
+import { sendCsv } from '../utils/sendCsv';
 import { sendResponse } from '../utils/sendResponse';
 
-type PatientControllerDeps = { patientService: PatientService; consentService: ConsentService };
+type PatientControllerDeps = {
+  patientService: PatientService;
+  consentService: ConsentService;
+  patientExportService: PatientExportService;
+};
 
-const createPatientController = ({ patientService, consentService }: PatientControllerDeps) => ({
+const createPatientController = ({ patientService, consentService, patientExportService }: PatientControllerDeps) => ({
+  exportCsv: asyncHandler(async (req, res) => {
+    const { csv, filename } = await patientExportService.exportCsv(req.query as Record<string, unknown>, getActor(req));
+    sendCsv(res, filename, csv);
+  }),
   list: asyncHandler(async (req, res) => {
     const { items, meta } = await patientService.list(req.query as Record<string, unknown>);
     sendResponse(res, { message: 'Pacientes cargados.', data: items, meta });
