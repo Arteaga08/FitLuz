@@ -12,4 +12,14 @@ type ApiResponse<T = unknown> = {
   meta?: PaginationMeta;
 };
 
-export type { ApiResponse, PaginationMeta };
+// What the login endpoint asks the client to do next.
+type AuthNextStep = 'verify' | 'setup';
+
+// Shape returned by GET /auth/me.
+type AuthUser = {
+  id: string;
+  email: string;
+  twoFactorEnabled: boolean;
+};
+
+export type { ApiResponse, AuthNextStep, AuthUser, PaginationMeta };
