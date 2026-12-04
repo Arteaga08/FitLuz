@@ -1,9 +1,15 @@
 import { AuditLog } from '../models/AuditLog';
 import { createAdminAccountService } from '../services/adminAccountService';
 import { createAuditService } from '../services/auditService';
+import type { AuditService } from '../services/auditService';
 import { createAuthService } from '../services/authService';
+import { createConsentService } from '../services/consentService';
 import { createJwtService } from '../services/jwtService';
+import { createPatientService } from '../services/patientService';
+import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createSessionService } from '../services/sessionService';
+import { createSettingsService } from '../services/settingsService';
+import { createTagService } from '../services/tagService';
 import { createTotpService } from '../services/totpService';
 import { createFieldCipher } from '../utils/fieldCipher';
 import type { Env } from './env';
@@ -26,4 +32,32 @@ const createAuthServices = ({ env, logger }: AuthServicesDeps) => {
   return { authService, adminAccountService, audit };
 };
 
-export { createAuthServices };
+type PatientServicesDeps = {
+  env: Pick<Env, 'encryptionKey' | 'clientUrl'>;
+  logger: Pick<Logger, 'error'>;
+  audit: AuditService;
+};
+
+// Clinical data gets its own HKDF key ('clinical'): the TOTP key can never decrypt it, nor the other way round.
+const createPatientServices = ({ env, logger, audit }: PatientServicesDeps) => {
+  const settingsService = createSettingsService({ audit });
+  const tagService = createTagService({ audit });
+  const privacyNoticeService = createPrivacyNoticeService({ audit });
+  // consentService goes first: it does not depend on patientService, and patientService calls its purgeLink on delete.
+  const consentService = createConsentService({
+    audit,
+    notices: privacyNoticeService,
+    getClinicName: async () => (await settingsService.getPublicBranding()).clinicName,
+    clientUrl: env.clientUrl,
+  });
+  const patientService = createPatientService({
+    cipher: createFieldCipher(env.encryptionKey, 'clinical'),
+    audit,
+    logger,
+    currentNoticeVersion: privacyNoticeService.currentVersion,
+    onRemoved: consentService.purgeLink,
+  });
+  return { settingsService, tagService, privacyNoticeService, patientService, consentService };
+};
+
+export { createAuthServices, createPatientServices };
