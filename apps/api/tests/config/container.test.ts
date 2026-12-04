@@ -1,20 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { createAuthServices, createPatientServices } from '../../src/config/container';
+import { createAuthServices, createPatientServices, createTrackingServices } from '../../src/config/container';
 import { createLogger } from '../../src/config/logger';
 import { createTestEnv } from '../helpers/testEnv';
 
+const setup = () => {
+  const env = createTestEnv();
+  const logger = createLogger(env);
+  const { audit } = createAuthServices({ env, logger });
+  return { env, logger, audit };
+};
+
 describe('container', () => {
   it('wires the patient services with the clinical cipher and the shared audit service', () => {
-    const env = createTestEnv();
-    const logger = createLogger(env);
-    const { audit } = createAuthServices({ env, logger });
-    const services = createPatientServices({ env, logger, audit });
+    const services = createPatientServices(setup());
     expect(Object.keys(services).sort()).toEqual([
       'consentService',
+      'patientExportService',
       'patientService',
       'privacyNoticeService',
       'settingsService',
       'tagService',
     ]);
+  });
+
+  it('wires the tracking services', () => {
+    const services = createTrackingServices(setup());
+    expect(Object.keys(services).sort()).toEqual(['measurementService', 'metricDefinitionService', 'trackingReportService']);
+  });
+
+  it('accepts extra cascade steps for the patient service', () => {
+    const { measurementService } = createTrackingServices(setup());
+    const services = createPatientServices({
+      ...setup(),
+      cascades: [{ name: 'measurements', run: measurementService.purgeForPatient }],
+    });
+    expect(services.patientService).toBeDefined();
   });
 });

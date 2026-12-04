@@ -5,6 +5,7 @@ import { Consent } from '../../src/models/Consent';
 import { Patient } from '../../src/models/Patient';
 import { Tag } from '../../src/models/Tag';
 import { createPatientService } from '../../src/services/patientService';
+import type { PatientCascade } from '../../src/services/patientService';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { TEST_ACTOR, buildPatientInput, createSilentLogger, createTestAudit } from '../helpers/patientFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
@@ -14,13 +15,13 @@ useTestDatabase('patient_service_test');
 const ENCRYPTION_KEY = 'e'.repeat(48);
 const missingId = () => new Types.ObjectId().toString();
 
-const build = (noticeVersion: number | null = null, onRemoved: (patientId: string) => Promise<void> = async () => undefined) =>
+const build = (noticeVersion: number | null = null, cascades: PatientCascade[] = [], logger = createSilentLogger()) =>
   createPatientService({
     cipher: createFieldCipher(ENCRYPTION_KEY, 'clinical'),
     audit: createTestAudit(),
-    logger: createSilentLogger(),
+    logger,
     currentNoticeVersion: async () => noticeVersion,
-    onRemoved,
+    cascades,
   });
 
 describe('patientService.create', () => {
@@ -210,9 +211,9 @@ describe('patientService.remove', () => {
     expect(await Patient.countDocuments()).toBe(1);
   });
 
-  it('deletes an inactive patient, notifies the cascade hook and keeps the consent evidence', async () => {
+  it('deletes an inactive patient, runs every cascade step and keeps the consent evidence', async () => {
     const onRemoved = vi.fn(async () => undefined);
-    const s = build(null, onRemoved);
+    const s = build(null, [{ name: 'step', run: onRemoved }]);
     const created = await s.create(buildPatientInput(), TEST_ACTOR);
     await s.setStatus(created.id, 'inactive', TEST_ACTOR);
     await Consent.create({ patientId: created.id, noticeVersion: 1, noticeHash: 'a'.repeat(64), acceptedAt: new Date() });
@@ -221,6 +222,38 @@ describe('patientService.remove', () => {
     expect(onRemoved).toHaveBeenCalledWith(created.id);
     expect(await Consent.countDocuments()).toBe(1);
     expect(await AuditLog.findOne({ action: 'patient.deleted' })).toMatchObject({ targetId: created.id });
+  });
+
+  it('audits the deletion before the cascades, and a failing step does not stop the other nor the response', async () => {
+    const logger = createSilentLogger();
+    const order: string[] = [];
+    const ok = vi.fn(async () => {
+      order.push(`ok:${(await AuditLog.countDocuments({ action: 'patient.deleted' })) > 0 ? 'audited' : 'unaudited'}`);
+    });
+    const failing = vi.fn(async () => {
+      throw new Error('detalle clínico que no debe loguearse');
+    });
+    const s = build(null, [{ name: 'broken', run: failing }, { name: 'fine', run: ok }], logger);
+    const created = await s.create(buildPatientInput(), TEST_ACTOR);
+    await s.setStatus(created.id, 'inactive', TEST_ACTOR);
+    await expect(s.remove(created.id, TEST_ACTOR)).resolves.toBeUndefined();
+    expect(failing).toHaveBeenCalledWith(created.id);
+    expect(ok).toHaveBeenCalledWith(created.id);
+    expect(order).toEqual(['ok:audited']);
+    expect(logger.error).toHaveBeenCalledWith({ patientId: created.id, step: 'broken' }, expect.any(String));
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('clínico');
+    expect(await AuditLog.findOne({ action: 'patient.cascade_failed' })).toMatchObject({
+      targetId: created.id,
+      after: { steps: ['broken'] },
+    });
+  });
+
+  it('records no cascade failure when every step succeeds', async () => {
+    const s = build(null, [{ name: 'fine', run: async () => undefined }]);
+    const created = await s.create(buildPatientInput(), TEST_ACTOR);
+    await s.setStatus(created.id, 'inactive', TEST_ACTOR);
+    await s.remove(created.id, TEST_ACTOR);
+    expect(await AuditLog.countDocuments({ action: 'patient.cascade_failed' })).toBe(0);
   });
 
   it('answers 404 for a missing patient', async () => {
