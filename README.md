@@ -49,6 +49,7 @@ El servidor se niega a arrancar si falta alguna requerida o si es inválida. Los
 | `COOKIE_SECURE` | no | Default `true` fuera de desarrollo |
 | `RATE_LIMIT_ENABLED` | no | Default `true` fuera de desarrollo |
 | `TRUST_PROXY_HOPS` | no | Saltos de proxy delante de la API (default 0) |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | **sí en producción** | Fotos de ejercicios y logo. Van las tres o ninguna: con dos de tres el servidor no arranca. En desarrollo y test, vacías = almacenamiento en memoria (URLs falsas, sin subidas reales). Solo en el servidor, nunca en `NEXT_PUBLIC_*` |
 
 ## Seguridad (B0)
 
@@ -108,7 +109,7 @@ Rutas privadas (todas tras sesión, con `Cache-Control: no-store`), bajo `/api/v
 
 | Método y ruta | Guard | Qué hace |
 |---|---|---|
-| `GET /settings` · `PATCH /settings` | sesión | Singleton; se crea con valores por defecto al leer. `logo` no se puede editar |
+| `GET /settings` · `PATCH /settings` | sesión | Singleton; se crea con valores por defecto al leer. `logo` no se edita por `PATCH` (se sube con `PUT /settings/logo`, B4) |
 | `GET /tags` · `POST /tags` · `PATCH /tags/:id` · `DELETE /tags/:id` | sesión | Nombre único sin distinguir mayúsculas ni acentos. Borrar quita la etiqueta de los pacientes |
 | `GET /patients` | sesión | Lista paginada **sin** campos clínicos. Query: `page`, `limit`, `sort` (`lastName`, `createdAt`, con `-`), `search`, `status`, `tagId` |
 | `POST /patients` · `GET /patients/:id` · `PATCH /patients/:id` | sesión | Alta, detalle con clínicos descifrados y edición parcial |
@@ -152,6 +153,41 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 - **Borrar un paciente** inactivo purga sus mediciones. Si una purga falla, el borrado sigue siendo exitoso y queda `patient.cascade_failed` en la auditoría.
 - **Auditoría** (solo ids, campos y conteos): `measurement.*`, `metric_definition.*`, `export.patients_csv`, `export.measurements_csv`.
 - Los PDF del expediente y del historial llegan en B8.
+
+## Biblioteca (B4)
+
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /exercise-categories` · `POST` · `PATCH /:id` | Categorías editables (`includeArchived`); alta `{ name }`; editar `name` y `active` |
+| `GET /exercise-equipment` · `POST` · `PATCH /:id` | Equipos, misma forma y reglas que las categorías |
+| `GET /exercises` | Paginada; filtros `categoryId`, `equipmentId`, `search`, `includeArchived` |
+| `POST /exercises` · `GET /exercises/:id` · `PATCH /exercises/:id` | Alta `{ name, categoryId, equipmentId }`, detalle y edición (incluye archivar) |
+| `PUT /exercises/:id/image` · `DELETE /exercises/:id/image` | Sube o reemplaza la foto (multipart, campo `image`) · la quita. Responde con el ejercicio |
+| `GET /foods` · `POST` · `PATCH /:id` · `DELETE /:id` | Lista y autocompletar (`search`, `page`, `limit` ≤ 50) · alta · edición · borrado real |
+| `PUT /settings/logo` · `DELETE /settings/logo` | Sube o reemplaza el logo (campo `logo`) · lo quita. Responde con `SettingsDto` |
+
+- **Subidas por la API:** `multer` en memoria (un solo archivo, sin campos de texto) → verificación de los bytes reales (JPEG, PNG, WebP, GIF; el MIME declarado no basta) → SDK de Cloudinary. El navegador nunca habla con Cloudinary y las respuestas solo llevan la `url`. Ejercicio: JPG/PNG/WebP hasta 2 MB y GIF hasta 5 MB. Logo: PNG/JPG/WebP hasta 2 MB, sin SVG. Peso excesivo → 413; tipo inválido o sin archivo → 400.
+- **Límite de subidas:** 20 cada 15 min por IP, compartido entre la foto del ejercicio y el logo.
+- **Reemplazo:** se verifica que exista el registro (404 antes de subir) → se sube la nueva → se guarda → se borra la anterior (si borrar falla solo se registra un aviso con el `publicId`). Si falla la escritura, se borra la recién subida.
+- **Categorías, equipos y ejercicios se archivan, no se borran.** No se pueden crear ni mover ejercicios a una categoría o equipo archivado (400). Nombres únicos sin distinguir mayúsculas ni acentos (409).
+- **Alimentos:** borrado real (los planes guardan el nombre como texto). `foodService.saveIfMissing` queda listo para que B5 guarde solo los alimentos nuevos de una dieta; no tiene ruta HTTP.
+- **Auditoría** (solo ids, nombres de campo y conteos; nunca nombres, URLs ni `publicId`): `exercise_category.*`, `exercise_equipment.*`, `exercise.created|updated|image_updated|image_removed`, `food.*`, `settings.logo_updated|logo_removed`, `library.seeded`.
+
+### Catálogo base de prueba (`seed-defaults`)
+
+Siembra 12 categorías (grupos musculares), 8 equipos y 36 ejercicios de ejemplo, sin fotos. Es idempotente: no duplica, no pisa lo que ella editó ni revive lo que archivó, y salta los ejemplos cuyo nombre ya usa un ejercicio propio. Imprime `Listo: N categorías, N equipos y N ejercicios nuevos (N omitidos).`. No necesita Cloudinary.
+
+```bash
+# Desarrollo
+pnpm --filter @app/api seed-defaults
+
+# Producción (imagen compilada, desde /app/apps/api con las variables del servicio)
+node dist/scripts/seedDefaults.js
+```
+
+Las fotos las sube ella al crear el ejercicio: no hay banco de imágenes con licencia clara para reventa (ver `docs/TODO.md`).
 
 ## Despliegue en Railway
 

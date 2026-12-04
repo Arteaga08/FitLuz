@@ -52,7 +52,7 @@ apps/web/src/
   app/(auth)/login · app/(app)/… (layout server-side con guard contra /auth/me, noindex)
   app/consentimiento/[token] · app/aviso-de-privacidad   ← únicas rutas públicas
   components/ui (set del DASHBOARD_GUIDELINES) · components/<módulo>/ · hooks/ · lib/config.ts
-packages/shared/  enums (AppointmentStatus, MuscleGroup, Equipment, Weekday…), ApiResponse, DTOs
+packages/shared/  enums (AppointmentStatus, Weekday…), ApiResponse, DTOs
 ```
 
 La cadena de middleware es la de los estándares: helmet → cors → raw body solo para el webhook de Telegram → json(10kb) → cookieParser → mongoSanitize → sanitizeInput (xss) → verifyOrigin → rateLimit → routers (validate + protect) → notFound → errorHandler. Toda la API (salvo auth, health, consentimiento público y webhook) va detrás de `router.use(protect)`. No hay roles, porque hay una sola usuaria.
@@ -65,12 +65,13 @@ La cadena de middleware es la de los estándares: helmet → cors → raw body s
 - **Tag** (pacientes) y **CalendarLabel** (agenda): name, color.
 - **MetricDefinition**: key, label, unit, builtin|custom, active. Las métricas base viven en código (`config/tracking.ts`); en la base solo están las personalizadas.
 - **Measurement**: patientId, date, heightCmSnapshot, weightKg, bmi (calculado en el servidor, nunca desde el cliente), bodyFatPct, visceralFat, muscleMassKg, musclePct, bodyAge, tape{waist,hip,chest,arm,thigh,calf}, custom[{definitionId, value}], notes. Índice `{patientId, date}`.
-- **Exercise**: name (es), muscleGroup (enum), equipment (enum), media{type image|icon, url, publicId}, isCustom, active. Viene con un catálogo base precargado (`seed-defaults`) y ella puede agregar los suyos.
+- **ExerciseCategory** / **ExerciseEquipment** (B4): name, nameKey único, active, seedKey?. Editables por ella (reemplazan a los enums `MuscleGroup`/`Equipment`); se archivan, no se borran.
+- **Exercise**: name (es), categoryId, equipmentId, image{url, publicId}|null (sin foto se muestra el ícono de su categoría), isCustom, active. Viene con un catálogo base de prueba (`seed-defaults`, sin fotos) y ella agrega los suyos y sube sus fotos; se archivan, no se borran.
 - **Food**: name, defaultPortion: el catálogo propio para autocompletar.
 - **Plan**: patientId, title, startDate, endDate, status `draft|active|archived`, routine{baseWeek:[{weekday, title, exercises:[{exerciseId, nameSnapshot, muscleGroupSnapshot, sets, reps, load, rest, notes}]}], overrides:[{weekNumber, weekday, session}]}, diet{days:[{weekday, meals:[{name, items:[{foodName, portion}], notes}]}], notes}, copiedFromPlanId?, templateRefs?. La semana efectiva se resuelve en una función pura (`resolveWeek(plan, n)`: base + excepciones). El historial del paciente es la lista de sus planes.
 - **RoutineTemplate** / **DietTemplate**: misma forma que `routine.baseWeek` y `diet.days`. Asignar = copia profunda.
 - **CalendarEvent**: kind `appointment|task`, labelId, patientId?, title, startAt/endAt (UTC), status (cita: `pending_confirmation|confirmed|attended|cancelled|no_show`; tarea: `open|done`), feeCents?, paymentStatus `paid|pending`, paidAt, reminder{sentAt}. Las transiciones de estado se validan en el servicio (guards de estado terminal).
-- **Settings** (singleton por secciones): practitionerName, logo, defaultFeeCents, waMessageTemplate.
+- **Settings** (singleton por secciones): practitionerName, logo (editable desde B4 con `PUT|DELETE /settings/logo`; el `publicId` no sale en el DTO), defaultFeeCents, waMessageTemplate.
 - **PrivacyNotice** (versionado: versión, texto, publishedAt) · **ConsentToken** / **TelegramLinkToken** (hash del token CSPRNG, un solo uso, TTL) · **Consent** (append-only: patientId, noticeVersion, acceptedAt, ip, userAgent).
 - **AuditLog** append-only y best-effort: crear, editar o borrar expediente, plan o medición; exportar PDF; generar enlaces. Sin datos clínicos en los snapshots.
 
@@ -83,7 +84,7 @@ Fechas en UTC; cálculo y despliegue en America/Mexico_City (`date-fns-tz`). Din
 3. **Seguimiento**: alta de registro, gráficas por métrica (Recharts, siguiendo la skill `dataviz`) y comparación entre dos fechas (tabla con diferencias).
 4. **Planes**: editor de semana base, excepciones por semana y menú por día, más "Duplicar plan anterior" (crea un borrador con fechas nuevas), "Aplicar plantilla", historial y exportar a PDF con logo.
 5. **Plantillas** de rutina y de dieta.
-6. **Biblioteca de ejercicios**: filtros por grupo muscular y equipo, alta de ejercicios propios con imagen (multer con whitelist de MIME y límite de tamaño → Cloudinary) o icono.
+6. **Biblioteca de ejercicios**: filtros por grupo muscular y equipo, alta de ejercicios propios con imagen (multer en memoria con límite de tamaño y verificación de bytes reales → Cloudinary); sin imagen se muestra el ícono de su categoría.
 7. **Agenda**: FullCalendar (núcleo MIT, locale `es`) con vistas mes, semana y día; color según etiqueta y estado; alta rápida de cita o pendiente; gestión de etiquetas.
 8. **Cobros**: listado de citas con monto, filtro pagado/pendiente, marcar como pagado y saldo por paciente.
 9. **Recordatorios**: vinculación a Telegram con un deep link `t.me/<bot>?start=<token>` más un QR, y un botón de WhatsApp (`wa.me`) cuando el paciente no está vinculado.
@@ -96,7 +97,7 @@ Fechas en UTC; cálculo y despliegue en America/Mexico_City (`date-fns-tz`). Din
 
 ## Seguridad (estándares completos y adicionales por datos sensibles)
 
-Todo el checklist de `BACKEND_SECURITY_GUIDELINES.md`: JWT en cookie HttpOnly con SameSite=strict y secure configurable por env, refresh rotativo, bcrypt, **TOTP obligatorio**, login 5/15 min, Joi `stripUnknown`, sanitización NoSQL y XSS recursiva, verifyOrigin + CORS con la misma whitelist, helmet, errorHandler sin stack en producción, pino sin PII, `loadEnv` fail-fast (`JWT_SECRET` y `ENCRYPTION_KEY` de 48 caracteres o más, `TELEGRAM_*` y `CLOUDINARY_*` opcionales con degradación explícita). Además:
+Todo el checklist de `BACKEND_SECURITY_GUIDELINES.md`: JWT en cookie HttpOnly con SameSite=strict y secure configurable por env, refresh rotativo, bcrypt, **TOTP obligatorio**, login 5/15 min, Joi `stripUnknown`, sanitización NoSQL y XSS recursiva, verifyOrigin + CORS con la misma whitelist, helmet, errorHandler sin stack en producción, pino sin PII, `loadEnv` fail-fast (`JWT_SECRET` y `ENCRYPTION_KEY` de 48 caracteres o más, `TELEGRAM_*` opcionales con degradación explícita; `CLOUDINARY_*` van las tres o ninguna y son obligatorias en producción). Además:
 
 - Cifrado de campos clínicos en reposo.
 - Respuesta 404 (no 403) ante ids ajenos o inexistentes.
@@ -116,7 +117,7 @@ Cada hito entrega endpoints probados con supertest y la colección de rutas docu
 - **B2 Pacientes**: Ajustes (logo, nombre del consultorio, color principal), etiquetas, expediente con campos clínicos cifrados, búsqueda y filtros, aviso de privacidad versionado, tokens y endpoint público de consentimiento.
 - **B3 Seguimiento**: definiciones de métricas, mediciones, IMC en el servidor, endpoints de series y de comparación.
   - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se define en D1.
-- **B4 Biblioteca**: ejercicios (catálogo base precargado + uploads a Cloudinary) y alimentos guardados.
+- **B4 Biblioteca**: categorías y equipos editables, ejercicios (catálogo base de prueba + uploads a Cloudinary), alimentos guardados y subida del logo.
 - **B5 Planes y plantillas**: semana base, excepciones, `resolveWeek`, menú por día, duplicar, aplicar plantilla (copia profunda), historial.
 - **B6 Agenda y cobros**: etiquetas de calendario, eventos (citas y tareas), transiciones de estado, consulta por rango, cobros y saldo.
 - **B7 Recordatorios**: webhook de Telegram, vinculación por token, job idempotente, generador de enlace `wa.me`.

@@ -93,6 +93,13 @@ describe('libraryDefaultsService.seed', () => {
     expect(await Exercise.countDocuments()).toBe(36);
   });
 
+  it('does not place new samples in a category she archived', async () => {
+    await ExerciseCategory.create({ name: 'Pecho', seedKey: 'chest', active: false });
+    const result = await service().seed();
+    expect(result.exercises).toBe(33);
+    expect(await Exercise.countDocuments({ seedKey: { $in: ['bench-press', 'push-up'] } })).toBe(0);
+  });
+
   it('skips a sample that collides by name with her own exercise, and still seeds the rest', async () => {
     const own = await createTestExercise({ name: 'press de banca con barra' });
     const result = await service().seed();

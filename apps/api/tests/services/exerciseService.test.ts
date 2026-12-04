@@ -112,6 +112,14 @@ describe('exerciseService.update', () => {
     expect(renamed.categoryName).toBe('Pecho');
   });
 
+  it('treats the current id as unchanged even when sent in uppercase', async () => {
+    const { exercises, categories, chest, dumbbells } = await setup();
+    const created = await exercises.create({ name: 'Press', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    await categories.update(chest.id, { active: false }, TEST_ACTOR);
+    const updated = await exercises.update(created.id, { categoryId: chest.id.toUpperCase() }, TEST_ACTOR);
+    expect(updated.categoryId).toBe(chest.id);
+  });
+
   it('answers 409 when renaming onto an existing name and 404 for a missing exercise', async () => {
     const { exercises, chest, dumbbells } = await setup();
     await exercises.create({ name: 'Press', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);

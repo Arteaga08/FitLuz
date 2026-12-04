@@ -91,12 +91,12 @@ const createExerciseService = ({ audit, categories, equipment }: ExerciseService
     }
     // Moving into an archived category is refused; keeping the current (archived) one is fine.
     if (input.categoryId !== undefined) {
-      if (input.categoryId !== doc.categoryId.toString()) await categories.assertActive(input.categoryId);
+      if (input.categoryId.toLowerCase() !== doc.categoryId.toString()) await categories.assertActive(input.categoryId);
       doc.categoryId = new Types.ObjectId(input.categoryId);
       fields.push('categoryId');
     }
     if (input.equipmentId !== undefined) {
-      if (input.equipmentId !== doc.equipmentId.toString()) await equipment.assertActive(input.equipmentId);
+      if (input.equipmentId.toLowerCase() !== doc.equipmentId.toString()) await equipment.assertActive(input.equipmentId);
       doc.equipmentId = new Types.ObjectId(input.equipmentId);
       fields.push('equipmentId');
     }
