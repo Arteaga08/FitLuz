@@ -18,7 +18,7 @@ const env = createTestEnv();
 const audit = { record: vi.fn().mockResolvedValue(undefined) };
 const jwt = createJwtService({ env });
 const sessions = createSessionService({ audit });
-const totp = createTotpService({ cipher: createFieldCipher(env.encryptionKey), issuer: env.appName, audit });
+const totp = createTotpService({ cipher: createFieldCipher(env.encryptionKey, 'totp'), issuer: env.appName, audit });
 const auth = createAuthService({ jwt, sessions, totp, audit });
 
 beforeEach(() => {

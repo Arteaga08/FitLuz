@@ -20,6 +20,9 @@ const INVALID_CODE_MESSAGE = 'Ese código no es correcto. Escribe el que muestra
 const NO_PENDING_SETUP_MESSAGE = 'No hay una configuración pendiente. Vuelve a empezar desde el inicio de sesión.';
 const ALREADY_ACTIVE_MESSAGE = 'La verificación en dos pasos ya está activa.';
 
+// Binds the encrypted secret to its owner, so it cannot be copied to another user's document.
+const secretAad = (userId: string): string => `user:${userId}:twoFactor.secret`;
+
 const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.now() / 1000) }: TotpServiceDeps) => {
   // Returns the matched time step, or null when the code is wrong, malformed or already used.
   // otplib throws on codes that are not 6 digits; for us that is just a wrong code.
@@ -58,7 +61,7 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
     const result = await User.updateOne(
       { _id: userId, 'twoFactor.enabled': { $ne: true } },
       {
-        $set: { 'twoFactor.secret': cipher.encrypt(secret), 'twoFactor.enabled': false },
+        $set: { 'twoFactor.secret': cipher.encrypt(secret, secretAad(userId)), 'twoFactor.enabled': false },
         $unset: { 'twoFactor.lastTimeStep': '' },
       },
     );
@@ -72,7 +75,7 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
     const pendingSecret = user?.twoFactor?.secret;
     if (!user || !pendingSecret || user.twoFactor?.enabled) throw new AppError(NO_PENDING_SETUP_MESSAGE, 409);
 
-    const timeStep = await checkCode(cipher.decrypt(pendingSecret), code);
+    const timeStep = await checkCode(cipher.decrypt(pendingSecret, secretAad(userId)), code);
     if (timeStep === null) return failCode(userId, meta);
 
     const result = await User.updateOne(
@@ -96,7 +99,7 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
     const user = await User.findById(userId).select('+twoFactor.secret +twoFactor.lastTimeStep');
     const secret = user?.twoFactor?.enabled ? user.twoFactor.secret : undefined;
     const timeStep = secret
-      ? await checkCode(cipher.decrypt(secret), code, user?.twoFactor?.lastTimeStep ?? undefined)
+      ? await checkCode(cipher.decrypt(secret, secretAad(userId)), code, user?.twoFactor?.lastTimeStep ?? undefined)
       : null;
 
     const claimed =

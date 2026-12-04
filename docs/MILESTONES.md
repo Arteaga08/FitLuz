@@ -12,7 +12,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 |---|---|---|---|---|
 | B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
 | B1 — Auth + 2FA | A | ✅ Hecho y revisado (Tasks 1–15, 202 tests); pendiente de mergear a `main` | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
-| B2 — Pacientes, ajustes, consentimiento | A | ⏳ Pendiente | — | Decidir antes: llave derivada (KDF) y AAD del cifrado de campos |
+| B2 — Pacientes, ajustes, consentimiento | A | ⏳ Pendiente | — | Cifrado de campos ya decidido (v1 + HKDF + AAD); B2 usa el propósito `'clinical'` |
 | B3 — Seguimiento y exportaciones | A | ⏳ Pendiente | — | |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
 | B5 — Planes y plantillas | A | ⏳ Pendiente | — | |
@@ -42,7 +42,7 @@ Plan: `docs/superpowers/plans/2026-12-03-b0-foundations.md` (16 tareas, tres blo
 - Aviso inofensivo de vitest sobre `configLoader: 'native'`; opción futura: renombrar a `vitest.config.mts`.
 
 **Observaciones de seguridad abiertas (revisar antes de B2)**
-- `fieldCipher` deriva la llave con `sha256(secret)` sin sal ni KDF, sin versión en el payload y sin AAD que ate el cifrado a su campo/registro. Aceptable con `ENCRYPTION_KEY` aleatoria, pero conviene decidirlo antes de cifrar datos clínicos reales, porque cambiar el formato obliga a migrar. **B1 lo usa tal cual para el secreto TOTP** (decidido el 2026-12-03): si B2 cambia el formato, el TOTP se migra con `reset-2fa` y volver a escanear el QR. B2 decide el formato formalmente.
+- Resuelto (2026-12-03): `fieldCipher` usa payload versionado `v1:ivHex:tagHex:cipherHex`, llave por propósito con HKDF-SHA256 (`'totp' | 'clinical'` en `info`, sal fija documentada) y AAD obligatorio con formato `coleccion:id:campo`. Un payload sin `v1:` o malformado se rechaza, sin compatibilidad hacia atrás. El TOTP quedó migrado (propósito `'totp'`, AAD `user:<id>:twoFactor.secret`); en dev, quien tenga un secreto viejo corre `reset-2fa` y vuelve a escanear el QR. El propósito `'clinical'` solo existe en el tipo, para B2.
 - Resuelto: `JWT_SECRET` y `ENCRYPTION_KEY` exigen 48 caracteres como mínimo (commit `a4109bc`).
 
 ---
