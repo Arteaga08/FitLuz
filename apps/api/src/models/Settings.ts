@@ -1,0 +1,27 @@
+import { Schema, model } from 'mongoose';
+import { HEX_COLOR_PATTERN } from '../config/patients';
+
+const settingsSchema = new Schema(
+  {
+    // Fixed key + unique index = a single settings document per deployment.
+    key: { type: String, default: 'main', immutable: true, unique: true },
+    practitionerName: { type: String, default: '', trim: true, maxlength: 120 },
+    clinicName: { type: String, default: '', trim: true, maxlength: 120 },
+    primaryColor: { type: String, default: null, match: HEX_COLOR_PATTERN },
+    defaultFeeCents: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100_000_000,
+      validate: { validator: Number.isInteger, message: 'defaultFeeCents must be an integer' },
+    },
+    waMessageTemplate: { type: String, default: '', trim: true, maxlength: 500 },
+    // Read-only until B4 wires the Cloudinary upload.
+    logo: { type: String, default: null },
+  },
+  { timestamps: true },
+);
+
+const Settings = model('Settings', settingsSchema);
+
+export { Settings };

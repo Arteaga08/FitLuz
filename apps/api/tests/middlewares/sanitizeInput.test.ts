@@ -19,14 +19,30 @@ describe('sanitizeInput', () => {
       .post('/echo')
       .send({
         name: 'Ana<script>alert(1)</script>',
-        notes: [{ text: '<img src=x onerror=alert(1)>' }],
+        items: [{ label: '<img src=x onerror=alert(1)>' }],
         count: 3,
         active: true,
       });
     expect(res.body.name).not.toContain('<script>');
-    expect(res.body.notes[0].text).not.toContain('onerror');
+    expect(res.body.items[0].label).not.toContain('onerror');
     expect(res.body.count).toBe(3);
     expect(res.body.active).toBe(true);
+  });
+
+  it('keeps plain-text fields as typed (their validators reject markup instead)', async () => {
+    const res = await request(buildTestApp())
+      .post('/echo')
+      .send({ notes: 'TA <120/80 & estable', injuries: 'dolor 5 < 7', text: 'Aviso de privacidad' });
+    expect(res.body.notes).toBe('TA <120/80 & estable');
+    expect(res.body.injuries).toBe('dolor 5 < 7');
+    expect(res.body.text).toBe('Aviso de privacidad');
+  });
+
+  it('still escapes a plain-text key when it carries an object or array', async () => {
+    const res = await request(buildTestApp())
+      .post('/echo')
+      .send({ notes: [{ label: '<img src=x onerror=alert(1)>' }] });
+    expect(res.body.notes[0].label).not.toContain('onerror');
   });
 
   it('leaves credential fields untouched', async () => {

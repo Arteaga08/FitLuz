@@ -68,4 +68,15 @@ describe('errorHandler', () => {
     expect(res.status).toBe(409);
     expect(JSON.stringify(res.body)).not.toContain('+5255');
   });
+
+  it('never writes a consent token to the log', async () => {
+    const token = 'ab'.repeat(32);
+    const logger = { error: vi.fn() };
+    const app = express();
+    app.post('/public/consent/:token', (_req, _res, next) => next(new Error('boom')));
+    app.use(createErrorHandler({ env: { nodeEnv: 'production' }, logger }));
+    await request(app).post(`/public/consent/${token}`);
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(token);
+    expect(JSON.stringify(logger.error.mock.calls)).toContain('/public/consent/:token');
+  });
 });

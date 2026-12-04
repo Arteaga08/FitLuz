@@ -52,7 +52,7 @@ El servidor se niega a arrancar si falta alguna requerida o si es inválida. Los
 
 ## Seguridad (B0)
 
-Cadena de middleware: helmet → CORS con lista blanca → health → JSON (10 KB) → cookies → sanitización anti NoSQL → sanitización XSS → verificación de origen (CSRF) → rate limit global → rutas → 404 → manejador de errores.
+Cadena de middleware: helmet → CORS con lista blanca → health → verificación de origen (CSRF) → rate limit global → JSON (10 KB; 64 KB solo en `/privacy-notices`) → cookies → sanitización anti NoSQL → sanitización XSS → rutas → 404 → manejador de errores. El origen y el límite global solo miran headers e IP, por eso van antes de leer el body.
 
 - Errores en producción sin stack ni detalles internos; logs sin datos personales ni secretos.
 - Cifrado AES-256-GCM de campos (`utils/fieldCipher.ts`) y bitácora de auditoría append-only.
@@ -101,6 +101,35 @@ node dist/scripts/resetTwoFactor.js
 ```
 
 Runbook de alta: (1) poner `ADMIN_EMAIL` y `ADMIN_PASSWORD` en las variables del servicio, (2) correr `create-admin`, (3) **borrar `ADMIN_PASSWORD` de Railway**, (4) pasarle solo el correo a la usuaria: al iniciar sesión por primera vez escanea el QR con su app de autenticación. Hacer la entrega enseguida: mientras no active su 2FA, quien conozca la contraseña podría configurar su propia app. Cómo ejecutar los scripts dentro de Railway se confirma en el despliegue (P1).
+
+## Pacientes, ajustes y consentimiento (B2)
+
+Rutas privadas (todas tras sesión, con `Cache-Control: no-store`), bajo `/api/v1`:
+
+| Método y ruta | Guard | Qué hace |
+|---|---|---|
+| `GET /settings` · `PATCH /settings` | sesión | Singleton; se crea con valores por defecto al leer. `logo` no se puede editar |
+| `GET /tags` · `POST /tags` · `PATCH /tags/:id` · `DELETE /tags/:id` | sesión | Nombre único sin distinguir mayúsculas ni acentos. Borrar quita la etiqueta de los pacientes |
+| `GET /patients` | sesión | Lista paginada **sin** campos clínicos. Query: `page`, `limit`, `sort` (`lastName`, `createdAt`, con `-`), `search`, `status`, `tagId` |
+| `POST /patients` · `GET /patients/:id` · `PATCH /patients/:id` | sesión | Alta, detalle con clínicos descifrados y edición parcial |
+| `PATCH /patients/:id/status` · `DELETE /patients/:id` | sesión | Activar/inactivar · borrado definitivo (solo inactivos, si no 409) |
+| `POST /patients/:id/consent-link` · `GET /patients/:id/consents` | sesión | Genera `{ url, expiresAt }` · historial de aceptaciones |
+| `GET /privacy-notices` · `POST /privacy-notices` | sesión | Versiones (sin texto) · publicar la siguiente |
+
+Rutas públicas (`/api/v1/public`, sin sesión, límite propio de 20 peticiones cada 15 min por IP, `no-store`):
+
+| Método y ruta | Guard | Qué hace |
+|---|---|---|
+| `GET /public/privacy-notice` | límite público | Aviso vigente y nombre del consultorio |
+| `GET /public/consent/:token` | límite público | Vista previa del enlace: consultorio y aviso, nunca datos del paciente |
+| `POST /public/consent/:token` | límite público | Con `{ noticeVersion }` registra la aceptación y consume el enlace |
+
+- **Campos clínicos** (`injuries`, `allergies`, `conditions`, `notes`): AES-256-GCM con llave `'clinical'` y AAD `patient:<id>:<campo>`; solo salen en `GET /patients/:id`.
+- Un id mal formado, inexistente o ajeno responde **404**.
+- **Consentimiento:** enlace de 7 días, un solo uso, uno vigente por paciente (generar otro reemplaza al anterior); un enlace inválido, vencido o usado responde siempre el mismo 404. La aceptación guarda versión, hash del aviso, fecha, IP y navegador. Publicar un aviso nuevo deja a todos en `renewal_required`.
+- **Borrado definitivo** solo de pacientes inactivos; los `Consent` se conservan.
+- **Auditoría** (solo ids, nombres de campo y estado): `patient.*`, `tag.*`, `settings.updated`, `privacy_notice.published`, `consent.link_generated`, `consent.accepted`.
+- **Texto libre:** los campos clínicos y el texto del aviso se guardan tal cual; el validador rechaza marcado HTML (un `<` seguido de letra, `/`, `!` o `?`), pero `TA <120/80` se acepta. Aun así, el frontend debe renderizarlos como texto, nunca como HTML.
 
 ## Despliegue en Railway
 

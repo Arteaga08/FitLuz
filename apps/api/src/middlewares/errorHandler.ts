@@ -38,6 +38,9 @@ const toAppError = (error: unknown): AppError => {
   return new AppError('Algo salió mal. Intenta de nuevo.', 500, false);
 };
 
+// Consent links carry a live 64-hex token in the path: it must never reach the logs.
+const TOKEN_IN_PATH = /[a-f0-9]{64}/gi;
+
 const createErrorHandler =
   ({ env, logger }: ErrorHandlerDeps): ErrorRequestHandler =>
   (error, req, res, next) => {
@@ -47,7 +50,7 @@ const createErrorHandler =
     if (!appError.isOperational) {
       // Only the error name is logged: messages can carry personal data.
       const name = error instanceof Error ? error.name : 'UnknownError';
-      logger.error({ errorName: name, method: req.method, path: req.path }, 'Unhandled error');
+      logger.error({ errorName: name, method: req.method, path: req.path.replace(TOKEN_IN_PATH, ':token') }, 'Unhandled error');
     }
 
     const body: { status: 'error'; message: string; stack?: string } = {

@@ -87,6 +87,14 @@ describe('security chain', () => {
     expect(res.body.query).toEqual({ ok: 'yes' });
   });
 
+  it('rejects a foreign origin before reading the body', async () => {
+    const res = await request(buildTestApp({ withRoutes: true }))
+      .post('/api/v1/echo')
+      .set('Origin', 'https://evil.example')
+      .send({ pad: 'x'.repeat(11_000) });
+    expect(res.status).toBe(403);
+  });
+
   it('applies the global rate limit but never to health checks', async () => {
     const app = buildTestApp({ withRoutes: true, rateLimit: true });
     for (let i = 0; i < 650; i += 1) {

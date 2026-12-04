@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import type { Env } from './config/env';
 import type { Logger } from './config/logger';
 import { getAllowedOrigins } from './config/origins';
+import { PRIVACY_NOTICE_BODY_LIMIT } from './config/patients';
 import { createErrorHandler } from './middlewares/errorHandler';
 import { mongoSanitize } from './middlewares/mongoSanitize';
 import { notFound } from './middlewares/notFound';
@@ -43,12 +44,16 @@ const buildApp = ({
   // Health checks sit before body parsing and rate limiting so uptime monitors never get throttled.
   app.use('/api/v1/health', createHealthRouter({ isDbReady }));
 
+  // Header- and IP-based checks run before any body is read, so a rejected request never costs a parse.
+  app.use(createVerifyOrigin(allowedOrigins));
+  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
+
+  // A real privacy notice is longer than 10 kb. This parser runs first on that one route; body-parser then skips the global one.
+  app.use('/api/v1/privacy-notices', express.json({ limit: PRIVACY_NOTICE_BODY_LIMIT }));
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
   app.use(mongoSanitize);
   app.use(sanitizeInput);
-  app.use(createVerifyOrigin(allowedOrigins));
-  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
 
   app.use('/api/v1', apiRouter);
 
