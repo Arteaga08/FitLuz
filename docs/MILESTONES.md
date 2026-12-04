@@ -12,7 +12,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 |---|---|---|---|---|
 | B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
 | B1 — Auth + 2FA | A | ✅ Hecho y revisado (Tasks 1–15, 202 tests); pendiente de mergear a `main` | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
-| B2 — Pacientes, ajustes, consentimiento | A | ⏳ Pendiente | — | Cifrado de campos ya decidido (v1 + HKDF + AAD); B2 usa el propósito `'clinical'` |
+| B2 — Pacientes, ajustes, consentimiento | A | ✅ Hecho (Tasks 1–19, 384 tests); pendiente de mergear a `main` | `feat/b2-patients` | Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` |
 | B3 — Seguimiento y exportaciones | A | ⏳ Pendiente | — | |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
 | B5 — Planes y plantillas | A | ⏳ Pendiente | — | |
@@ -68,3 +68,24 @@ Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` (15 tareas, cuatro bloques;
 - Auditoría mínima de seguridad (sin correo, contraseña, código ni tokens). Librerías: `bcryptjs` 3, `jsonwebtoken` 9, `otplib` 13.
 
 **Antes de producción (P1):** confirmar `TRUST_PROXY_HOPS` con logs reales (el bloqueo es por IP) y cómo correr los scripts dentro de Railway.
+
+---
+
+## B2 — Pacientes, ajustes y consentimiento
+
+Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` (20 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b2-patients`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B2-a Base | 0–8: endurecer el saneador y el orden de middlewares · tipos compartidos · `appendOnly` · utilidades · modelos (`Settings`, `Tag`, `Patient`, `PrivacyNotice`, `Consent`, `ConsentToken`) · `clinicalCodec` · fixtures | ✅ Hecho |
+| B2-b Servicios | 9–14: `settingsService` · `tagService` · `privacyNoticeService` · `patientService` y mapper · `consentService` (carreras) · cableado en `container.ts` | ✅ Hecho |
+| B2-c HTTP | 15–18: `objectIdParam` y validators · suites de rutas en rojo · controladores, rutas y cableado | ✅ Hecho |
+| B2-d Cierre | 19–20: documentación · revisión de código y verificación final (typecheck, test, build, audit, recorrido con curl) | ✅ Hecho |
+
+**Decisiones (2026-12-03)**
+- Logo: `Settings.logo` queda `null` y es de solo lectura; la subida llega en B4 (Cloudinary), antes de los PDF de B8.
+- Borrado definitivo (ARCO) solo de pacientes inactivos; conserva los `Consent`. Los hitos siguientes suman su cascada.
+- Enlace de consentimiento: token CSPRNG, solo se guarda su hash, un solo uso, 7 días, uno vigente por paciente.
+- Aviso de privacidad: versiones inmutables publicadas por endpoint protegido (texto + SHA-256); sin aviso publicado no se generan enlaces; una versión nueva deja a todos en `renewal_required`.
+- Campos clínicos planos con límites de 800 caracteres (`injuries`, `allergies`, `conditions`) y 2000 (`notes`).
+- Texto libre guardado tal cual; el validador rechaza marcado HTML (`noMarkup`).

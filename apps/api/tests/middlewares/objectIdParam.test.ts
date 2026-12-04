@@ -24,4 +24,14 @@ describe('objectIdParam', () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ status: 'error', message: 'No encontramos ese registro.' });
   });
+
+  it('answers 404 for strings that are not 24 hex characters', async () => {
+    const res = await request(buildTestApp()).get('/items/abcdefghijkl');
+    expect(res.status).toBe(404);
+  });
+
+  it('normalizes an uppercase id to lowercase', async () => {
+    const res = await request(buildTestApp()).get('/items/64B7F0C2A1B2C3D4E5F60718');
+    expect(res.body).toEqual({ id: '64b7f0c2a1b2c3d4e5f60718' });
+  });
 });

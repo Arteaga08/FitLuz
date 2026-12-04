@@ -112,6 +112,13 @@ describe('patientService.update', () => {
     expect(entry?.after).toEqual({ fields: ['phone', 'notes'] });
   });
 
+  it('encrypts with the canonical id even when the request id is uppercase', async () => {
+    const s = build();
+    const created = await s.create(buildPatientInput(), TEST_ACTOR);
+    await s.update(created.id.toUpperCase(), { allergies: 'Nueces' }, TEST_ACTOR);
+    expect((await s.get(created.id)).allergies).toBe('Nueces');
+  });
+
   it('answers 404 for a missing patient', async () => {
     await expect(build().update(missingId(), { goal: 'x' }, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 404 });
   });

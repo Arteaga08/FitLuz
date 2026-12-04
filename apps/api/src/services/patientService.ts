@@ -108,13 +108,14 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, onR
       doc.set('tagIds', await resolveTagIds(input.tagIds));
       changed.push('tagIds');
     }
-    const { set, unset } = codec.encryptFields(id, input);
+    // The canonical id (doc.id), never the raw URL value: the AAD must match what get() decrypts with.
+    const { set, unset } = codec.encryptFields(doc.id, input);
     for (const [field, payload] of Object.entries(set)) doc.set(field, payload);
     for (const field of unset) doc.set(field, undefined);
     changed.push(...Object.keys(set), ...unset);
     await doc.save();
-    await record(actor, 'patient.updated', id, { fields: changed });
-    return toDetail(await findDetailDoc(id));
+    await record(actor, 'patient.updated', doc.id, { fields: changed });
+    return toDetail(await findDetailDoc(doc.id));
   };
 
   const setStatus = async (id: string, status: PatientStatus, actor: Actor): Promise<PatientDetail> => {
