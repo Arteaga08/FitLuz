@@ -70,14 +70,86 @@ type PublicNoticeView = {
 type ConsentLinkDto = { url: string; expiresAt: string };
 type ConsentDto = { noticeVersion: number; noticeHash: string; acceptedAt: string; ip: string | null; userAgent: string | null };
 
+type BuiltinMetricKey =
+  | 'weightKg'
+  | 'bmi'
+  | 'bodyFatPct'
+  | 'visceralFat'
+  | 'muscleMassKg'
+  | 'musclePct'
+  | 'bodyAge'
+  | 'waistCm'
+  | 'hipCm'
+  | 'chestCm'
+  | 'armCm'
+  | 'thighCm'
+  | 'calfCm';
+
+type BuiltinMetricDto = { key: BuiltinMetricKey; label: string; unit: string; computed: boolean };
+type MetricDefinitionDto = { id: string; label: string; unit: string; active: boolean };
+type MetricCatalogDto = { builtin: BuiltinMetricDto[]; custom: MetricDefinitionDto[] };
+
+type CustomValue = { definitionId: string; value: number };
+
+// What is stored (encrypted) for one measurement. bmi and heightCmSnapshot are always set by the server.
+type MeasurementValues = {
+  weightKg: number;
+  bmi: number;
+  heightCmSnapshot: number;
+  bodyFatPct?: number;
+  visceralFat?: number;
+  muscleMassKg?: number;
+  musclePct?: number;
+  bodyAge?: number;
+  waistCm?: number;
+  hipCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  calfCm?: number;
+  custom: CustomValue[];
+  notes: string;
+};
+
+type MeasurementDto = MeasurementValues & {
+  id: string;
+  patientId: string;
+  // Calendar day, YYYY-MM-DD.
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type SeriesPoint = { date: string; value: number };
+type SeriesDto = { metric: { key: string; label: string; unit: string }; points: SeriesPoint[] };
+
+type ComparisonRow = {
+  key: string;
+  label: string;
+  unit: string;
+  fromValue: number | null;
+  toValue: number | null;
+  diff: number | null;
+};
+type ComparisonDto = { from: string; to: string; rows: ComparisonRow[] };
+
 export type {
   ApiResponse,
   AuthNextStep,
   AuthUser,
+  BuiltinMetricDto,
+  BuiltinMetricKey,
   ClinicalValues,
+  ComparisonDto,
+  ComparisonRow,
   ConsentDto,
   ConsentLinkDto,
   ConsentStatus,
+  CustomValue,
+  MeasurementDto,
+  MeasurementValues,
+  MetricCatalogDto,
+  MetricDefinitionDto,
   PaginationMeta,
   PatientDetail,
   PatientSex,
@@ -86,6 +158,8 @@ export type {
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,
+  SeriesDto,
+  SeriesPoint,
   SettingsDto,
   TagDto,
 };
