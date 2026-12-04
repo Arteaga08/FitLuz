@@ -8,7 +8,10 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "create-admin": "tsx src/scripts/createAdmin.ts",
+    "reset-password": "tsx src/scripts/resetPassword.ts",
+    "reset-2fa": "tsx src/scripts/resetTwoFactor.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
