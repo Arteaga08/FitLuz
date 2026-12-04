@@ -11,3 +11,10 @@
 ## Producción (se decide antes de cargar pacientes reales)
 - [ ] Respaldos: Atlas M0 no los trae. Subir de plan o runbook de `mongodump` cifrado.
 - [ ] Revisar a mano en Atlas que los campos clínicos aparecen como `v1:…` y que no hay texto plano.
+
+## Deuda técnica menor (revisión de B2, no bloqueante)
+- [ ] `patientService.remove`: si `onRemoved` falla tras borrar al paciente, no se escribe la auditoría `patient.deleted`. Auditar primero o registrar el fallo de la purga.
+- [ ] `consentService.createLink`: dos `POST /consent-link` simultáneos del mismo paciente pueden dar un 409 genérico; reintentar el upsert una vez ante clave duplicada.
+- [ ] `consentService.preview` convierte cualquier error de base de datos en 404; solo debería hacerlo cuando no hay aviso publicado.
+- [ ] `consentService.ts` (166 líneas) y `patientService.ts` (163) pasan un poco de las ~150: extraer `createLink` y `markAccepted`.
+
