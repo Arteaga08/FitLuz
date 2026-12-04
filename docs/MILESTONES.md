@@ -10,8 +10,8 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 
 | Hito | Fase | Estado | Rama | Notas |
 |---|---|---|---|---|
-| B0 — Fundaciones y seguridad | A | 🟡 En curso: bloque B0-a hecho (Tasks 1–6) | `feat/b0-execution` | Ver detalle abajo |
-| B1 — Auth + 2FA | A | ⏳ Pendiente | — | |
+| B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
+| B1 — Auth + 2FA | A | 🟡 En planificación: plan escrito, pendiente de tu revisión | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
 | B2 — Pacientes, ajustes, consentimiento | A | ⏳ Pendiente | — | Decidir antes: llave derivada (KDF) y AAD del cifrado de campos |
 | B3 — Seguimiento y exportaciones | A | ⏳ Pendiente | — | |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
@@ -31,9 +31,9 @@ Plan: `docs/superpowers/plans/2026-12-03-b0-foundations.md` (16 tareas, tres blo
 
 | Bloque | Tareas | Estado |
 |---|---|---|
-| B0-a | 1–6: monorepo y `shared`, esqueleto de `apps/api`, AppError/asyncHandler/sendResponse, `loadEnv`, logger sin PII, cifrado AES-256-GCM | ✅ Hecho (suite: 4 archivos, 27 tests; typecheck limpio) |
-| B0-b | 7–12: sanitizers NoSQL/XSS, verifyOrigin/rateLimit/validate/notFound, errorHandler, conexión a DB, AuditLog, `buildApp` y health | ⏳ Pendiente |
-| B0-c | 13–16: `parseListQuery`, `server.ts`, `.env` de ejemplo, Dockerfile, README y verificación final (typecheck, test, build, audit, curl, Docker) | ⏳ Pendiente |
+| B0-a | 1–6: monorepo y `shared`, esqueleto de `apps/api`, AppError/asyncHandler/sendResponse, `loadEnv`, logger sin PII, cifrado AES-256-GCM | ✅ Hecho |
+| B0-b | 7–12: sanitizers NoSQL/XSS, verifyOrigin/rateLimit/validate/notFound, errorHandler, conexión a DB, AuditLog, `buildApp` y health | ✅ Hecho |
+| B0-c | 13–16: `parseListQuery`, `server.ts`, `.env` de ejemplo, Dockerfile, README y verificación final | ✅ Hecho y mergeado (`eb0d7cc`). Los conteos de tests y la verificación de la imagen Docker no se reconfirmaron al actualizar este tablero |
 
 **Decisiones y datos del entorno**
 - TypeScript 7.0.2 (el plan no fijaba versión). También: vitest 5.1.2, mongoose 9.13.1, pino 10, joi 18, Express 5.3.0, Node 22.16.
@@ -42,6 +42,29 @@ Plan: `docs/superpowers/plans/2026-12-03-b0-foundations.md` (16 tareas, tres blo
 - Aviso inofensivo de vitest sobre `configLoader: 'native'`; opción futura: renombrar a `vitest.config.mts`.
 
 **Observaciones de seguridad abiertas (revisar antes de B2)**
-- `fieldCipher` deriva la llave con `sha256(secret)` sin sal ni KDF, sin versión en el payload y sin AAD que ate el cifrado a su campo/registro. Aceptable con `ENCRYPTION_KEY` aleatoria, pero conviene decidirlo antes de cifrar datos clínicos reales, porque cambiar el formato obliga a migrar.
+- `fieldCipher` deriva la llave con `sha256(secret)` sin sal ni KDF, sin versión en el payload y sin AAD que ate el cifrado a su campo/registro. Aceptable con `ENCRYPTION_KEY` aleatoria, pero conviene decidirlo antes de cifrar datos clínicos reales, porque cambiar el formato obliga a migrar. **B1 lo usa tal cual para el secreto TOTP** (decidido el 2026-12-03): si B2 cambia el formato, el TOTP se migra con `reset-2fa` y volver a escanear el QR. B2 decide el formato formalmente.
+- Resuelto: `JWT_SECRET` y `ENCRYPTION_KEY` exigen 48 caracteres como mínimo (commit `a4109bc`).
 
-**Pendiente de B0 al cerrar:** merge a `main` tras tu revisión, y luego B1.
+---
+
+## B1 — Auth + 2FA
+
+Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` (15 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b1-auth`, creada desde `main`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B1-a Base | 1–5: dependencias, constantes y tipos compartidos · `tokenHash` y política de contraseña 🧪 · modelo `User` 🧪 · modelo `RefreshToken` · `jwtService` 🧪 | ⏳ Pendiente |
+| B1-b Servicios | 6–9: `sessionService` (rotación, reuso, tope de 30 d) 🧪 · `totpService` (anti-replay) 🧪 · `authService` 🧪 · cookies y limitador de solo fallos | ⏳ Pendiente |
+| B1-c HTTP | 10–12: guards `protect` y `requireChallenge` 🧪 · validators y suite HTTP en rojo 🧪 · controlador, rutas y cableado (suite en verde) | ⏳ Pendiente |
+| B1-d Scripts y cierre | 13–15: `adminAccountService` 🧪 · scripts `create-admin`, `reset-password`, `reset-2fa` · README y verificación final (typecheck, test, build, audit, recorrido con curl) | ⏳ Pendiente |
+
+**Decisiones (2026-12-03)**
+- Sesión: access JWT de 15 min que se renueva solo con el refresh; refresh opaco de 7 días sin usar, con tope de 30 días por familia. Rotación atómica con detección de reuso (revoca toda la familia).
+- Login en dos pasos con cookies de reto de 5 min (como BW Bikes). No se entra al CRM sin 2FA activo; el primer acceso solo permite configurarlo y activarlo.
+- Bloqueo solo por IP: 5 intentos fallidos / 15 min, compartidos entre login, código y alta del 2FA. Sin bloqueo por cuenta.
+- Sin códigos de recuperación: se recupera con `reset-2fa`.
+- Scripts leen `ADMIN_EMAIL` / `ADMIN_PASSWORD` del entorno (variables de Railway). Contraseña: mínimo 12 caracteres, al menos una mayúscula y un símbolo, máximo 72 bytes.
+- `reset-password` y `reset-2fa` suben `sessionVersion` y revocan todos los refresh: el acceso se invalida de inmediato.
+- Auditoría mínima de seguridad (sin correo, contraseña, código ni tokens). Librerías: `bcryptjs` 3, `jsonwebtoken` 9, `otplib` 13.
+
+**Antes de producción (P1):** confirmar `TRUST_PROXY_HOPS` con logs reales (el bloqueo es por IP) y cómo correr los scripts dentro de Railway.
