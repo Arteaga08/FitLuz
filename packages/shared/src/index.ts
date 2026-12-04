@@ -38,6 +38,25 @@ type SettingsDto = {
   logo: string | null;
 };
 
+// Categories (muscle groups) and equipment share one shape: both are lists the practitioner edits.
+// isCustom is false for the ones created by seed-defaults.
+type LibraryTermDto = { id: string; name: string; active: boolean; isCustom: boolean };
+
+type ExerciseDto = {
+  id: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  equipmentId: string;
+  equipmentName: string;
+  // Public URL of the photo; the storage public id never leaves the server.
+  imageUrl: string | null;
+  isCustom: boolean;
+  active: boolean;
+};
+
+type FoodDto = { id: string; name: string; defaultPortion: string };
+
 type PatientSummary = {
   id: string;
   firstName: string;
@@ -146,6 +165,9 @@ export type {
   ConsentLinkDto,
   ConsentStatus,
   CustomValue,
+  ExerciseDto,
+  FoodDto,
+  LibraryTermDto,
   MeasurementDto,
   MeasurementValues,
   MetricCatalogDto,

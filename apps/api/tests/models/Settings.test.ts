@@ -23,4 +23,13 @@ describe('Settings model', () => {
     await expect(Settings.create({ defaultFeeCents: 10.5 })).rejects.toThrow();
     await expect(Settings.create({ primaryColor: 'blue' })).rejects.toThrow();
   });
+
+  it('keeps the logo storage id out of normal queries', async () => {
+    await Settings.create({ logo: 'https://x.test/logo.png', logoPublicId: 'branding/logo' });
+    const normal = await Settings.findOne({ key: 'main' });
+    expect(normal?.logo).toBe('https://x.test/logo.png');
+    expect(normal?.logoPublicId).toBeUndefined();
+    const explicit = await Settings.findOne({ key: 'main' }).select('+logoPublicId');
+    expect(explicit?.logoPublicId).toBe('branding/logo');
+  });
 });
