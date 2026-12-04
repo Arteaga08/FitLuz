@@ -30,7 +30,7 @@ const buildApp = ({
   env,
   logger,
   isDbReady = () => mongoose.connection.readyState === 1,
-  apiRouter = createApiRouter(),
+  apiRouter = createApiRouter({ env, logger }),
 }: AppDeps): Express => {
   const app = express();
   const allowedOrigins = getAllowedOrigins(env);

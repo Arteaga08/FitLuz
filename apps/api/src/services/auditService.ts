@@ -67,5 +67,7 @@ const createAuditService = ({ write, logger }: AuditServiceDeps) => {
   return { record };
 };
 
+type AuditService = ReturnType<typeof createAuditService>;
+
 export { createAuditService, redactSnapshot };
-export type { AuditEntry };
+export type { AuditEntry, AuditService };
