@@ -1,4 +1,6 @@
 type CsvCell = string | number | null | undefined;
+// What an export service hands to the controller: the file content and a filename without personal data.
+type CsvFile = { csv: string; filename: string };
 
 const BOM = '﻿';
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -18,4 +20,4 @@ const toCsv = (headers: readonly string[], rows: readonly (readonly CsvCell[])[]
   BOM + toLine(headers) + rows.map(toLine).join('');
 
 export { toCsv };
-export type { CsvCell };
+export type { CsvCell, CsvFile };
