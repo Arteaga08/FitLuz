@@ -20,7 +20,7 @@ const createAuthServices = ({ env, logger }: AuthServicesDeps) => {
   const audit = createAuditService({ write: (entry) => AuditLog.create(entry), logger });
   const jwt = createJwtService({ env });
   const sessions = createSessionService({ audit });
-  const totp = createTotpService({ cipher: createFieldCipher(env.encryptionKey), issuer: env.appName, audit });
+  const totp = createTotpService({ cipher: createFieldCipher(env.encryptionKey, 'totp'), issuer: env.appName, audit });
   const authService = createAuthService({ jwt, sessions, totp, audit });
   const adminAccountService = createAdminAccountService({ sessions, audit });
   return { authService, adminAccountService, audit };

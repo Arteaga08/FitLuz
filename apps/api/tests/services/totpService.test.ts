@@ -11,7 +11,7 @@ import { createTestEnv } from '../helpers/testEnv';
 useTestDatabase('totp_service_test');
 
 const env = createTestEnv();
-const cipher = createFieldCipher(env.encryptionKey);
+const cipher = createFieldCipher(env.encryptionKey, 'totp');
 const START_EPOCH = 1_800_000_000;
 let epoch = START_EPOCH;
 const audit = { record: vi.fn().mockResolvedValue(undefined) };
@@ -37,7 +37,8 @@ describe('setup', () => {
     };
     expect(raw.twoFactor.enabled).toBe(false);
     expect(raw.twoFactor.secret).not.toContain(result.secret);
-    expect(cipher.decrypt(raw.twoFactor.secret)).toBe(result.secret);
+    expect(raw.twoFactor.secret.startsWith('v1:')).toBe(true);
+    expect(cipher.decrypt(raw.twoFactor.secret, `user:${user.id}:twoFactor.secret`)).toBe(result.secret);
   });
 
   it('replaces a pending secret with a fresh one', async () => {

@@ -6,7 +6,7 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
     password: { type: String, required: true, select: false },
     twoFactor: {
-      // AES-256-GCM payload from fieldCipher. Never selected unless a service asks for it explicitly.
+      // v1 payload from fieldCipher (purpose 'totp', AAD user:<id>:twoFactor.secret). Never selected unless a service asks for it explicitly.
       secret: { type: String, select: false },
       enabled: { type: Boolean, default: false },
       enabledAt: { type: Date },
