@@ -105,7 +105,7 @@ const listMeasurementsQuerySchema = Joi.object({
   to: rangeDayField,
 }).messages({ '*': 'Revisa los filtros de la búsqueda.' });
 
-const SERIES_METRIC = new RegExp(`^(${BUILTIN_METRIC_KEYS.join('|')}|custom:[a-f0-9]{24})$`, 'i');
+const SERIES_METRIC = new RegExp(`^(${BUILTIN_METRIC_KEYS.join('|')}|custom:[a-f0-9]{24})$`);
 
 const seriesQuerySchema = Joi.object({
   metric: Joi.string()
