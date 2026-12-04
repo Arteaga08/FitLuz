@@ -11,7 +11,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | Hito | Fase | Estado | Rama | Notas |
 |---|---|---|---|---|
 | B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
-| B1 — Auth + 2FA | A | 🟡 En planificación: plan escrito, pendiente de tu revisión | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
+| B1 — Auth + 2FA | A | ✅ Hecho y revisado (Tasks 1–15, 202 tests); pendiente de mergear a `main` | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
 | B2 — Pacientes, ajustes, consentimiento | A | ⏳ Pendiente | — | Decidir antes: llave derivada (KDF) y AAD del cifrado de campos |
 | B3 — Seguimiento y exportaciones | A | ⏳ Pendiente | — | |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
