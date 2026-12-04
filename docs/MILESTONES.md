@@ -13,12 +13,12 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
 | B1 — Auth + 2FA | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–15, 202 tests) | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
 | B2 — Pacientes, ajustes, consentimiento | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–20, 384 tests) | `feat/b2-patients` | Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` |
-| B3 — Seguimiento y exportaciones | A | ⏳ Pendiente | — | |
+| B3 — Seguimiento y exportaciones | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
 | B5 — Planes y plantillas | A | ⏳ Pendiente | — | |
 | B6 — Agenda y cobros | A | ⏳ Pendiente | — | |
 | B7 — Recordatorios | A | ⏳ Pendiente | — | |
-| B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | |
+| B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
@@ -89,3 +89,26 @@ Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` (20 tareas, cuatro bloq
 - Aviso de privacidad: versiones inmutables publicadas por endpoint protegido (texto + SHA-256); sin aviso publicado no se generan enlaces; una versión nueva deja a todos en `renewal_required`.
 - Campos clínicos planos con límites de 800 caracteres (`injuries`, `allergies`, `conditions`) y 2000 (`notes`).
 - Texto libre guardado tal cual; el validador rechaza marcado HTML (`noMarkup`).
+
+---
+
+## B3 — Seguimiento y exportaciones
+
+Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` (19 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b3-tracking`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B3-a Base | 1–7: tipos compartidos y config · `computeBmi` 🧪 · `calendarDay` 🧪 · `csv` anti-fórmulas 🧪 · modelos `MetricDefinition` y `Measurement` 🧪 · `measurementCodec` 🧪 · fixtures | ✅ Hecho (432 tests) |
+| B3-b Servicios | 8–13: `metricDefinitionService` 🧪 · mapper y `trackingAnalytics` 🧪 · `measurementService` escritura 🧪 y lectura 🧪 · `patientExportService` y cascada en `patientService` 🧪 · cableado | ✅ Hecho |
+| B3-c HTTP | 14–17: validators · suites de rutas en rojo 🧪 · controladores y rutas · suite en verde | ✅ Hecho |
+| B3-d Cierre | 18–19: documentación · revisión de código y verificación final (typecheck, test, build, audit y recorrido con curl) | ✅ Hecho |
+
+**Decisiones (2026-12-04)**
+- Exportaciones: B3 solo CSV (lista de pacientes sin clínicos e historial de seguimiento). Los PDF del expediente y del historial pasan a B8, junto con `@react-pdf/renderer`.
+- Cifrado: toda la medición va en un solo blob cifrado (`clinical`, AAD `measurement:<id>:data`); solo `patientId` y `date` quedan en claro.
+- Una medición por día por paciente (día de calendario en America/Mexico_City); un segundo registro el mismo día da 409.
+- Métricas base en código (`config/tracking.ts`); en la base solo las personalizadas, que se archivan y no se borran.
+- Se resuelve en B3 la deuda de `patientService.remove` (auditar antes de purgar, purgas con `allSettled`).
+- Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build` (la API lee `dist`).
+- Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Menores aplicados: la clave de `series` ya no distingue mayúsculas. Menores dejados a propósito: mensaje de descifrado fallido igual que en `clinicalCodec` (B2); métricas archivadas aún se pueden usar en registros nuevos si se envía su id; el CSV de pacientes se corta en 5000 filas sin aviso.
+- Verificación: recorrido con curl en una base temporal (métrica, dos mediciones, IMC ignorado del cliente, 409 por día repetido, serie, comparación, ambos CSV, borrado del paciente inactivo con purga de mediciones); `measurements.data` empieza con `v1:` y la auditoría no contiene valores ni notas.

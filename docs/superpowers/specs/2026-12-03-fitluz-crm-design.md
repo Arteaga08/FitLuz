@@ -63,7 +63,7 @@ La cadena de middleware es la de los estándares: helmet → cors → raw body s
 - **RefreshToken**: hash, expiresAt (TTL), rotación atómica. El access token va en una cookie HttpOnly de corta duración (~15 min).
 - **Patient**: firstName, lastName, phone (E.164), email?, birthDate, sex, heightCm, goal, status `active|inactive`, tagIds[], **campos clínicos cifrados** (injuries, allergies, conditions, notes) con util AES-256-GCM en la capa de servicio (no se buscan), telegram{chatId, linkedAt}, consentStatus (derivado del último Consent). La búsqueda es por nombre y teléfono (regex escapado) más filtros de etiqueta y estado, con paginación (`parseListQuery`).
 - **Tag** (pacientes) y **CalendarLabel** (agenda): name, color.
-- **MetricDefinition**: key, label, unit, builtin|custom, active.
+- **MetricDefinition**: key, label, unit, builtin|custom, active. Las métricas base viven en código (`config/tracking.ts`); en la base solo están las personalizadas.
 - **Measurement**: patientId, date, heightCmSnapshot, weightKg, bmi (calculado en el servidor, nunca desde el cliente), bodyFatPct, visceralFat, muscleMassKg, musclePct, bodyAge, tape{waist,hip,chest,arm,thigh,calf}, custom[{definitionId, value}], notes. Índice `{patientId, date}`.
 - **Exercise**: name (es), muscleGroup (enum), equipment (enum), media{type image|icon, url, publicId}, isCustom, active. Viene con un catálogo base precargado (`seed-defaults`) y ella puede agregar los suyos.
 - **Food**: name, defaultPortion: el catálogo propio para autocompletar.
@@ -115,12 +115,12 @@ Cada hito entrega endpoints probados con supertest y la colección de rutas docu
 - **B1 Auth**: login, TOTP obligatorio (setup y enable en dos pasos), refresh rotativo, logout, `/auth/me`, scripts `create-admin`, `reset-password` y `reset-2fa`.
 - **B2 Pacientes**: Ajustes (logo, nombre del consultorio, color principal), etiquetas, expediente con campos clínicos cifrados, búsqueda y filtros, aviso de privacidad versionado, tokens y endpoint público de consentimiento.
 - **B3 Seguimiento**: definiciones de métricas, mediciones, IMC en el servidor, endpoints de series y de comparación.
-  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos), PDF del expediente de un paciente e historial de seguimiento en CSV y PDF. Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se define en D1.
+  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se define en D1.
 - **B4 Biblioteca**: ejercicios (catálogo base precargado + uploads a Cloudinary) y alimentos guardados.
 - **B5 Planes y plantillas**: semana base, excepciones, `resolveWeek`, menú por día, duplicar, aplicar plantilla (copia profunda), historial.
 - **B6 Agenda y cobros**: etiquetas de calendario, eventos (citas y tareas), transiciones de estado, consulta por rango, cobros y saldo.
 - **B7 Recordatorios**: webhook de Telegram, vinculación por token, job idempotente, generador de enlace `wa.me`.
-- **B8 PDF e Inicio**: generación del PDF con un layout funcional (el estilo final se aplica en la fase B), endpoint de overview y revisión de seguridad del backend completo (`security-review`, `pnpm audit`).
+- **B8 PDF e Inicio**: generación del PDF del plan, del expediente y del historial de seguimiento con un layout funcional (el estilo final se aplica en la fase B), endpoint de overview y revisión de seguridad del backend completo (`security-review`, `pnpm audit`).
 
 ### Fase B: Diseño
 - **D1 Dirección visual** con `impeccable` y la skill de taste: paleta, tipografía, tokens re-skineando la base de DASHBOARD_GUIDELINES con un solo color intercambiable, logotipo provisional y estilo del PDF.

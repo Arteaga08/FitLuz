@@ -131,6 +131,28 @@ Rutas públicas (`/api/v1/public`, sin sesión, límite propio de 20 peticiones 
 - **Auditoría** (solo ids, nombres de campo y estado): `patient.*`, `tag.*`, `settings.updated`, `privacy_notice.published`, `consent.link_generated`, `consent.accepted`.
 - **Texto libre:** los campos clínicos y el texto del aviso se guardan tal cual; el validador rechaza marcado HTML (un `<` seguido de letra, `/`, `!` o `?`), pero `TA <120/80` se acepta. Aun así, el frontend debe renderizarlos como texto, nunca como HTML.
 
+## Seguimiento y exportaciones (B3)
+
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /metric-definitions` · `POST /metric-definitions` · `PATCH /metric-definitions/:id` | Catálogo (base + personalizadas; `includeArchived`) · crear personalizada · editar `label` y `active` (la unidad no cambia; no se borran, se archivan) |
+| `GET /patients/:id/measurements` · `POST …` | Lista paginada (`page`, `limit`, `from`, `to`; más reciente primero) · alta (requiere `date` y `weightKg`) |
+| `GET/PATCH/DELETE /patients/:id/measurements/:measurementId` | Detalle, edición parcial (`null` limpia un campo opcional; permite cambiar la fecha) y borrado |
+| `GET /patients/:id/measurements/series?metric=` | Serie ascendente de una métrica: clave base (`weightKg`, `bmi`, …) o `custom:<id>` |
+| `GET /patients/:id/measurements/compare?from=&to=` | Tabla con `from`, `to` y `diff` por métrica; 404 si una fecha no tiene registro |
+| `GET /patients/:id/measurements/export.csv` · `GET /patients/export.csv` | Historial de seguimiento y lista de pacientes en CSV (UTF-8 con BOM) |
+
+- **Una medición por día por paciente** (día de calendario en `America/Mexico_City`; no se aceptan fechas futuras). Un segundo registro el mismo día responde **409**.
+- **IMC** lo calcula el servidor con la estatura del paciente copiada al registrar; un `bmi` enviado por el cliente se ignora.
+- **Cifrado:** todos los valores y las notas van en un solo blob `v1:…` (`clinical`, AAD `measurement:<id>:data`); solo `patientId` y `date` quedan en claro.
+- **Métricas base** viven en código (`config/tracking.ts`); en la base solo las personalizadas (máximo 20 valores por registro).
+- **CSV:** neutraliza celdas que empiezan con `=`, `+`, `-`, `@`; el de pacientes nunca incluye campos clínicos (tope de 5000 filas). Ambos comparten un límite de **10 descargas cada 15 min**.
+- **Borrar un paciente** inactivo purga sus mediciones. Si una purga falla, el borrado sigue siendo exitoso y queda `patient.cascade_failed` en la auditoría.
+- **Auditoría** (solo ids, campos y conteos): `measurement.*`, `metric_definition.*`, `export.patients_csv`, `export.measurements_csv`.
+- Los PDF del expediente y del historial llegan en B8.
+
 ## Despliegue en Railway
 
 1. **Atlas:** cluster, usuario dedicado `readWrite` en su base, URI con el nombre de base y la contraseña codificada. El plan gratuito **no tiene respaldos**: decidir antes de cargar pacientes reales (ver `docs/TODO.md`).

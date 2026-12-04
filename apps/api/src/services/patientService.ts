@@ -18,9 +18,11 @@ type PatientServiceDeps = {
   audit: Pick<AuditService, 'record'>;
   logger: Pick<Logger, 'error'>;
   currentNoticeVersion: () => Promise<number | null>;
-  // Cascade hook: runs after a patient is deleted (B2 wires it to the consent link purge; later milestones add theirs).
-  onRemoved: (patientId: string) => Promise<void>;
+  // Cleanup steps that run after a patient is deleted (consent link, measurements, ...). Each one is isolated.
+  cascades: ReadonlyArray<PatientCascade>;
 };
+
+type PatientCascade = { name: string; run: (patientId: string) => Promise<void> };
 
 type PatientInput = ClinicalInput & {
   firstName?: string;
@@ -42,7 +44,7 @@ const NOT_INACTIVE_MESSAGE = 'Para eliminar a un paciente primero márcalo como 
 const PLAIN_FIELDS = ['firstName', 'lastName', 'phone', 'birthDate', 'sex', 'heightCm', 'goal'] as const;
 const WITH_CLINICAL = CLINICAL_FIELDS.map((field) => `+${field}`).join(' ');
 
-const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, onRemoved }: PatientServiceDeps) => {
+const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, cascades }: PatientServiceDeps) => {
   const codec = createClinicalCodec({ cipher, logger });
 
   const record = (actor: Actor, action: string, targetId: string, after?: unknown): Promise<void> =>
@@ -144,6 +146,14 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, onR
     };
   };
 
+  // allSettled: a failing step never stops the others nor the response. Only ids and step names are logged.
+  const runCascades = async (patientId: string, actor: Actor): Promise<void> => {
+    const results = await Promise.allSettled(cascades.map(({ run }) => run(patientId)));
+    const failed = cascades.filter((_, index) => results[index]?.status === 'rejected').map(({ name }) => name);
+    for (const step of failed) logger.error({ patientId, step }, 'Patient cascade step failed');
+    if (failed.length > 0) await record(actor, 'patient.cascade_failed', patientId, { steps: failed });
+  };
+
   // Irreversible (ARCO cancellation). Only inactive patients; Consent records stay as legal evidence.
   const remove = async (id: string, actor: Actor): Promise<void> => {
     const deleted = Types.ObjectId.isValid(id) ? await Patient.findOneAndDelete({ _id: id, status: 'inactive' }) : null;
@@ -151,8 +161,9 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, onR
       const exists = Types.ObjectId.isValid(id) && (await Patient.exists({ _id: id }));
       throw new AppError(exists ? NOT_INACTIVE_MESSAGE : NOT_FOUND_MESSAGE, exists ? 409 : 404);
     }
-    await onRemoved(id);
-    await record(actor, 'patient.deleted', id);
+    // The deletion is audited first: it is the fact that matters, whatever happens to the cleanup.
+    await record(actor, 'patient.deleted', deleted.id);
+    await runCascades(deleted.id, actor);
   };
 
   return { create, get, update, setStatus, list, remove };
@@ -161,4 +172,4 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, onR
 type PatientService = ReturnType<typeof createPatientService>;
 
 export { createPatientService };
-export type { PatientInput, PatientList, PatientService };
+export type { PatientCascade, PatientInput, PatientList, PatientService };
