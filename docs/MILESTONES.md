@@ -55,8 +55,8 @@ Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` (15 tareas, cuatro bloques;
 |---|---|---|
 | B1-a Base | 1–5: dependencias, constantes y tipos compartidos · `tokenHash` y política de contraseña 🧪 · modelo `User` 🧪 · modelo `RefreshToken` · `jwtService` 🧪 | ✅ Hecho |
 | B1-b Servicios | 6–9: `sessionService` (rotación, reuso, tope de 30 d) 🧪 · `totpService` (anti-replay) 🧪 · `authService` 🧪 · cookies y limitador de solo fallos | ✅ Hecho |
-| B1-c HTTP | 10–12: guards `protect` y `requireChallenge` 🧪 · validators y suite HTTP en rojo 🧪 · controlador, rutas y cableado (suite en verde) | ⏳ Pendiente |
-| B1-d Scripts y cierre | 13–15: `adminAccountService` 🧪 · scripts `create-admin`, `reset-password`, `reset-2fa` · README y verificación final (typecheck, test, build, audit, recorrido con curl) | ⏳ Pendiente |
+| B1-c HTTP | 10–12: guards `protect` y `requireChallenge` 🧪 · validators y suite HTTP en rojo 🧪 · controlador, rutas y cableado (suite en verde) | ✅ Hecho |
+| B1-d Scripts y cierre | 13–15: `adminAccountService` 🧪 · scripts `create-admin`, `reset-password`, `reset-2fa` · README y verificación final (typecheck, test, build, audit, recorrido con curl) | ✅ Hecho |
 
 **Decisiones (2026-12-03)**
 - Sesión: access JWT de 15 min que se renueva solo con el refresh; refresh opaco de 7 días sin usar, con tope de 30 días por familia. Rotación atómica con detección de reuso (revoca toda la familia).

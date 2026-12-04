@@ -58,6 +58,50 @@ Cadena de middleware: helmet → CORS con lista blanca → health → JSON (10 K
 - Cifrado AES-256-GCM de campos (`utils/fieldCipher.ts`) y bitácora de auditoría append-only.
 - Rate limit y cron en memoria: **correr una sola réplica** de la API.
 
+## Autenticación (B1)
+
+Una sola usuaria, sin registro público. Login en dos pasos con TOTP obligatorio: la contraseña abre un reto de 5 minutos y el código de la app de autenticación abre la sesión. La primera vez, el mismo reto solo permite configurar y activar el 2FA; no se entra al CRM sin él.
+
+| Método y ruta | Guard | Qué hace |
+|---|---|---|
+| `POST /api/v1/auth/login` | límite de intentos | Revisa correo y contraseña; deja la cookie de reto. Responde `{ next: "verify" \| "setup" }` |
+| `POST /api/v1/auth/2fa/verify` | límite + reto | Con el código de la app abre la sesión |
+| `POST /api/v1/auth/2fa/setup` | reto de alta | Devuelve `{ secret, otpauthUrl }` para el QR (solo hasta que el 2FA esté activo) |
+| `POST /api/v1/auth/2fa/enable` | límite + reto de alta | Confirma un código, activa el 2FA y abre la sesión |
+| `POST /api/v1/auth/refresh` | cookie de refresh | Rota el refresh y renueva el access; con un refresh ya usado cierra toda la sesión |
+| `POST /api/v1/auth/logout` | — | Revoca la sesión y borra las cookies |
+| `GET /api/v1/auth/me` | sesión | `{ id, email, twoFactorEnabled }` |
+
+- **Cookies:** `HttpOnly`, `SameSite=Strict`, `Secure` según `COOKIE_SECURE`. Access de 15 min (se renueva solo con el refresh); refresh de 7 días sin usar, con tope de 30 días desde el inicio de sesión; reto de 5 min. Refresh y reto solo viajan a `/api/v1/auth`.
+- **Bloqueo:** 5 intentos fallidos cada 15 minutos por IP, compartidos entre login, código y alta del 2FA. Los intentos correctos no cuentan. **Requiere `TRUST_PROXY_HOPS` bien configurado en Railway**: si no, todas las visitas se verían con la IP del proxy y un atacante bloquearía a la usuaria.
+- **Códigos TOTP de un solo uso** y tolerancia de ±30 s de reloj.
+- **Auditoría** (sin correo, contraseña, código ni tokens): `auth.login_succeeded`, `auth.login_failed`, `auth.2fa_failed`, `auth.2fa_enabled`, `auth.refresh_reuse_detected`, `auth.admin_created`, `auth.password_reset`, `auth.2fa_reset`.
+- **Sin códigos de recuperación:** si pierde el celular se corre `reset-2fa`.
+
+### Scripts de la cuenta
+
+Leen `ADMIN_EMAIL` y `ADMIN_PASSWORD` del entorno (en producción, variables del servicio en Railway; en desarrollo, `.env.development.local`) y usan el mismo entorno que el servidor (`MONGODB_URI`, `JWT_SECRET`, etc.). La contraseña exige 12 caracteres o más, al menos una mayúscula y un símbolo.
+
+| Script | Variables | Efecto |
+|---|---|---|
+| `create-admin` | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Crea la única cuenta. Falla si ya existe una |
+| `reset-password` | `ADMIN_EMAIL`, `ADMIN_PASSWORD` (la nueva) | Cambia la contraseña y cierra todas las sesiones |
+| `reset-2fa` | `ADMIN_EMAIL` | Quita el 2FA y cierra todas las sesiones; en su próximo inicio de sesión configura uno nuevo |
+
+```bash
+# Desarrollo
+pnpm --filter @app/api create-admin
+pnpm --filter @app/api reset-password
+pnpm --filter @app/api reset-2fa
+
+# Producción (imagen compilada, desde /app/apps/api con las variables del servicio)
+node dist/scripts/createAdmin.js
+node dist/scripts/resetPassword.js
+node dist/scripts/resetTwoFactor.js
+```
+
+Runbook de alta: (1) poner `ADMIN_EMAIL` y `ADMIN_PASSWORD` en las variables del servicio, (2) correr `create-admin`, (3) **borrar `ADMIN_PASSWORD` de Railway**, (4) pasarle solo el correo a la usuaria: al iniciar sesión por primera vez escanea el QR con su app de autenticación. Hacer la entrega enseguida: mientras no active su 2FA, quien conozca la contraseña podría configurar su propia app. Cómo ejecutar los scripts dentro de Railway se confirma en el despliegue (P1).
+
 ## Despliegue en Railway
 
 1. **Atlas:** cluster, usuario dedicado `readWrite` en su base, URI con el nombre de base y la contraseña codificada. El plan gratuito **no tiene respaldos**: decidir antes de cargar pacientes reales (ver `docs/TODO.md`).
