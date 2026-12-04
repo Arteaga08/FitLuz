@@ -43,12 +43,14 @@ const buildApp = ({
   // Health checks sit before body parsing and rate limiting so uptime monitors never get throttled.
   app.use('/api/v1/health', createHealthRouter({ isDbReady }));
 
+  // Header- and IP-based checks run before any body is read, so a rejected request never costs a parse.
+  app.use(createVerifyOrigin(allowedOrigins));
+  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
+
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
   app.use(mongoSanitize);
   app.use(sanitizeInput);
-  app.use(createVerifyOrigin(allowedOrigins));
-  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
 
   app.use('/api/v1', apiRouter);
 

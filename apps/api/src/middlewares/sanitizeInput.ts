@@ -12,13 +12,18 @@ const CREDENTIAL_KEYS = new Set([
   'code',
 ]);
 
+// Free text stored as typed: escaping would turn "TA <120/80" into "TA &lt;120/80" and alter the hashed legal text.
+// Their validators must use noMarkup (validators/plainText.ts), which rejects markup instead. Only strings are exempt.
+const PLAIN_TEXT_KEYS = new Set(['injuries', 'allergies', 'conditions', 'notes', 'text']);
+
 const sanitizeValue = (value: unknown): unknown => {
   if (typeof value === 'string') return filterXSS(value);
   if (Array.isArray(value)) return value.map(sanitizeValue);
   if (value !== null && typeof value === 'object') {
     const sanitized: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(value)) {
-      sanitized[key] = CREDENTIAL_KEYS.has(key) ? nested : sanitizeValue(nested);
+      const exempt = CREDENTIAL_KEYS.has(key) || (PLAIN_TEXT_KEYS.has(key) && typeof nested === 'string');
+      sanitized[key] = exempt ? nested : sanitizeValue(nested);
     }
     return sanitized;
   }
