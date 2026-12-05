@@ -152,6 +152,60 @@ type ComparisonRow = {
 };
 type ComparisonDto = { from: string; to: string; rows: ComparisonRow[] };
 
+type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+type PlanStatus = 'draft' | 'active' | 'archived';
+
+// The three names are copied from the library by the server on every write, so a plan reads the same after the
+// exercise is renamed or archived.
+type RoutineExercise = {
+  exerciseId: string;
+  nameSnapshot: string;
+  categoryNameSnapshot: string;
+  equipmentNameSnapshot: string;
+  sets: number;
+  reps: string;
+  load: string;
+  rest: string;
+  notes: string;
+};
+type RoutineSession = { title: string; exercises: RoutineExercise[] };
+type RoutineDay = RoutineSession & { weekday: Weekday };
+// session null = rest day for that date of that week.
+type RoutineOverride = { weekNumber: number; weekday: Weekday; session: RoutineSession | null };
+type RoutineContent = { baseWeek: RoutineDay[]; overrides: RoutineOverride[] };
+
+type DietItem = { foodName: string; portion: string };
+type DietMeal = { name: string; items: DietItem[]; notes: string };
+type DietDay = { weekday: Weekday; meals: DietMeal[] };
+type DietContent = { days: DietDay[]; notes: string };
+
+// What is stored (encrypted) for one plan.
+type PlanContent = { routine: RoutineContent; diet: DietContent };
+
+type PlanSummary = {
+  id: string;
+  patientId: string;
+  title: string;
+  // Calendar days, YYYY-MM-DD.
+  startDate: string;
+  endDate: string;
+  status: PlanStatus;
+  weekCount: number;
+  // Active and past its end date (in the app time zone).
+  isExpired: boolean;
+  copiedFromPlanId: string | null;
+  createdAt: string;
+};
+
+type PlanDetail = PlanSummary &
+  PlanContent & { templateRefs: { routineTemplateId: string | null; dietTemplateId: string | null } };
+
+type ResolvedDay = { date: string; weekday: Weekday; session: RoutineSession | null; isOverride: boolean };
+type ResolvedWeekDto = { weekNumber: number; startDate: string; endDate: string; days: ResolvedDay[] };
+
+type RoutineTemplateDto = { id: string; name: string; baseWeek: RoutineDay[] };
+type DietTemplateDto = { id: string; name: string; days: DietDay[]; notes: string };
+
 export type {
   ApiResponse,
   AuthNextStep,
@@ -165,6 +219,11 @@ export type {
   ConsentLinkDto,
   ConsentStatus,
   CustomValue,
+  DietContent,
+  DietDay,
+  DietItem,
+  DietMeal,
+  DietTemplateDto,
   ExerciseDto,
   FoodDto,
   LibraryTermDto,
@@ -177,11 +236,24 @@ export type {
   PatientSex,
   PatientStatus,
   PatientSummary,
+  PlanContent,
+  PlanDetail,
+  PlanStatus,
+  PlanSummary,
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,
+  ResolvedDay,
+  ResolvedWeekDto,
+  RoutineContent,
+  RoutineDay,
+  RoutineExercise,
+  RoutineOverride,
+  RoutineSession,
+  RoutineTemplateDto,
   SeriesDto,
   SeriesPoint,
   SettingsDto,
   TagDto,
+  Weekday,
 };
