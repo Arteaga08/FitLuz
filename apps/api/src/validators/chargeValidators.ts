@@ -11,7 +11,6 @@ const listChargesQuerySchema = Joi.object({
   to: calendarDayField,
   page: Joi.string().pattern(/^\d{1,6}$/).messages({ '*': BAD_FILTERS }),
   limit: Joi.string().pattern(/^\d{1,3}$/).messages({ '*': BAD_FILTERS }),
-  sort: Joi.string().valid('startAt', '-startAt').messages({ '*': BAD_FILTERS }),
 })
   .custom((value: { from?: string; to?: string }, helpers) =>
     value.from !== undefined && value.to !== undefined && value.from > value.to

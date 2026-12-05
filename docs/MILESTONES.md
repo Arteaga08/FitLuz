@@ -15,8 +15,8 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B2 — Pacientes, ajustes, consentimiento | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–20, 384 tests) | `feat/b2-patients` | Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` |
 | B3 — Seguimiento y exportaciones | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
-| B5 — Planes y plantillas | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–18) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
-| B6 — Agenda y cobros | A | ⏳ Pendiente | — | |
+| B5 — Planes y plantillas | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–18, 891 tests) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
+| B6 — Agenda y cobros | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
 | B7 — Recordatorios | A | ⏳ Pendiente | — | |
 | B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
@@ -167,3 +167,32 @@ Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` (19 tareas, cuatro bloques
 - Auditoría (módulo `plans`): solo ids, nombres de campo y conteos; nunca títulos, nombres ni alimentos.
 - Una semana inválida (`/weeks/x`, `0` o fuera de rango) responde 404, no 400.
 - Los PDF del plan llegan en B8, que usará `resolveWeek` y el detalle del plan.
+
+---
+
+## B6 — Agenda y cobros
+
+Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` (19 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b6-agenda`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B6-a Base | 0–6: arranque · tipos y config · `zonedTime` 🧪 · `appointmentStatus` 🧪 · `calendarEventCodec` 🧪 · modelos 🧪 · fixtures | ✅ Hecho |
+| B6-b Servicios | 7–12: etiquetas y `seed-defaults` 🧪 · `calendarEventService` 🧪 · `appointmentLifecycle` 🧪 · `chargeService` 🧪 · cascada 🧪 · cableado | ✅ Hecho |
+| B6-c HTTP | 13–16: validators · suites de rutas en rojo 🧪 · controladores y rutas · suite en verde | ✅ Hecho (1100 tests) |
+| B6-d Cierre | 17–18: documentación · revisión de código y verificación final | ✅ Hecho (1100 tests) |
+
+**Decisiones (2026-12-04)**
+- Estados de la cita: `pending_confirmation`, `confirmed`, `attended`, `cancelled`, `no_show`. Los tres últimos se pueden regresar a `confirmed` para corregir un error, esté o no pagada. `attended` y `no_show` exigen que la cita ya haya empezado. La transición se aplica con actualización condicional (409 si cambió mientras tanto).
+- Reagendar = misma cita, nueva fecha: vuelve a `pending_confirmation`, limpia `reminder.sentAt`, conserva el cobro; no se permite desde `attended`.
+- Cobro solo como registro (el pago ocurre fuera del sistema): monto en centavos MXN y `paid`/`pending`. Saldo y cobros pendientes = solo citas atendidas sin pagar con monto > 0. El monto no se edita con la cita pagada.
+- Cifrado: título y notas en un blob `content` (`clinical`, AAD `calendarEvent:<id>:content`), en citas y tareas. El resto queda en claro.
+- Tareas: del día, hora opcional (sin hora = todo el día, medianoche de Mexico City, `endAt: null`), estados `open`/`done`, paciente opcional, sin cobro.
+- Etiquetas: 5 precargadas con `seed-defaults` (Primera consulta, Seguimiento, Actualizar rutina, Actualizar dieta, Pendiente); ella las renombra, recolorea o archiva.
+- Tiempo: UTC en la base; la API exige instantes con zona. La conversión día → instante usa `Intl` (`utils/zonedTime.ts`), sin dependencias nuevas. Consulta por rango de hasta 62 días y 1000 eventos; sin chequeo de traslapes.
+- Cascada: `calendarEvents` se suma a las purgas al borrar un paciente.
+- `GET /charges` responde `data = { items, meta, pendingCents }` (forma del DTO `ChargeList`), a diferencia de las otras listas, donde `meta` va al nivel de arriba.
+- Auditoría (módulo `calendar`): solo ids, nombres de campo y estados; nunca títulos, notas ni montos.
+- Los colores por estado (rojo para cancelada o no asistió, borde amarillo para por confirmar) son de la interfaz (F5); la API solo entrega `status`.
+- Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build`.
+- Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Corregidos: pasar a `attended`/`no_show` ahora también condiciona la escritura a que `startAt` no haya cambiado (un reagendado simultáneo ya no se cuela), y `GET /charges` dejó de aceptar un `sort` que ignoraba. Dejados a propósito: editar `feeCents` mientras otra petición marca el pago puede saltarse el 409 (una sola usuaria); el tope de 1000 eventos del rango no avisa al cortar.
+- Verificación: recorrido con curl en una base temporal (seed dos veces con 5 etiquetas, paciente, cita de mañana → `attended` 409, confirmar, reagendar y ver `pending_confirmation`, cita de ayer atendida con cobro pendiente en `/charges?status=pending` y en el saldo, marcarla pagada, corrección a `confirmed`, tarea de todo el día y con hora en el rango, borrar un evento, borrar al paciente inactivo con purga de sus eventos); `calendarevents.content` empieza con `v1:` y ni la auditoría ni los logs contienen títulos, notas ni montos.

@@ -45,7 +45,9 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
       if (!APPOINTMENT_STATUSES.includes(status as never)) throw new AppError(WRONG_STATUS_MESSAGE, 400);
       assertAppointmentTransition(from as never, status as never, { startAt: doc.startAt, now: now() });
     }
-    const result = await applyIfUnchanged(id, { status: from }, { status });
+    // "Attended" and "no show" were allowed because startAt had passed: a concurrent reschedule must not slip past that.
+    const guard = status === 'attended' || status === 'no_show' ? { status: from, startAt: doc.startAt } : { status: from };
+    const result = await applyIfUnchanged(id, guard, { status });
     await events.record(actor, 'status_changed', id, { from, to: status });
     return result;
   };

@@ -32,3 +32,7 @@
 - [ ] Guardar de nuevo un plan viejo refresca los nombres de los ejercicios al valor actual de la biblioteca (aceptado). Si ella necesita congelar el historial, guardar los snapshots solo al crear.
 - [ ] El título del plan va en claro (el historial y el PDF lo muestran sin descifrar). Si se decide cifrarlo, entra al blob y la lista descifra cada plan.
 
+## Agenda (B6)
+- [ ] `calendarEventService.update`: dos ediciones simultáneas del mismo evento hacen read-modify-write sobre el blob cifrado (título y notas) y gana la última (se pierde la otra). Riesgo bajo (una sola usuaria); si hiciera falta, agregar control de versión optimista.
+- [ ] Un evento que cruza la medianoche aparece en la agenda solo el día en que empieza (la consulta por rango filtra por `startAt`). Una cita dura hasta 8 h, así que en la práctica casi no pasa; revisar en F5 si la vista lo necesita.
+
