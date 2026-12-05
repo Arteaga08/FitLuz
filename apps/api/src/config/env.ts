@@ -1,5 +1,7 @@
 type NodeEnv = 'development' | 'production' | 'test';
 
+type StorageCredentials = Readonly<{ cloudName: string; apiKey: string; apiSecret: string }>;
+
 type Env = Readonly<{
   nodeEnv: NodeEnv;
   port: number;
@@ -11,11 +13,15 @@ type Env = Readonly<{
   cookieSecure: boolean;
   rateLimitEnabled: boolean;
   trustProxyHops: number;
+  // null = no Cloudinary credentials: the API falls back to the in-memory stub (development and test only).
+  storage: StorageCredentials | null;
 }>;
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'production', 'test'];
 const MIN_SECRET_LENGTH = 48;
 const DB_NAME_PATTERN = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)/;
+
+const STORAGE_VARIABLES = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
 
 const parseBoolean = (raw: string | undefined, fallback: boolean, name: string, errors: string[]): boolean => {
   if (raw === undefined || raw.trim() === '') return fallback;
@@ -99,6 +105,18 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     errors,
   );
 
+  // All or none. Production needs them: stub URLs would break the interface and the PDFs.
+  const [cloudName, apiKey, apiSecret] = STORAGE_VARIABLES.map((name) => source[name]?.trim() ?? '');
+  const storageValues = [cloudName, apiKey, apiSecret];
+  if (nodeEnv === 'production' || storageValues.some(Boolean)) {
+    STORAGE_VARIABLES.forEach((name, index) => {
+      if (!storageValues[index]) errors.push(`${name} is required`);
+    });
+  }
+  const storage = storageValues.every(Boolean)
+    ? Object.freeze({ cloudName: cloudName ?? '', apiKey: apiKey ?? '', apiSecret: apiSecret ?? '' })
+    : null;
+
   if (errors.length > 0 || nodeEnv === undefined) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
@@ -114,8 +132,9 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     cookieSecure,
     rateLimitEnabled,
     trustProxyHops,
+    storage,
   });
 };
 
 export { loadEnv };
-export type { Env, NodeEnv };
+export type { Env, NodeEnv, StorageCredentials };

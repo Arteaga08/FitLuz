@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createAuthServices, createPatientServices, createTrackingServices } from '../../src/config/container';
+import { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices } from '../../src/config/container';
 import { createLogger } from '../../src/config/logger';
+import { createStubStorage } from '../../src/integrations/storage/stubStorage';
 import { createTestEnv } from '../helpers/testEnv';
 
 const setup = () => {
@@ -35,5 +36,19 @@ describe('container', () => {
       cascades: [{ name: 'measurements', run: measurementService.purgeForPatient }],
     });
     expect(services.patientService).toBeDefined();
+  });
+
+  it('wires the library services over the given storage, with the shared audit service', () => {
+    const { audit, logger } = setup();
+    const services = createLibraryServices({ storage: createStubStorage(), audit, logger });
+    expect(Object.keys(services).sort()).toEqual([
+      'categoryService',
+      'equipmentService',
+      'exerciseImageService',
+      'exerciseService',
+      'foodService',
+      'libraryDefaultsService',
+      'settingsLogoService',
+    ]);
   });
 });

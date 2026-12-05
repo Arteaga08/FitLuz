@@ -61,6 +61,19 @@ describe('errorHandler', () => {
     expect(res.body.message).not.toContain('internal detail');
   });
 
+  it.each([
+    ['LIMIT_FILE_SIZE', 413, 'La imagen es demasiado pesada.'],
+    ['LIMIT_FILE_COUNT', 400, 'No pudimos procesar el archivo. Revisa su tamaño y formato.'],
+    ['LIMIT_FIELD_COUNT', 400, 'No pudimos procesar el archivo. Revisa su tamaño y formato.'],
+    ['LIMIT_UNEXPECTED_FILE', 400, 'No pudimos procesar el archivo. Revisa su tamaño y formato.'],
+  ])('maps a MulterError with code %s to %i', async (code, status, message) => {
+    const error = Object.assign(new Error('multer internal detail'), { name: 'MulterError', code });
+    const { app } = buildTestApp('production', error);
+    const res = await request(app).post('/fail');
+    expect(res.status).toBe(status);
+    expect(res.body.message).toBe(message);
+  });
+
   it('maps a duplicate key error to 409 without echoing the duplicated value', async () => {
     const error = Object.assign(new Error('E11000 duplicate key { phone: "+5255" }'), { code: 11000 });
     const { app } = buildTestApp('production', error);

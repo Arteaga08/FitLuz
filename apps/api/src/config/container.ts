@@ -4,7 +4,12 @@ import { createAuditService } from '../services/auditService';
 import type { AuditService } from '../services/auditService';
 import { createAuthService } from '../services/authService';
 import { createConsentService } from '../services/consentService';
+import { createExerciseImageService } from '../services/exerciseImageService';
+import { createExerciseService } from '../services/exerciseService';
+import { createFoodService } from '../services/foodService';
 import { createJwtService } from '../services/jwtService';
+import { createLibraryDefaultsService } from '../services/libraryDefaultsService';
+import { createCategoryService, createEquipmentService } from '../services/libraryTermService';
 import { createMeasurementService } from '../services/measurementService';
 import { createMeasurementCodec } from '../services/measurementCodec';
 import { createMetricDefinitionService } from '../services/metricDefinitionService';
@@ -13,10 +18,12 @@ import { createPatientService } from '../services/patientService';
 import type { PatientCascade } from '../services/patientService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createSessionService } from '../services/sessionService';
+import { createSettingsLogoService } from '../services/settingsLogoService';
 import { createSettingsService } from '../services/settingsService';
 import { createTagService } from '../services/tagService';
 import { createTotpService } from '../services/totpService';
 import { createTrackingReportService } from '../services/trackingReportService';
+import type { StoragePort } from '../integrations/storage/storagePort';
 import { createFieldCipher } from '../utils/fieldCipher';
 import type { Env } from './env';
 import type { Logger } from './logger';
@@ -89,4 +96,31 @@ const createPatientServices = ({ env, logger, audit, cascades = [] }: PatientSer
   return { settingsService, tagService, privacyNoticeService, patientService, consentService, patientExportService };
 };
 
-export { createAuthServices, createPatientServices, createTrackingServices };
+type LibraryServicesDeps = {
+  storage: StoragePort;
+  logger: Pick<Logger, 'warn'>;
+  audit: AuditService;
+};
+
+// The library holds no patient data, so nothing here joins the patient delete cascades.
+// Exercises need the two term services (category and equipment) to validate and name what they point to.
+const createLibraryServices = ({ storage, logger, audit }: LibraryServicesDeps) => {
+  const categoryService = createCategoryService({ audit });
+  const equipmentService = createEquipmentService({ audit });
+  const exerciseService = createExerciseService({ audit, categories: categoryService, equipment: equipmentService });
+  const exerciseImageService = createExerciseImageService({ storage, exercises: exerciseService, audit, logger });
+  const foodService = createFoodService({ audit });
+  const settingsLogoService = createSettingsLogoService({ storage, audit, logger });
+  const libraryDefaultsService = createLibraryDefaultsService({ audit });
+  return {
+    categoryService,
+    equipmentService,
+    exerciseService,
+    exerciseImageService,
+    foodService,
+    settingsLogoService,
+    libraryDefaultsService,
+  };
+};
+
+export { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices };

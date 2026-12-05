@@ -16,8 +16,10 @@ const settingsSchema = new Schema(
       validate: { validator: Number.isInteger, message: 'defaultFeeCents must be an integer' },
     },
     waMessageTemplate: { type: String, default: '', trim: true, maxlength: 500 },
-    // Read-only until B4 wires the Cloudinary upload.
+    // Public url of the logo. Written only by the logo upload endpoints, never by PATCH /settings.
     logo: { type: String, default: null },
+    // Storage id of the logo, needed to replace or delete it. Never leaves the server.
+    logoPublicId: { type: String, default: null, select: false },
   },
   { timestamps: true },
 );

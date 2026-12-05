@@ -16,6 +16,12 @@ const validSource = (overrides: Record<string, string | undefined> = {}): NodeJS
   ...overrides,
 });
 
+const CLOUDINARY = {
+  CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+  CLOUDINARY_API_KEY: '123456789012345',
+  CLOUDINARY_API_SECRET: 'super-secret-value-that-must-not-leak',
+};
+
 describe('loadEnv', () => {
   it('returns a frozen, typed config for a valid environment', () => {
     const env = loadEnv(validSource());
@@ -62,7 +68,7 @@ describe('loadEnv', () => {
   });
 
   it('requires an https CLIENT_URL in production', () => {
-    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com' };
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', ...CLOUDINARY };
     expect(() => loadEnv(validSource(production))).toThrow(/CLIENT_URL must use https/);
     expect(() => loadEnv(validSource({ ...production, CLIENT_URL: 'https://app.example.com' }))).not.toThrow();
   });
@@ -72,7 +78,7 @@ describe('loadEnv', () => {
     expect(dev.cookieSecure).toBe(false);
     expect(dev.rateLimitEnabled).toBe(false);
 
-    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com' }));
+    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', ...CLOUDINARY }));
     expect(prod.cookieSecure).toBe(true);
     expect(prod.rateLimitEnabled).toBe(true);
 
@@ -89,6 +95,45 @@ describe('loadEnv', () => {
     expect(() => loadEnv(validSource({ COOKIE_SECURE: 'yes' }))).toThrow(/COOKIE_SECURE/);
     expect(() => loadEnv(validSource({ TRUST_PROXY_HOPS: '-1' }))).toThrow(/TRUST_PROXY_HOPS/);
     expect(() => loadEnv(validSource({ PORT: '99999' }))).toThrow(/PORT/);
+  });
+
+  describe('storage (Cloudinary)', () => {
+    it('is null in development and test when no credentials are set', () => {
+      expect(loadEnv(validSource()).storage).toBeNull();
+      expect(loadEnv(validSource({ NODE_ENV: 'test' })).storage).toBeNull();
+      expect(loadEnv(validSource({ CLOUDINARY_CLOUD_NAME: '  ', CLOUDINARY_API_KEY: '' })).storage).toBeNull();
+    });
+
+    it('returns the three credentials, frozen, when all are set', () => {
+      const env = loadEnv(validSource(CLOUDINARY));
+      expect(env.storage).toEqual({
+        cloudName: 'demo-cloud',
+        apiKey: '123456789012345',
+        apiSecret: 'super-secret-value-that-must-not-leak',
+      });
+      expect(Object.isFrozen(env.storage)).toBe(true);
+    });
+
+    it('rejects a partial set and names the missing variables without echoing any value', () => {
+      let message = '';
+      try {
+        loadEnv(validSource({ CLOUDINARY_CLOUD_NAME: 'demo-cloud', CLOUDINARY_API_SECRET: CLOUDINARY.CLOUDINARY_API_SECRET }));
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toMatch(/CLOUDINARY_API_KEY is required/);
+      expect(message).not.toMatch(/CLOUDINARY_CLOUD_NAME is required/);
+      expect(message).not.toContain(CLOUDINARY.CLOUDINARY_API_SECRET);
+      expect(message).not.toContain('demo-cloud');
+    });
+
+    it('requires all three in production', () => {
+      const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com' };
+      expect(() => loadEnv(validSource(production))).toThrow(
+        /CLOUDINARY_CLOUD_NAME is required[\s\S]*CLOUDINARY_API_KEY is required[\s\S]*CLOUDINARY_API_SECRET is required/,
+      );
+      expect(loadEnv(validSource({ ...production, ...CLOUDINARY })).storage).not.toBeNull();
+    });
   });
 });
 

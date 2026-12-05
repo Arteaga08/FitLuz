@@ -13,8 +13,8 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B0 — Fundaciones y seguridad | A | ✅ Hecho y mergeado a `main` (Tasks 1–16 + correcciones de la revisión final) | `feat/b0-execution` (mergeada) | Ver detalle abajo |
 | B1 — Auth + 2FA | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–15, 202 tests) | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
 | B2 — Pacientes, ajustes, consentimiento | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–20, 384 tests) | `feat/b2-patients` | Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` |
-| B3 — Seguimiento y exportaciones | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
-| B4 — Biblioteca (ejercicios y alimentos) | A | ⏳ Pendiente | — | |
+| B3 — Seguimiento y exportaciones | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
+| B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
 | B5 — Planes y plantillas | A | ⏳ Pendiente | — | |
 | B6 — Agenda y cobros | A | ⏳ Pendiente | — | |
 | B7 — Recordatorios | A | ⏳ Pendiente | — | |
@@ -112,3 +112,31 @@ Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` (19 tareas, cuatro bloq
 - Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build` (la API lee `dist`).
 - Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Menores aplicados: la clave de `series` ya no distingue mayúsculas. Menores dejados a propósito: mensaje de descifrado fallido igual que en `clinicalCodec` (B2); métricas archivadas aún se pueden usar en registros nuevos si se envía su id; el CSV de pacientes se corta en 5000 filas sin aviso.
 - Verificación: recorrido con curl en una base temporal (métrica, dos mediciones, IMC ignorado del cliente, 409 por día repetido, serie, comparación, ambos CSV, borrado del paciente inactivo con purga de mediciones); `measurements.data` empieza con `v1:` y la auditoría no contiene valores ni notas.
+
+---
+
+## B4 — Biblioteca (ejercicios y alimentos)
+
+Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` (22 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b4-library`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B4-a Base | 0–7: dependencias · tipos y config · `env` con Cloudinary 🧪 · `detectImageType` 🧪 · storage 🧪 · `imageUpload` y `errorHandler` 🧪 · modelos 🧪 · fixtures | ✅ Hecho (592 tests) |
+| B4-b Servicios | 8–14: categorías y equipos 🧪 · ejercicios 🧪 · imagen 🧪 · alimentos 🧪 · logo 🧪 · seed 🧪 · cableado | ✅ Hecho (662 tests) |
+| B4-c HTTP | 15–19: validators · suites de rutas en rojo 🧪 · controladores y rutas · script `seed-defaults` · suite en verde | ✅ Hecho (728 tests) |
+| B4-d Cierre | 20–21: documentación · revisión de código y verificación final (typecheck, test, build, audit y recorrido con curl) | ✅ Hecho (730 tests) |
+
+**Decisiones (2026-12-04)**
+- Uploads por la API: `multer` en memoria con límite → verificación de bytes reales → SDK de Cloudinary con secretos solo en el servidor. El navegador nunca habla con Cloudinary.
+- Categorías y equipos son colecciones editables por ella (ya no son enums de `shared`); se archivan, no se borran. Cada ejercicio pertenece a una categoría y un equipo.
+- `Exercise.media` pierde el tipo `icon`: un ejercicio sin foto muestra el ícono de su categoría (se define en D1/F3). Queda `image: { url, publicId } | null`.
+- Cloudinary es obligatorio en producción (las URLs del stub romperían la interfaz y el PDF); en desarrollo y test es opcional.
+- Formatos: ejercicio JPG/PNG/WebP hasta 2 MB y GIF hasta 5 MB; logo PNG/JPG/WebP hasta 2 MB, sin SVG. Un solo `uploadLimiter` (20 / 15 min) para foto y logo.
+- Sin banco de fotos con licencia clara (`free-exercise-db`, `wrkout` y `wger` no cubren las imágenes para reventa): ella sube las suyas. El seed es de prueba (12/8/36), sin fotos.
+- Alimentos: borrado real; `saveIfMissing` queda listo para B5.
+- `Settings.logo` ya se edita con `PUT|DELETE /settings/logo` (`PATCH /settings` lo sigue ignorando).
+- Sin cascadas: la biblioteca no contiene datos del paciente.
+- Extras de implementación: `imageSwapper.ts` (subir → guardar → borrar anterior, compartido por ejercicio y logo) y `settingsStore.ts` (singleton extraído de `settingsService`).
+- Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build`.
+- Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Corregidos: el seed ya no crea ejemplos nuevos en una categoría o equipo archivado, y `PATCH /exercises/:id` compara los ids sin distinguir mayúsculas. Dejados a propósito: dos `PUT` de imagen simultáneos pueden dejar una subida huérfana en Cloudinary (una sola usuaria); la validación es por firma, sin decodificar (B8 debe fallar de forma controlada ante un logo corrupto); el 413 de multer (>5 MB) no distingue el tope de 2 MB del logo.
+- Verificación: recorrido con curl en una base temporal con `StubStorage` (seed dos veces, categoría y equipo, ejercicio, foto subida, reemplazada y quitada, HTML disfrazado de PNG → 400, categoría archivada → 400, alimento y autocompletar, logo subido y quitado); la auditoría no contiene URLs, `publicId` ni nombres. Pendiente con credenciales reales de Cloudinary: una subida real y confirmar en la consola que la anterior se borra.

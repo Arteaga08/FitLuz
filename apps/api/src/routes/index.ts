@@ -1,11 +1,16 @@
 import { Router } from 'express';
-import { createAuthServices, createPatientServices, createTrackingServices } from '../config/container';
+import { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices } from '../config/container';
 import type { Env } from '../config/env';
 import type { Logger } from '../config/logger';
+import { UPLOAD_RATE_LIMIT } from '../config/library';
 import { EXPORT_RATE_LIMIT } from '../config/tracking';
+import { createStorage } from '../integrations/storage/createStorage';
 import { createProtect } from '../middlewares/authGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
 import { createAuthRouter } from './authRoutes';
+import { createExerciseRouter } from './exerciseRoutes';
+import { createFoodRouter } from './foodRoutes';
+import { createLibraryTermRouter } from './libraryTermRoutes';
 import { createMeasurementRouter } from './measurementRoutes';
 import { createMetricDefinitionRouter } from './metricDefinitionRoutes';
 import { createPatientRouter } from './patientRoutes';
@@ -32,6 +37,9 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
       audit,
       cascades: [{ name: 'measurements', run: measurementService.purgeForPatient }],
     });
+  const storage = createStorage({ env, logger });
+  const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
+    createLibraryServices({ storage, logger, audit });
   const protect = createProtect({ authService });
   // One limiter shared by both CSV exports: they count against the same 10 per window.
   const exportLimiter = createRateLimiter({
@@ -39,10 +47,34 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     enabled: env.rateLimitEnabled,
     message: 'Hiciste varias descargas seguidas. Espera unos minutos e intenta de nuevo.',
   });
+  // One limiter shared by the exercise photo and the logo uploads: they count against the same 20 per window.
+  const uploadLimiter = createRateLimiter({
+    ...UPLOAD_RATE_LIMIT,
+    enabled: env.rateLimitEnabled,
+    message: 'Subiste varias imágenes seguidas. Espera unos minutos e intenta de nuevo.',
+  });
   const router = Router();
   router.use('/auth', createAuthRouter({ authService, env }));
   router.use('/public', createPublicRouter({ consentService, env }));
-  router.use('/settings', createSettingsRouter({ settingsService, protect }));
+  router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
+  router.use(
+    '/exercise-categories',
+    createLibraryTermRouter({
+      service: categoryService,
+      protect,
+      messages: { listed: 'Categorías cargadas.', created: 'Categoría creada.', saved: 'Categoría guardada.' },
+    }),
+  );
+  router.use(
+    '/exercise-equipment',
+    createLibraryTermRouter({
+      service: equipmentService,
+      protect,
+      messages: { listed: 'Equipos cargados.', created: 'Equipo creado.', saved: 'Equipo guardado.' },
+    }),
+  );
+  router.use('/exercises', createExerciseRouter({ exerciseService, exerciseImageService, protect, uploadLimiter }));
+  router.use('/foods', createFoodRouter({ foodService, protect }));
   router.use('/tags', createTagRouter({ tagService, protect }));
   router.use('/metric-definitions', createMetricDefinitionRouter({ metricDefinitionService, protect }));
   // Before /patients: /patients/:id/measurements must not be swallowed by the patient router.

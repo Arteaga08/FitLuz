@@ -33,6 +33,7 @@ const toAppError = (error: unknown): AppError => {
     return new AppError('Tu sesión ya no es válida. Inicia sesión de nuevo.', 401);
   }
   if (shape.name === 'MulterError') {
+    if (shape.code === 'LIMIT_FILE_SIZE') return new AppError('La imagen es demasiado pesada.', 413);
     return new AppError('No pudimos procesar el archivo. Revisa su tamaño y formato.', 400);
   }
   return new AppError('Algo salió mal. Intenta de nuevo.', 500, false);
