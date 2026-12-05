@@ -26,3 +26,9 @@
 ## Biblioteca (B4)
 - [ ] No hay banco gratuito de fotos de ejercicios con licencia clara para reventa (`free-exercise-db` y `wrkout` son Unlicense pero no cubren las imágenes; `wger` usa una licencia por imagen sin verificar). Las sube ella al crear cada ejercicio; el seed trae 36 ejemplos de prueba sin fotos. Cargar el catálogo completo después con el mismo formato de `config/libraryDefaults.ts`.
 - [ ] Antes de producción: poner las tres variables `CLOUDINARY_*` (obligatorias) y hacer una subida real para confirmar que la imagen anterior se borra en Cloudinary.
+
+## Planes (B5)
+- [ ] `planService.update`: dos ediciones simultáneas del mismo plan hacen read-modify-write sobre el blob cifrado y gana la última (se pierde la otra). Riesgo bajo (una sola usuaria); si hiciera falta, agregar control de versión optimista.
+- [ ] Guardar de nuevo un plan viejo refresca los nombres de los ejercicios al valor actual de la biblioteca (aceptado). Si ella necesita congelar el historial, guardar los snapshots solo al crear.
+- [ ] El título del plan va en claro (el historial y el PDF lo muestran sin descifrar). Si se decide cifrarlo, entra al blob y la lista descifra cada plan.
+
