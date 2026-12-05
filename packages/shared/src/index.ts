@@ -206,12 +206,62 @@ type ResolvedWeekDto = { weekNumber: number; startDate: string; endDate: string;
 type RoutineTemplateDto = { id: string; name: string; baseWeek: RoutineDay[] };
 type DietTemplateDto = { id: string; name: string; days: DietDay[]; notes: string };
 
+type CalendarEventKind = 'appointment' | 'task';
+type AppointmentStatus = 'pending_confirmation' | 'confirmed' | 'attended' | 'cancelled' | 'no_show';
+type TaskStatus = 'open' | 'done';
+type EventStatus = AppointmentStatus | TaskStatus;
+// Payments happen outside the app: this only records whether the fee was collected.
+type PaymentStatus = 'paid' | 'pending';
+
+type CalendarLabelDto = { id: string; name: string; color: string; active: boolean; isCustom: boolean };
+
+type CalendarEventDto = {
+  id: string;
+  kind: CalendarEventKind;
+  labelId: string;
+  patientId: string | null;
+  title: string;
+  notes: string;
+  // UTC instants (ISO 8601). A task without a time is allDay: startAt is midnight of its day in the app time zone.
+  startAt: string;
+  endAt: string | null;
+  allDay: boolean;
+  // The calendar day of startAt in the app time zone, YYYY-MM-DD.
+  date: string;
+  status: EventStatus;
+  // Appointments only; null on tasks.
+  feeCents: number | null;
+  paymentStatus: PaymentStatus | null;
+  paidAt: string | null;
+  reminderSentAt: string | null;
+  createdAt: string;
+};
+
+type ChargeDto = {
+  eventId: string;
+  patientId: string;
+  patientName: string;
+  startAt: string;
+  status: AppointmentStatus;
+  feeCents: number;
+  paymentStatus: PaymentStatus;
+  paidAt: string | null;
+};
+type ChargeList = { items: ChargeDto[]; meta: PaginationMeta; pendingCents: number };
+type PatientBalanceDto = { pendingCents: number; pendingCount: number };
+
 export type {
   ApiResponse,
+  AppointmentStatus,
   AuthNextStep,
   AuthUser,
   BuiltinMetricDto,
   BuiltinMetricKey,
+  CalendarEventDto,
+  CalendarEventKind,
+  CalendarLabelDto,
+  ChargeDto,
+  ChargeList,
   ClinicalValues,
   ComparisonDto,
   ComparisonRow,
@@ -224,6 +274,7 @@ export type {
   DietItem,
   DietMeal,
   DietTemplateDto,
+  EventStatus,
   ExerciseDto,
   FoodDto,
   LibraryTermDto,
@@ -232,10 +283,12 @@ export type {
   MetricCatalogDto,
   MetricDefinitionDto,
   PaginationMeta,
+  PatientBalanceDto,
   PatientDetail,
   PatientSex,
   PatientStatus,
   PatientSummary,
+  PaymentStatus,
   PlanContent,
   PlanDetail,
   PlanStatus,
@@ -255,5 +308,6 @@ export type {
   SeriesPoint,
   SettingsDto,
   TagDto,
+  TaskStatus,
   Weekday,
 };
