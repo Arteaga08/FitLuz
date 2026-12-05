@@ -14,8 +14,8 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B1 — Auth + 2FA | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–15, 202 tests) | `feat/b1-auth` | Plan: `docs/superpowers/plans/2026-12-03-b1-auth.md` |
 | B2 — Pacientes, ajustes, consentimiento | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–20, 384 tests) | `feat/b2-patients` | Plan: `docs/superpowers/plans/2026-12-03-b2-patients.md` |
 | B3 — Seguimiento y exportaciones | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
-| B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
-| B5 — Planes y plantillas | A | ⏳ Pendiente | — | |
+| B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
+| B5 — Planes y plantillas | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–18) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
 | B6 — Agenda y cobros | A | ⏳ Pendiente | — | |
 | B7 — Recordatorios | A | ⏳ Pendiente | — | |
 | B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
@@ -140,3 +140,30 @@ Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` (22 tareas, cuatro bloqu
 - Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build`.
 - Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Corregidos: el seed ya no crea ejemplos nuevos en una categoría o equipo archivado, y `PATCH /exercises/:id` compara los ids sin distinguir mayúsculas. Dejados a propósito: dos `PUT` de imagen simultáneos pueden dejar una subida huérfana en Cloudinary (una sola usuaria); la validación es por firma, sin decodificar (B8 debe fallar de forma controlada ante un logo corrupto); el 413 de multer (>5 MB) no distingue el tope de 2 MB del logo.
 - Verificación: recorrido con curl en una base temporal con `StubStorage` (seed dos veces, categoría y equipo, ejercicio, foto subida, reemplazada y quitada, HTML disfrazado de PNG → 400, categoría archivada → 400, alimento y autocompletar, logo subido y quitado); la auditoría no contiene URLs, `publicId` ni nombres. Pendiente con credenciales reales de Cloudinary: una subida real y confirmar en la consola que la anterior se borra.
+
+---
+
+## B5 — Planes y plantillas
+
+Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` (19 tareas, cuatro bloques; 🧪 = TDD obligatorio). Rama `feat/b5-plans`.
+
+| Bloque | Tareas | Estado |
+|---|---|---|
+| B5-a Base | 0–6: arranque · tipos y config · `planWeeks` 🧪 · `planCodec` 🧪 · modelos 🧪 · `snapshotsByIds` 🧪 · fixtures | ✅ Hecho |
+| B5-b Servicios | 7–12: `planContent` 🧪 · plantillas 🧪 · `planService` 🧪 · `planLifecycle` 🧪 · cascada 🧪 · cableado | ✅ Hecho |
+| B5-c HTTP | 13–16: validators · suites de rutas · controladores, rutas y parser de 64 kb · suite en verde | ✅ Hecho (891 tests) |
+| B5-d Cierre | 17–18: documentación · revisión de código y verificación final | ✅ Hecho |
+
+**Decisiones (2026-12-04)**
+- Contenido cifrado: rutina y dieta en un solo blob `content` (propósito `clinical`, AAD `plan:<id>:content`). En claro: `patientId`, `title`, fechas, `status`, `copiedFromPlanId`, `templateRefs`. Las plantillas no se cifran (no pertenecen a un paciente).
+- Cada ejercicio guarda `nameSnapshot`, `categoryNameSnapshot` y `equipmentNameSnapshot` (reemplaza a `muscleGroupSnapshot` de la spec); los resuelve el servidor, el cliente solo manda `exerciseId`.
+- Un solo plan activo por paciente (índice parcial único). Activar archiva el activo anterior; con carrera se compensa y responde 409. Al vencer no se archiva solo: la API marca `isExpired`.
+- Se puede borrar cualquier plan (borrado real, auditado). Un plan archivado no se edita, pero sí se duplica y se borra.
+- Duplicar copia semana base y dieta, sin excepciones, a un borrador con fechas nuevas. Aplicar plantilla reemplaza la sección completa (copia profunda con `structuredClone`).
+- Duración de 1 a 182 días; la semana `n` sale de la fecha real de inicio (un plan que empieza en miércoles tiene semana 1 de miércoles a martes).
+- Parser de 64 kb para `/plans`, `/patients/:id/plans` y las dos rutas de plantillas; el resto sigue en 10 kb.
+- Alimentos: tras guardar una dieta se llama `foodService.saveIfMissing` con `allSettled`; si falla solo se loguea un conteo.
+- Cascada: `plans` se suma a las purgas al borrar un paciente.
+- Auditoría (módulo `plans`): solo ids, nombres de campo y conteos; nunca títulos, nombres ni alimentos.
+- Una semana inválida (`/weeks/x`, `0` o fuera de rango) responde 404, no 400.
+- Los PDF del plan llegan en B8, que usará `resolveWeek` y el detalle del plan.

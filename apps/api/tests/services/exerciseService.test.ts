@@ -187,3 +187,32 @@ describe('exerciseService.list', () => {
     expect(rows.every((row) => row.categoryName === 'Pecho')).toBe(true);
   });
 });
+
+describe('exerciseService.snapshotsByIds', () => {
+  it('returns the exercise, category and equipment names by exercise id', async () => {
+    const { exercises, chest, dumbbells } = await setup();
+    const press = await exercises.create({ name: 'Press de banca', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    const snapshots = await exercises.snapshotsByIds([press.id]);
+    expect(snapshots.get(press.id)).toEqual({ name: 'Press de banca', categoryName: 'Pecho', equipmentName: 'Mancuernas' });
+  });
+
+  it('includes archived exercises and archived categories', async () => {
+    const { exercises, categories, chest, dumbbells } = await setup();
+    const press = await exercises.create({ name: 'Press de banca', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    await exercises.update(press.id, { active: false }, TEST_ACTOR);
+    await categories.update(chest.id, { active: false }, TEST_ACTOR);
+    expect((await exercises.snapshotsByIds([press.id])).get(press.id)).toMatchObject({ categoryName: 'Pecho' });
+  });
+
+  it('skips malformed and unknown ids and de-duplicates', async () => {
+    const { exercises, chest, dumbbells } = await setup();
+    const press = await exercises.create({ name: 'Press de banca', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    const snapshots = await exercises.snapshotsByIds([press.id, press.id, 'nope', new Types.ObjectId().toString()]);
+    expect([...snapshots.keys()]).toEqual([press.id]);
+  });
+
+  it('returns an empty map for no ids', async () => {
+    const { exercises } = await setup();
+    expect((await exercises.snapshotsByIds([])).size).toBe(0);
+  });
+});

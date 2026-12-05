@@ -189,6 +189,30 @@ node dist/scripts/seedDefaults.js
 
 Las fotos las sube ella al crear el ejercicio: no hay banco de imágenes con licencia clara para reventa (ver `docs/TODO.md`).
 
+## Planes y plantillas (B5)
+
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`. El cuerpo admite hasta 64 kb en estas rutas.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /patients/:id/plans` · `POST /patients/:id/plans` | Historial del paciente (resúmenes, `startDate` descendente) · crea un borrador `{ title, startDate, endDate, routineTemplateId?, dietTemplateId? }` |
+| `GET /plans/:id` · `PATCH /plans/:id` · `DELETE /plans/:id` | Detalle · edita `title`, fechas, `routine` y `diet` (cada sección se reemplaza completa) · borrado real |
+| `GET /plans/:id/weeks/:weekNumber` | Semana efectiva: semana base más excepciones (404 si la semana no existe) |
+| `POST /plans/:id/activate` · `POST /plans/:id/archive` | Ciclo de estados; activar archiva el plan activo anterior |
+| `POST /plans/:id/duplicate` | `{ startDate, endDate, title? }` → borrador nuevo con semana base y dieta, sin excepciones |
+| `POST /plans/:id/apply-template` | `{ kind: 'routine' \| 'diet', templateId }` → reemplaza esa sección con una copia |
+| `GET /routine-templates` · `POST` · `GET\|PATCH\|DELETE /:id` | Plantillas de rutina `{ name, baseWeek }`; lista con `search`, `page`, `limit` |
+| `GET /diet-templates` · `POST` · `GET\|PATCH\|DELETE /:id` | Plantillas de dieta `{ name, days, notes }` |
+
+- **Cifrado:** rutina y dieta viven en un blob `content` cifrado; título, fechas y estado van en claro. Las respuestas nunca traen el blob.
+- **Snapshots:** el cliente solo manda `exerciseId`; el servidor guarda el nombre del ejercicio, de su categoría y de su equipo en cada ejercicio del plan.
+- **Un solo plan activo por paciente.** Un plan activo cuyo `endDate` ya pasó se marca `isExpired`, no se archiva solo. Un plan archivado no se edita (409), pero sí se duplica y se borra.
+- **Copia profunda:** crear o aplicar desde plantilla copia el contenido; editar o borrar la plantilla después no toca los planes, ni al revés. Lo mismo entre un plan y su duplicado.
+- **Duración:** de 1 a 182 días. La semana 1 empieza el día de `startDate`.
+- **Alimentos:** al guardar una dieta, los alimentos nuevos se agregan a la biblioteca con su porción (sin pisar los existentes).
+- **Cascada:** borrar a un paciente inactivo purga sus planes.
+- **Auditoría** (solo ids, nombres de campo y conteos; nunca títulos, nombres ni alimentos): `plan.created|updated|activated|archived|duplicated|template_applied|deleted`, `routine_template.*`, `diet_template.*`.
+
 ## Despliegue en Railway
 
 1. **Atlas:** cluster, usuario dedicado `readWrite` en su base, URI con el nombre de base y la contraseña codificada. El plan gratuito **no tiene respaldos**: decidir antes de cargar pacientes reales (ver `docs/TODO.md`).

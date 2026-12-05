@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices } from '../config/container';
+import {
+  createAuthServices,
+  createLibraryServices,
+  createPatientServices,
+  createPlanServices,
+  createTrackingServices,
+} from '../config/container';
 import type { Env } from '../config/env';
 import type { Logger } from '../config/logger';
 import { UPLOAD_RATE_LIMIT } from '../config/library';
@@ -7,17 +13,26 @@ import { EXPORT_RATE_LIMIT } from '../config/tracking';
 import { createStorage } from '../integrations/storage/createStorage';
 import { createProtect } from '../middlewares/authGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
+import {
+  createDietTemplateSchema,
+  createRoutineTemplateSchema,
+  updateDietTemplateSchema,
+  updateRoutineTemplateSchema,
+} from '../validators/templateValidators';
 import { createAuthRouter } from './authRoutes';
 import { createExerciseRouter } from './exerciseRoutes';
 import { createFoodRouter } from './foodRoutes';
 import { createLibraryTermRouter } from './libraryTermRoutes';
 import { createMeasurementRouter } from './measurementRoutes';
 import { createMetricDefinitionRouter } from './metricDefinitionRoutes';
+import { createPatientPlanRouter } from './patientPlanRoutes';
 import { createPatientRouter } from './patientRoutes';
+import { createPlanRouter } from './planRoutes';
 import { createPrivacyNoticeRouter } from './privacyNoticeRoutes';
 import { createPublicRouter } from './publicRoutes';
 import { createSettingsRouter } from './settingsRoutes';
 import { createTagRouter } from './tagRoutes';
+import { createTemplateRouter } from './templateRoutes';
 
 type ApiRouterDeps = {
   env: Env;
@@ -28,18 +43,22 @@ type ApiRouterDeps = {
 // Each private router starts with `protect`; /public is the only mount without a session.
 const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { authService, audit } = createAuthServices({ env, logger });
-  // Tracking goes first: deleting a patient purges their measurements through measurementService.
+  // Tracking, library and plans go before the patients: deleting a patient purges their measurements and plans.
   const { metricDefinitionService, measurementService, trackingReportService } = createTrackingServices({ env, logger, audit });
+  const storage = createStorage({ env, logger });
+  const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
+    createLibraryServices({ storage, logger, audit });
+  const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
       logger,
       audit,
-      cascades: [{ name: 'measurements', run: measurementService.purgeForPatient }],
+      cascades: [
+        { name: 'measurements', run: measurementService.purgeForPatient },
+        { name: 'plans', run: planService.purgeForPatient },
+      ],
     });
-  const storage = createStorage({ env, logger });
-  const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
-    createLibraryServices({ storage, logger, audit });
   const protect = createProtect({ authService });
   // One limiter shared by both CSV exports: they count against the same 10 per window.
   const exportLimiter = createRateLimiter({
@@ -82,7 +101,26 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     '/patients/:id/measurements',
     createMeasurementRouter({ measurementService, trackingReportService, protect, exportLimiter }),
   );
+  // Same reason: /patients/:id/plans must not be swallowed by the patient router.
+  router.use('/patients/:id/plans', createPatientPlanRouter({ planService, planLifecycle, protect }));
   router.use('/patients', createPatientRouter({ patientService, consentService, patientExportService, protect, exportLimiter }));
+  router.use('/plans', createPlanRouter({ planService, planLifecycle, protect }));
+  router.use(
+    '/routine-templates',
+    createTemplateRouter({
+      service: routineTemplateService,
+      protect,
+      schemas: { create: createRoutineTemplateSchema, update: updateRoutineTemplateSchema },
+    }),
+  );
+  router.use(
+    '/diet-templates',
+    createTemplateRouter({
+      service: dietTemplateService,
+      protect,
+      schemas: { create: createDietTemplateSchema, update: updateDietTemplateSchema },
+    }),
+  );
   router.use('/privacy-notices', createPrivacyNoticeRouter({ privacyNoticeService, protect }));
   return router;
 };
