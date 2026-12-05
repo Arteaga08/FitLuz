@@ -177,7 +177,7 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 
 ### Catálogo base de prueba (`seed-defaults`)
 
-Siembra 12 categorías (grupos musculares), 8 equipos y 36 ejercicios de ejemplo, sin fotos. Es idempotente: no duplica, no pisa lo que ella editó ni revive lo que archivó, y salta los ejemplos cuyo nombre ya usa un ejercicio propio. Imprime `Listo: N categorías, N equipos y N ejercicios nuevos (N omitidos).`. No necesita Cloudinary.
+Siembra 12 categorías (grupos musculares), 8 equipos y 36 ejercicios de ejemplo, sin fotos, y desde B6 también las 5 etiquetas de agenda (Primera consulta, Seguimiento, Actualizar rutina, Actualizar dieta y Pendiente). Es idempotente: no duplica, no pisa lo que ella editó ni revive lo que archivó, y salta los ejemplos cuyo nombre ya usa un ejercicio propio. Imprime `Listo: N categorías, N equipos y N ejercicios nuevos (N omitidos) y N etiquetas de agenda nuevas.`. No necesita Cloudinary.
 
 ```bash
 # Desarrollo
@@ -212,6 +212,33 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`. El cuerpo a
 - **Alimentos:** al guardar una dieta, los alimentos nuevos se agregan a la biblioteca con su porción (sin pisar los existentes).
 - **Cascada:** borrar a un paciente inactivo purga sus planes.
 - **Auditoría** (solo ids, nombres de campo y conteos; nunca títulos, nombres ni alimentos): `plan.created|updated|activated|archived|duplicated|template_applied|deleted`, `routine_template.*`, `diet_template.*`.
+
+## Agenda y cobros (B6)
+
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /calendar-labels` · `POST` · `PATCH /:id` | Etiquetas de la agenda (`includeArchived`); alta `{ name, color }`; editar `name`, `color` y `active` |
+| `GET /calendar-events?from=&to=` | Agenda por rango para FullCalendar: días `YYYY-MM-DD` en Mexico City, ambos incluidos, máximo 62 días, tope de 1000 eventos, orden `startAt` ascendente. Filtros opcionales `kind` y `patientId` |
+| `POST /calendar-events` | Crea una cita `{ kind: 'appointment', patientId, labelId, startAt, endAt, title?, notes?, feeCents? }` o una tarea `{ kind: 'task', labelId, title, notes?, patientId?, date \| startAt }` |
+| `GET\|PATCH\|DELETE /calendar-events/:id` | Detalle · edición parcial (`labelId`, `title`, `notes`, `feeCents`; en tareas también `date \| startAt`) · borrado real en cualquier estado |
+| `POST /calendar-events/:id/status` | `{ status }` → cambia el estado de la cita o de la tarea |
+| `POST /calendar-events/:id/reschedule` | `{ startAt, endAt }` → la misma cita con nueva fecha; vuelve a `pending_confirmation` |
+| `POST /calendar-events/:id/payment` | `{ status: 'paid' \| 'pending' }` → anota el cobro (solo citas) |
+| `GET /patients/:id/events` | Historial del paciente (citas y tareas, `startAt` descendente) con `page` y `limit` |
+| `GET /patients/:id/balance` | `{ pendingCents, pendingCount }`: citas atendidas sin pagar |
+| `GET /charges` | Cobros con filtros `status` (`pending` \| `paid`), `patientId`, `from`, `to`, `page`, `limit` |
+
+- **Estados de la cita:** `pending_confirmation` → `confirmed` \| `attended` \| `cancelled` \| `no_show`; `confirmed` → `attended` \| `cancelled` \| `no_show`. Los tres últimos se pueden regresar a `confirmed` para corregir un error, esté o no pagada. Mismo estado u otro salto → 409. `attended` y `no_show` exigen que la cita ya haya empezado (409 "Esta cita todavía no empieza."). Si otra petición cambió el estado antes, 409. Las tareas alternan libremente entre `open` y `done`.
+- **Reagendar:** misma cita, nueva fecha; limpia `reminderSentAt` y conserva el cobro. Permitido desde cualquier estado menos `attended` (409).
+- **Tiempo:** se guarda en UTC. Los instantes llegan en ISO 8601 con zona (`Z` o `±hh:mm`); sin zona → 400. Una tarea de todo el día manda `date` y queda en la medianoche de ese día en Mexico City, con `allDay: true` y `endAt: null`. Una cita dura entre 5 minutos y 8 horas. No se revisan traslapes. Un evento que cruza la medianoche aparece solo el día en que empieza.
+- **Cobro solo como registro:** el pago ocurre fuera del sistema; aquí se anota el monto (`feeCents`, centavos MXN, por defecto `Settings.defaultFeeCents`) y `paid`/`pending`. El monto no se edita mientras la cita está pagada (409). Saldo y cobros pendientes = **solo citas atendidas sin pagar** con monto mayor a 0; canceladas y "no asistió" no suman. Las tareas no llevan cobro.
+- **Forma de `GET /charges`:** a diferencia de las otras listas (donde `meta` va al nivel de arriba), aquí `data = { items, meta, pendingCents }`. `pendingCents` suma lo pendiente del filtro. Cada fila trae el nombre del paciente y **no** el título (no se descifra).
+- **Cifrado:** título y notas van en un solo blob `content` (`clinical`, AAD `calendarEvent:<id>:content`); las respuestas nunca lo traen. Quedan en claro `kind`, `labelId`, `patientId`, fechas, `allDay`, `status`, `feeCents`, `paymentStatus`, `paidAt` y `reminder.sentAt`.
+- **Etiquetas:** se archivan, no se borran; no se puede crear un evento con una etiqueta archivada (400), pero sí editar uno que ya la tenía. Nombre único sin distinguir mayúsculas ni acentos (409). Las 5 semillas se cargan con `seed-defaults`.
+- **Cascada:** borrar a un paciente inactivo borra todos sus eventos (citas y tareas ligadas a él); las tareas sin paciente no se tocan.
+- **Auditoría** (módulo `calendar`, solo ids, nombres de campo y estados; nunca títulos, notas ni montos): `calendar_event.created|updated|status_changed|rescheduled|payment_marked|deleted`, `calendar_label.created|updated|seeded`.
 
 ## Despliegue en Railway
 

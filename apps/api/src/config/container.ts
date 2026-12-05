@@ -2,7 +2,13 @@ import { AuditLog } from '../models/AuditLog';
 import { createAdminAccountService } from '../services/adminAccountService';
 import { createAuditService } from '../services/auditService';
 import type { AuditService } from '../services/auditService';
+import { createAppointmentLifecycle } from '../services/appointmentLifecycle';
 import { createAuthService } from '../services/authService';
+import { createCalendarDefaultsService } from '../services/calendarDefaultsService';
+import { createCalendarEventCodec } from '../services/calendarEventCodec';
+import { createCalendarEventService } from '../services/calendarEventService';
+import { createCalendarLabelService } from '../services/calendarLabelService';
+import { createChargeService } from '../services/chargeService';
 import { createConsentService } from '../services/consentService';
 import { createExerciseImageService } from '../services/exerciseImageService';
 import { createExerciseService } from '../services/exerciseService';
@@ -26,11 +32,13 @@ import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createSessionService } from '../services/sessionService';
 import { createSettingsLogoService } from '../services/settingsLogoService';
 import { createSettingsService } from '../services/settingsService';
+import { SINGLETON } from '../services/settingsStore';
 import { createTagService } from '../services/tagService';
 import { createDietTemplateService, createRoutineTemplateService } from '../services/templateService';
 import { createTotpService } from '../services/totpService';
 import { createTrackingReportService } from '../services/trackingReportService';
 import type { StoragePort } from '../integrations/storage/storagePort';
+import { Settings } from '../models/Settings';
 import { createFieldCipher } from '../utils/fieldCipher';
 import type { Env } from './env';
 import type { Logger } from './logger';
@@ -161,4 +169,32 @@ const createPlanServices = ({ env, logger, audit, exercises, foods }: PlanServic
   return { routineTemplateService, dietTemplateService, planService, planLifecycle };
 };
 
-export { createAuthServices, createLibraryServices, createPatientServices, createPlanServices, createTrackingServices };
+type CalendarServicesDeps = {
+  env: Pick<Env, 'encryptionKey'>;
+  logger: Pick<Logger, 'error'>;
+  audit: AuditService;
+};
+
+// Calendar events have their own cipher instance over the same 'clinical' HKDF key (like tracking and plans).
+// The default fee of a new appointment is read from Settings (0 while there are no settings yet).
+// Events join the patient delete cascades.
+const createCalendarServices = ({ env, logger, audit }: CalendarServicesDeps) => {
+  const codec = createCalendarEventCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
+  const getDefaultFeeCents = async (): Promise<number> =>
+    (await Settings.findOne(SINGLETON).select('defaultFeeCents').lean())?.defaultFeeCents ?? 0;
+  const calendarLabelService = createCalendarLabelService({ audit });
+  const calendarDefaultsService = createCalendarDefaultsService({ audit });
+  const calendarEventService = createCalendarEventService({ codec, audit, labels: calendarLabelService, getDefaultFeeCents });
+  const appointmentLifecycle = createAppointmentLifecycle({ events: calendarEventService });
+  const chargeService = createChargeService();
+  return { calendarLabelService, calendarDefaultsService, calendarEventService, appointmentLifecycle, chargeService };
+};
+
+export {
+  createAuthServices,
+  createCalendarServices,
+  createLibraryServices,
+  createPatientServices,
+  createPlanServices,
+  createTrackingServices,
+};
