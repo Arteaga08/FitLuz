@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createAuthServices,
+  createCalendarServices,
   createLibraryServices,
   createPatientServices,
   createPlanServices,
@@ -70,6 +71,26 @@ describe('container', () => {
     const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
     const { planService } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
     const services = createPatientServices({ ...setup(), cascades: [{ name: 'plans', run: planService.purgeForPatient }] });
+    expect(services.patientService).toBeDefined();
+  });
+
+  it('wires the calendar services with the shared audit service', () => {
+    const services = createCalendarServices(setup());
+    expect(Object.keys(services).sort()).toEqual([
+      'appointmentLifecycle',
+      'calendarDefaultsService',
+      'calendarEventService',
+      'calendarLabelService',
+      'chargeService',
+    ]);
+  });
+
+  it('accepts the calendar events purge as a cascade step for the patient service', () => {
+    const { calendarEventService } = createCalendarServices(setup());
+    const services = createPatientServices({
+      ...setup(),
+      cascades: [{ name: 'calendarEvents', run: calendarEventService.purgeForPatient }],
+    });
     expect(services.patientService).toBeDefined();
   });
 });

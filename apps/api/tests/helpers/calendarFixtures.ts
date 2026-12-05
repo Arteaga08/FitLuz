@@ -1,7 +1,11 @@
 import { Types } from 'mongoose';
 import { CalendarEvent } from '../../src/models/CalendarEvent';
 import { CalendarLabel } from '../../src/models/CalendarLabel';
+import { createAppointmentLifecycle } from '../../src/services/appointmentLifecycle';
 import { createCalendarEventCodec } from '../../src/services/calendarEventCodec';
+import { createCalendarEventService } from '../../src/services/calendarEventService';
+import { createCalendarLabelService } from '../../src/services/calendarLabelService';
+import { createChargeService } from '../../src/services/chargeService';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { createSilentLogger, createTestAudit } from './patientFixtures';
 
@@ -28,7 +32,7 @@ const buildTaskInput = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-// The calendar services wired like the container does it (the services themselves arrive in block B6-b).
+// The calendar services wired like the container does it: the real services, the test audit and a silent logger.
 // `now` is injectable so status rules and paidAt can be tested without touching the clock.
 // `defaultFeeCents` stands in for the fee read from Settings.
 const createCalendarServicesForTest = ({ now, defaultFeeCents = 0 }: { now?: () => Date; defaultFeeCents?: number } = {}) => {
@@ -36,7 +40,12 @@ const createCalendarServicesForTest = ({ now, defaultFeeCents = 0 }: { now?: () 
   const logger = createSilentLogger();
   const codec = createCalendarEventCodec({ cipher: createFieldCipher(CALENDAR_ENCRYPTION_KEY, 'clinical'), logger });
   const getDefaultFeeCents = async (): Promise<number> => defaultFeeCents;
-  return { audit, logger, codec, now: now ?? (() => new Date()), getDefaultFeeCents };
+  const clock = now ?? (() => new Date());
+  const labelService = createCalendarLabelService({ audit });
+  const calendarEventService = createCalendarEventService({ codec, audit, labels: labelService, getDefaultFeeCents, now: clock });
+  const appointmentLifecycle = createAppointmentLifecycle({ events: calendarEventService, now: clock });
+  const chargeService = createChargeService();
+  return { audit, logger, codec, now: clock, getDefaultFeeCents, labelService, calendarEventService, appointmentLifecycle, chargeService };
 };
 
 let labelCounter = 0;

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createAuthServices,
+  createCalendarServices,
   createLibraryServices,
   createPatientServices,
   createPlanServices,
@@ -43,12 +44,14 @@ type ApiRouterDeps = {
 // Each private router starts with `protect`; /public is the only mount without a session.
 const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { authService, audit } = createAuthServices({ env, logger });
-  // Tracking, library and plans go before the patients: deleting a patient purges their measurements and plans.
+  // Tracking, library, plans and the calendar go before the patients: deleting a patient purges their measurements,
+  // plans and calendar events.
   const { metricDefinitionService, measurementService, trackingReportService } = createTrackingServices({ env, logger, audit });
   const storage = createStorage({ env, logger });
   const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
+  const { calendarEventService } = createCalendarServices({ env, logger, audit });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
@@ -57,6 +60,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
       cascades: [
         { name: 'measurements', run: measurementService.purgeForPatient },
         { name: 'plans', run: planService.purgeForPatient },
+        { name: 'calendarEvents', run: calendarEventService.purgeForPatient },
       ],
     });
   const protect = createProtect({ authService });
