@@ -21,11 +21,15 @@ import {
   updateRoutineTemplateSchema,
 } from '../validators/templateValidators';
 import { createAuthRouter } from './authRoutes';
+import { createCalendarEventRouter } from './calendarEventRoutes';
+import { createCalendarLabelRouter } from './calendarLabelRoutes';
+import { createChargeRouter } from './chargeRoutes';
 import { createExerciseRouter } from './exerciseRoutes';
 import { createFoodRouter } from './foodRoutes';
 import { createLibraryTermRouter } from './libraryTermRoutes';
 import { createMeasurementRouter } from './measurementRoutes';
 import { createMetricDefinitionRouter } from './metricDefinitionRoutes';
+import { createPatientBalanceRouter, createPatientEventRouter } from './patientEventRoutes';
 import { createPatientPlanRouter } from './patientPlanRoutes';
 import { createPatientRouter } from './patientRoutes';
 import { createPlanRouter } from './planRoutes';
@@ -51,7 +55,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
-  const { calendarEventService } = createCalendarServices({ env, logger, audit });
+  const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
@@ -107,7 +111,13 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   );
   // Same reason: /patients/:id/plans must not be swallowed by the patient router.
   router.use('/patients/:id/plans', createPatientPlanRouter({ planService, planLifecycle, protect }));
+  // Same reason: /patients/:id/events and /patients/:id/balance.
+  router.use('/patients/:id/events', createPatientEventRouter({ calendarEventService, appointmentLifecycle, protect }));
+  router.use('/patients/:id/balance', createPatientBalanceRouter({ chargeService, protect }));
   router.use('/patients', createPatientRouter({ patientService, consentService, patientExportService, protect, exportLimiter }));
+  router.use('/calendar-labels', createCalendarLabelRouter({ calendarLabelService, protect }));
+  router.use('/calendar-events', createCalendarEventRouter({ calendarEventService, appointmentLifecycle, protect }));
+  router.use('/charges', createChargeRouter({ chargeService, protect }));
   router.use('/plans', createPlanRouter({ planService, planLifecycle, protect }));
   router.use(
     '/routine-templates',
