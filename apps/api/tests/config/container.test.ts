@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices } from '../../src/config/container';
+import {
+  createAuthServices,
+  createLibraryServices,
+  createPatientServices,
+  createPlanServices,
+  createTrackingServices,
+} from '../../src/config/container';
 import { createLogger } from '../../src/config/logger';
 import { createStubStorage } from '../../src/integrations/storage/stubStorage';
 import { createTestEnv } from '../helpers/testEnv';
@@ -50,5 +56,20 @@ describe('container', () => {
       'libraryDefaultsService',
       'settingsLogoService',
     ]);
+  });
+
+  it('wires the plan services over the library exercises and foods, with the shared audit service', () => {
+    const { audit, logger, env } = setup();
+    const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
+    const services = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
+    expect(Object.keys(services).sort()).toEqual(['dietTemplateService', 'planLifecycle', 'planService', 'routineTemplateService']);
+  });
+
+  it('accepts the plans purge as a cascade step for the patient service', () => {
+    const { audit, logger, env } = setup();
+    const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
+    const { planService } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
+    const services = createPatientServices({ ...setup(), cascades: [{ name: 'plans', run: planService.purgeForPatient }] });
+    expect(services.patientService).toBeDefined();
   });
 });

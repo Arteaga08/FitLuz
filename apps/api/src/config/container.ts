@@ -6,7 +6,9 @@ import { createAuthService } from '../services/authService';
 import { createConsentService } from '../services/consentService';
 import { createExerciseImageService } from '../services/exerciseImageService';
 import { createExerciseService } from '../services/exerciseService';
+import type { ExerciseService } from '../services/exerciseService';
 import { createFoodService } from '../services/foodService';
+import type { FoodService } from '../services/foodService';
 import { createJwtService } from '../services/jwtService';
 import { createLibraryDefaultsService } from '../services/libraryDefaultsService';
 import { createCategoryService, createEquipmentService } from '../services/libraryTermService';
@@ -16,11 +18,16 @@ import { createMetricDefinitionService } from '../services/metricDefinitionServi
 import { createPatientExportService } from '../services/patientExportService';
 import { createPatientService } from '../services/patientService';
 import type { PatientCascade } from '../services/patientService';
+import { createPlanCodec } from '../services/planCodec';
+import { createPlanContent } from '../services/planContent';
+import { createPlanLifecycle } from '../services/planLifecycle';
+import { createPlanService } from '../services/planService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createSessionService } from '../services/sessionService';
 import { createSettingsLogoService } from '../services/settingsLogoService';
 import { createSettingsService } from '../services/settingsService';
 import { createTagService } from '../services/tagService';
+import { createDietTemplateService, createRoutineTemplateService } from '../services/templateService';
 import { createTotpService } from '../services/totpService';
 import { createTrackingReportService } from '../services/trackingReportService';
 import type { StoragePort } from '../integrations/storage/storagePort';
@@ -123,4 +130,35 @@ const createLibraryServices = ({ storage, logger, audit }: LibraryServicesDeps) 
   };
 };
 
-export { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices };
+type PlanServicesDeps = {
+  env: Pick<Env, 'encryptionKey'>;
+  logger: Pick<Logger, 'error'>;
+  audit: AuditService;
+  exercises: Pick<ExerciseService, 'snapshotsByIds'>;
+  foods: Pick<FoodService, 'saveIfMissing'>;
+};
+
+// Plans have their own cipher instance over the same 'clinical' HKDF key (like tracking). The templates hold no
+// patient data, but they share the content builder with the plans. Plans join the patient delete cascades.
+const createPlanServices = ({ env, logger, audit, exercises, foods }: PlanServicesDeps) => {
+  const codec = createPlanCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
+  const content = createPlanContent({ exercises, foods, logger });
+  const routineTemplateService = createRoutineTemplateService({ audit, content });
+  const dietTemplateService = createDietTemplateService({ audit, content });
+  const planService = createPlanService({
+    codec,
+    audit,
+    content,
+    routineTemplates: routineTemplateService,
+    dietTemplates: dietTemplateService,
+  });
+  const planLifecycle = createPlanLifecycle({
+    plans: planService,
+    codec,
+    routineTemplates: routineTemplateService,
+    dietTemplates: dietTemplateService,
+  });
+  return { routineTemplateService, dietTemplateService, planService, planLifecycle };
+};
+
+export { createAuthServices, createLibraryServices, createPatientServices, createPlanServices, createTrackingServices };

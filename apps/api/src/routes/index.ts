@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { createAuthServices, createLibraryServices, createPatientServices, createTrackingServices } from '../config/container';
+import {
+  createAuthServices,
+  createLibraryServices,
+  createPatientServices,
+  createPlanServices,
+  createTrackingServices,
+} from '../config/container';
 import type { Env } from '../config/env';
 import type { Logger } from '../config/logger';
 import { UPLOAD_RATE_LIMIT } from '../config/library';
@@ -28,18 +34,22 @@ type ApiRouterDeps = {
 // Each private router starts with `protect`; /public is the only mount without a session.
 const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { authService, audit } = createAuthServices({ env, logger });
-  // Tracking goes first: deleting a patient purges their measurements through measurementService.
+  // Tracking, library and plans go before the patients: deleting a patient purges their measurements and plans.
   const { metricDefinitionService, measurementService, trackingReportService } = createTrackingServices({ env, logger, audit });
+  const storage = createStorage({ env, logger });
+  const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
+    createLibraryServices({ storage, logger, audit });
+  const { planService } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
       logger,
       audit,
-      cascades: [{ name: 'measurements', run: measurementService.purgeForPatient }],
+      cascades: [
+        { name: 'measurements', run: measurementService.purgeForPatient },
+        { name: 'plans', run: planService.purgeForPatient },
+      ],
     });
-  const storage = createStorage({ env, logger });
-  const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
-    createLibraryServices({ storage, logger, audit });
   const protect = createProtect({ authService });
   // One limiter shared by both CSV exports: they count against the same 10 per window.
   const exportLimiter = createRateLimiter({
