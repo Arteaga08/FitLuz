@@ -20,6 +20,8 @@ const BUILTIN_METRICS: readonly BuiltinMetricSpec[] = [
   { key: 'muscleMassKg', label: 'Masa muscular', unit: 'kg', min: 5, max: 200 },
   { key: 'musclePct', label: 'Músculo', unit: '%', min: 5, max: 90 },
   { key: 'bodyAge', label: 'Edad corporal', unit: 'años', min: 10, max: 120, integer: true },
+  { key: 'basalMetabolismKcal', label: 'Metabolismo basal', unit: 'kcal', min: 500, max: 5000, integer: true },
+  { key: 'dailyCaloriesKcal', label: 'Calorías diarias', unit: 'kcal', min: 800, max: 6000, integer: true },
   { key: 'waistCm', label: 'Cintura', unit: 'cm', min: 30, max: 250 },
   { key: 'hipCm', label: 'Cadera', unit: 'cm', min: 30, max: 250 },
   { key: 'chestCm', label: 'Pecho', unit: 'cm', min: 30, max: 250 },

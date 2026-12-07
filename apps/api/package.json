@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@react-pdf/renderer": "4.9.2",
     "bcryptjs": "^3.0.3",
     "cloudinary": "2.11.0",
     "cookie-parser": "^1.4.7",
@@ -30,6 +31,7 @@
     "multer": "2.5.0",
     "otplib": "^13.6.0",
     "pino": "^10.4.0",
+    "react": "19.3.1",
     "xss": "^1.0.17"
   },
   "devDependencies": {
@@ -39,6 +41,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "2.3.0",
     "@types/node": "^26.6.11",
+    "@types/react": "19.3.3",
     "@types/supertest": "^7.2.1",
     "mongodb-memory-server": "^11.4.0",
     "supertest": "^7.3.2",

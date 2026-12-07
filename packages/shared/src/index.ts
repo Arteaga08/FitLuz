@@ -113,6 +113,8 @@ type BuiltinMetricKey =
   | 'muscleMassKg'
   | 'musclePct'
   | 'bodyAge'
+  | 'basalMetabolismKcal'
+  | 'dailyCaloriesKcal'
   | 'waistCm'
   | 'hipCm'
   | 'chestCm'
@@ -136,6 +138,8 @@ type MeasurementValues = {
   muscleMassKg?: number;
   musclePct?: number;
   bodyAge?: number;
+  basalMetabolismKcal?: number;
+  dailyCaloriesKcal?: number;
   waistCm?: number;
   hipCm?: number;
   chestCm?: number;
@@ -266,6 +270,23 @@ type ChargeDto = {
 type ChargeList = { items: ChargeDto[]; meta: PaginationMeta; pendingCents: number };
 type PatientBalanceDto = { pendingCents: number; pendingCount: number };
 
+// Home: what needs attention today. `date` is the calendar day in the app time zone, YYYY-MM-DD.
+type PlanToRenewDto = {
+  planId: string;
+  patientId: string;
+  patientName: string;
+  title: string;
+  endDate: string;
+  isExpired: boolean;
+};
+type OverviewDto = {
+  date: string;
+  appointments: CalendarEventDto[];
+  tasks: CalendarEventDto[];
+  pendingCharges: { items: ChargeDto[]; count: number; totalCents: number };
+  plansToRenew: PlanToRenewDto[];
+};
+
 export type {
   ApiResponse,
   AppointmentStatus,
@@ -298,6 +319,7 @@ export type {
   MeasurementValues,
   MetricCatalogDto,
   MetricDefinitionDto,
+  OverviewDto,
   PaginationMeta,
   PatientBalanceDto,
   PatientDetail,
@@ -309,6 +331,7 @@ export type {
   PlanDetail,
   PlanStatus,
   PlanSummary,
+  PlanToRenewDto,
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,
