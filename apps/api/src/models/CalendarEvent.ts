@@ -35,8 +35,17 @@ const calendarEventSchema = new Schema(
     },
     paymentStatus: { type: String, enum: [...PAYMENT_STATUSES, null], default: null },
     paidAt: { type: Date, default: null },
+    // One mark per notice rule (see config/reminders): null = still pending.
     reminder: {
-      type: new Schema({ sentAt: { type: Date, default: null } }, { _id: false }),
+      type: new Schema(
+        {
+          dayBeforeSentAt: { type: Date, default: null },
+          twoHoursSentAt: { type: Date, default: null },
+          leadSentAt: { type: Date, default: null },
+          taskStartSentAt: { type: Date, default: null },
+        },
+        { _id: false },
+      ),
       default: () => ({}),
     },
   },

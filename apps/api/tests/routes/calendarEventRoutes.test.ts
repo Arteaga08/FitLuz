@@ -80,9 +80,9 @@ describe('POST /calendar-events', () => {
 
   it('ignores status, paymentStatus, paidAt and reminder sent by the client', async () => {
     const { appointment } = await setup();
-    const res = await appointment({ status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01T00:00:00Z', reminder: { sentAt: '2026-01-01T00:00:00Z' } });
+    const res = await appointment({ status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01T00:00:00Z', reminder: { leadSentAt: '2026-01-01T00:00:00Z' } });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ status: 'pending_confirmation', paymentStatus: 'pending', paidAt: null, reminderSentAt: null });
+    expect(res.body.data).toMatchObject({ status: 'pending_confirmation', paymentStatus: 'pending', paidAt: null, reminders: { dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null } });
   });
 
   it('creates an all-day task for a Mexico City day', async () => {

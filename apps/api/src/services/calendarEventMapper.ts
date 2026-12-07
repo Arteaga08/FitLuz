@@ -1,4 +1,5 @@
 import type { AppointmentStatus, CalendarEventDto, CalendarEventKind, PaymentStatus, TaskStatus } from '@app/shared';
+import type { ReminderField } from '../config/reminders';
 import { APP_TIMEZONE } from '../config/tracking';
 import { todayInZone } from '../utils/calendarDay';
 import type { EventContent } from './calendarEventCodec';
@@ -18,7 +19,7 @@ type CalendarEventLike = {
   feeCents?: number | null | undefined;
   paymentStatus?: string | null | undefined;
   paidAt?: Date | null | undefined;
-  reminder?: { sentAt?: Date | null | undefined } | null | undefined;
+  reminder?: Partial<Record<ReminderField, Date | null | undefined>> | null | undefined;
   createdAt: Date;
 };
 
@@ -41,7 +42,12 @@ const toCalendarEventDto = (doc: CalendarEventLike, content: EventContent): Cale
   feeCents: doc.feeCents ?? null,
   paymentStatus: (doc.paymentStatus ?? null) as PaymentStatus | null,
   paidAt: iso(doc.paidAt),
-  reminderSentAt: iso(doc.reminder?.sentAt),
+  reminders: {
+    dayBeforeSentAt: iso(doc.reminder?.dayBeforeSentAt),
+    twoHoursSentAt: iso(doc.reminder?.twoHoursSentAt),
+    leadSentAt: iso(doc.reminder?.leadSentAt),
+    taskStartSentAt: iso(doc.reminder?.taskStartSentAt),
+  },
   createdAt: doc.createdAt.toISOString(),
 });
 

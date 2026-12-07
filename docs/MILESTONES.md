@@ -16,7 +16,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B3 — Seguimiento y exportaciones | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 1–19, 535 tests) | `feat/b3-tracking` | Plan: `docs/superpowers/plans/2026-12-04-b3-tracking.md` |
 | B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
 | B5 — Planes y plantillas | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–18, 891 tests) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
-| B6 — Agenda y cobros | A | ✅ Hecho y revisado, pendiente de merge a `main` (Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
+| B6 — Agenda y cobros | A | ✅ Hecho y mergeado a `main` (`b56d985`; Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
 | B7 — Recordatorios | A | ⏳ Pendiente | — | |
 | B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |

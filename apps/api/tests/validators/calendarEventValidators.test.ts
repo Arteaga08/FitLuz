@@ -76,7 +76,7 @@ describe('createCalendarEventSchema — appointments', () => {
   it('allows an empty title and drops what the client may not set', () => {
     const { value, error } = run(
       createCalendarEventSchema,
-      appointment({ title: '', status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01', reminder: { sentAt: 'x' } }),
+      appointment({ title: '', status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01', reminder: { leadSentAt: 'x' } }),
     );
     expect(error).toBeUndefined();
     expect(value).not.toHaveProperty('status');

@@ -14,6 +14,8 @@ const toSettingsDto = (doc: SettingsDoc): SettingsDto => ({
   primaryColor: doc.primaryColor ?? null,
   defaultFeeCents: doc.defaultFeeCents,
   waMessageTemplate: doc.waMessageTemplate,
+  dailyDigestHour: doc.dailyDigestHour,
+  appointmentLeadMinutes: doc.appointmentLeadMinutes,
   logo: doc.logo ?? null,
 });
 

@@ -147,3 +147,49 @@ describe('getAllowedOrigins', () => {
     expect(prod).toEqual(['https://app.example.com']);
   });
 });
+
+const TELEGRAM = {
+  TELEGRAM_BOT_TOKEN: '123456:bot-token-that-must-not-leak',
+  TELEGRAM_WEBHOOK_SECRET: 'w'.repeat(32),
+  TELEGRAM_BOT_USERNAME: 'mi_consultorio_bot',
+};
+
+describe('loadEnv telegram', () => {
+  it('returns a frozen object when the three variables are set', () => {
+    const env = loadEnv(validSource(TELEGRAM));
+    expect(env.telegram).toEqual({
+      botToken: TELEGRAM.TELEGRAM_BOT_TOKEN,
+      webhookSecret: TELEGRAM.TELEGRAM_WEBHOOK_SECRET,
+      botUsername: TELEGRAM.TELEGRAM_BOT_USERNAME,
+    });
+    expect(Object.isFrozen(env.telegram)).toBe(true);
+  });
+
+  it('is null when none is set, in every environment', () => {
+    expect(loadEnv(validSource()).telegram).toBeNull();
+  });
+
+  it.each(Object.keys(TELEGRAM))('requires the three together: %s missing', (name) => {
+    expect(() => loadEnv(validSource({ ...TELEGRAM, [name]: undefined }))).toThrow(new RegExp(`${name} is required`));
+  });
+
+  it.each(['w'.repeat(31), `${'w'.repeat(32)}!`, 'w'.repeat(257)])('rejects a bad webhook secret (%#)', (secret) => {
+    expect(() => loadEnv(validSource({ ...TELEGRAM, TELEGRAM_WEBHOOK_SECRET: secret }))).toThrow(/TELEGRAM_WEBHOOK_SECRET/);
+  });
+
+  it.each(['@mi_consultorio_bot', 'mi bot', 'abc', 'a'.repeat(33)])('rejects the bot username %s', (username) => {
+    expect(() => loadEnv(validSource({ ...TELEGRAM, TELEGRAM_BOT_USERNAME: username }))).toThrow(/TELEGRAM_BOT_USERNAME/);
+  });
+
+  it('never echoes a value in the error', () => {
+    let message = '';
+    try {
+      loadEnv(validSource({ ...TELEGRAM, TELEGRAM_WEBHOOK_SECRET: 'short-secret', TELEGRAM_BOT_USERNAME: undefined }));
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('TELEGRAM_WEBHOOK_SECRET');
+    expect(message).not.toContain('short-secret');
+    expect(message).not.toContain(TELEGRAM.TELEGRAM_BOT_TOKEN);
+  });
+});

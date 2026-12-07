@@ -2,6 +2,8 @@ type NodeEnv = 'development' | 'production' | 'test';
 
 type StorageCredentials = Readonly<{ cloudName: string; apiKey: string; apiSecret: string }>;
 
+type TelegramCredentials = Readonly<{ botToken: string; webhookSecret: string; botUsername: string }>;
+
 type Env = Readonly<{
   nodeEnv: NodeEnv;
   port: number;
@@ -15,6 +17,8 @@ type Env = Readonly<{
   trustProxyHops: number;
   // null = no Cloudinary credentials: the API falls back to the in-memory stub (development and test only).
   storage: StorageCredentials | null;
+  // null = Telegram notices are not configured: stub notifier, no webhook, no scheduler.
+  telegram: TelegramCredentials | null;
 }>;
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'production', 'test'];
@@ -22,6 +26,28 @@ const MIN_SECRET_LENGTH = 48;
 const DB_NAME_PATTERN = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)/;
 
 const STORAGE_VARIABLES = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
+
+const TELEGRAM_VARIABLES = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET', 'TELEGRAM_BOT_USERNAME'] as const;
+// Telegram accepts up to 256 of these characters as the secret_token of a webhook.
+const WEBHOOK_SECRET_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
+const BOT_USERNAME_PATTERN = /^[A-Za-z0-9_]{5,32}$/;
+
+// All or none, optional in every environment. Messages name the variable, never its value.
+const parseTelegram = (source: NodeJS.ProcessEnv, errors: string[]): TelegramCredentials | null => {
+  const [botToken = '', webhookSecret = '', botUsername = ''] = TELEGRAM_VARIABLES.map((name) => source[name]?.trim() ?? '');
+  const values = [botToken, webhookSecret, botUsername];
+  if (!values.some(Boolean)) return null;
+  TELEGRAM_VARIABLES.forEach((name, index) => {
+    if (!values[index]) errors.push(`${name} is required`);
+  });
+  if (webhookSecret && !WEBHOOK_SECRET_PATTERN.test(webhookSecret)) {
+    errors.push('TELEGRAM_WEBHOOK_SECRET must be 32 to 256 characters of A-Z, a-z, 0-9, _ or -');
+  }
+  if (botUsername && !BOT_USERNAME_PATTERN.test(botUsername)) {
+    errors.push('TELEGRAM_BOT_USERNAME must be the bot username without @');
+  }
+  return Object.freeze({ botToken, webhookSecret, botUsername });
+};
 
 const parseBoolean = (raw: string | undefined, fallback: boolean, name: string, errors: string[]): boolean => {
   if (raw === undefined || raw.trim() === '') return fallback;
@@ -117,6 +143,8 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     ? Object.freeze({ cloudName: cloudName ?? '', apiKey: apiKey ?? '', apiSecret: apiSecret ?? '' })
     : null;
 
+  const telegram = parseTelegram(source, errors);
+
   if (errors.length > 0 || nodeEnv === undefined) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
@@ -133,8 +161,9 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     rateLimitEnabled,
     trustProxyHops,
     storage,
+    telegram,
   });
 };
 
 export { loadEnv };
-export type { Env, NodeEnv, StorageCredentials };
+export type { Env, NodeEnv, StorageCredentials, TelegramCredentials };

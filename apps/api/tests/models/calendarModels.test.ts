@@ -46,7 +46,7 @@ describe('CalendarEvent model', () => {
     const event = await CalendarEvent.create(buildEvent({ paymentStatus: undefined, feeCents: undefined }));
     expect(event.allDay).toBe(false);
     expect(event.paidAt).toBeNull();
-    expect(event.reminder.sentAt).toBeNull();
+    expect(event.toObject().reminder).toEqual({ dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null });
   });
 
   it('only accepts an encrypted content payload', async () => {

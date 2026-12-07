@@ -1,5 +1,6 @@
 import { Schema, model } from 'mongoose';
 import { HEX_COLOR_PATTERN } from '../config/patients';
+import { DEFAULT_DIGEST_HOUR, DEFAULT_LEAD_MINUTES, DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE } from '../config/reminders';
 
 const settingsSchema = new Schema(
   {
@@ -16,6 +17,18 @@ const settingsSchema = new Schema(
       validate: { validator: Number.isInteger, message: 'defaultFeeCents must be an integer' },
     },
     waMessageTemplate: { type: String, default: '', trim: true, maxlength: 500 },
+    dailyDigestHour: {
+      type: Number,
+      default: DEFAULT_DIGEST_HOUR,
+      ...DIGEST_HOUR_RANGE,
+      validate: { validator: Number.isInteger, message: 'dailyDigestHour must be an integer' },
+    },
+    appointmentLeadMinutes: {
+      type: Number,
+      default: DEFAULT_LEAD_MINUTES,
+      ...LEAD_MINUTES_RANGE,
+      validate: { validator: Number.isInteger, message: 'appointmentLeadMinutes must be an integer' },
+    },
     // Public url of the logo. Written only by the logo upload endpoints, never by PATCH /settings.
     logo: { type: String, default: null },
     // Storage id of the logo, needed to replace or delete it. Never leaves the server.

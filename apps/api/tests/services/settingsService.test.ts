@@ -17,6 +17,8 @@ describe('settingsService', () => {
       primaryColor: null,
       defaultFeeCents: 0,
       waMessageTemplate: '',
+      dailyDigestHour: 7,
+      appointmentLeadMinutes: 30,
       logo: null,
     });
     expect(await Settings.countDocuments()).toBe(1);

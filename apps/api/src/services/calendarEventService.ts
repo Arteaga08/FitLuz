@@ -1,6 +1,7 @@
 import type { CalendarEventDto, CalendarEventKind, PaginationMeta } from '@app/shared';
 import { Types } from 'mongoose';
 import { RANGE_MAX_DAYS, RANGE_MAX_EVENTS } from '../config/calendar';
+import { EMPTY_REMINDERS } from '../config/reminders';
 import { APP_TIMEZONE } from '../config/tracking';
 import { CalendarEvent } from '../models/CalendarEvent';
 import { Patient } from '../models/Patient';
@@ -134,7 +135,10 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       doc.labelId = new Types.ObjectId(input.labelId);
     }
     if (isTask && (input.date !== undefined || input.startAt !== undefined)) {
-      Object.assign(doc, buildTaskTime(input, now()));
+      const time = buildTaskTime(input, now());
+      // Only a real move: sending the same time again must not repeat a notice.
+      if (time.startAt.getTime() !== doc.startAt.getTime() || time.allDay !== doc.allDay) doc.set('reminder', { ...EMPTY_REMINDERS });
+      Object.assign(doc, time);
     }
     if (input.feeCents !== undefined) doc.feeCents = input.feeCents;
     if (input.title !== undefined || input.notes !== undefined) {
