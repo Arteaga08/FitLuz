@@ -1,5 +1,6 @@
 import type { CalendarEventDto, EventStatus, PaymentStatus } from '@app/shared';
 import { APPOINTMENT_STATUSES, TASK_STATUSES } from '../config/calendar';
+import { EMPTY_REMINDERS } from '../config/reminders';
 import { CalendarEvent } from '../models/CalendarEvent';
 import { AppError } from '../utils/AppError';
 import { assertAppointmentTransition, assertTaskTransition, canReschedule } from '../utils/appointmentStatus';
@@ -52,7 +53,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
     return result;
   };
 
-  // Same appointment, new date: it goes back to "por confirmar" and the reminder can be sent again.
+  // Same appointment, new date: it goes back to "por confirmar" and every notice can be sent again.
   const reschedule = async (id: string, input: RescheduleInput, actor: Actor): Promise<CalendarEventDto> => {
     const doc = await events.findEvent(id);
     if (doc.kind === 'task') throw new AppError(NO_RESCHEDULE_TASK_MESSAGE, 400);
@@ -61,7 +62,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
     const result = await applyIfUnchanged(
       id,
       { status: doc.status },
-      { startAt, endAt, status: 'pending_confirmation', 'reminder.sentAt': null },
+      { startAt, endAt, status: 'pending_confirmation', reminder: { ...EMPTY_REMINDERS } },
     );
     await events.record(actor, 'rescheduled', id, { patientId: result.patientId });
     return result;

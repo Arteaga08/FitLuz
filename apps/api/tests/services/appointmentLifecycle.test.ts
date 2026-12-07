@@ -133,17 +133,21 @@ describe('appointmentLifecycle.reschedule', () => {
       const { appointmentLifecycle } = setup();
       const patient = await createTestPatient();
       const appointment = await createTestAppointment(patient.id, { status: from, paymentStatus: 'paid', paidAt: NOW });
-      await CalendarEvent.updateOne({ _id: appointment.id }, { 'reminder.sentAt': new Date('2026-12-09T10:00:00Z') });
+      const sent = new Date('2026-12-09T10:00:00Z');
+      await CalendarEvent.updateOne(
+        { _id: appointment.id },
+        { reminder: { dayBeforeSentAt: sent, twoHoursSentAt: sent, leadSentAt: sent, taskStartSentAt: sent } },
+      );
       const result = await appointmentLifecycle.reschedule(appointment.id, NEW_TIMES, TEST_ACTOR);
       expect(result).toMatchObject({
         status: 'pending_confirmation',
         startAt: '2026-12-18T16:00:00.000Z',
         endAt: '2026-12-18T17:00:00.000Z',
-        reminderSentAt: null,
+        reminders: { dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null },
         paymentStatus: 'paid',
         feeCents: 80000,
       });
-      expect((await CalendarEvent.findById(appointment.id))?.reminder?.sentAt).toBeNull();
+      expect((await CalendarEvent.findById(appointment.id).lean())?.reminder).toEqual({ dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null });
       expect(await AuditLog.findOne({ action: 'calendar_event.rescheduled' })).toMatchObject({
         targetId: appointment.id,
         after: { patientId: patient.id },

@@ -35,7 +35,23 @@ type SettingsDto = {
   primaryColor: string | null;
   defaultFeeCents: number;
   waMessageTemplate: string;
+  // Hour (0-23, app time zone) of the daily Telegram digest.
+  dailyDigestHour: number;
+  appointmentLeadMinutes: number;
   logo: string | null;
+};
+
+// The practitioner's own Telegram chat. The chat id never leaves the server.
+type TelegramStatusDto = { configured: boolean; linked: boolean; linkedAt: string | null };
+type TelegramLinkDto = { url: string; expiresAt: string };
+type WhatsappLinkDto = { url: string };
+
+// When each notice of an event was sent; null = not sent yet.
+type ReminderStatesDto = {
+  dayBeforeSentAt: string | null;
+  twoHoursSentAt: string | null;
+  leadSentAt: string | null;
+  taskStartSentAt: string | null;
 };
 
 // Categories (muscle groups) and equipment share one shape: both are lists the practitioner edits.
@@ -233,7 +249,7 @@ type CalendarEventDto = {
   feeCents: number | null;
   paymentStatus: PaymentStatus | null;
   paidAt: string | null;
-  reminderSentAt: string | null;
+  reminders: ReminderStatesDto;
   createdAt: string;
 };
 
@@ -296,6 +312,7 @@ export type {
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,
+  ReminderStatesDto,
   ResolvedDay,
   ResolvedWeekDto,
   RoutineContent,
@@ -309,5 +326,8 @@ export type {
   SettingsDto,
   TagDto,
   TaskStatus,
+  TelegramLinkDto,
+  TelegramStatusDto,
   Weekday,
+  WhatsappLinkDto,
 };

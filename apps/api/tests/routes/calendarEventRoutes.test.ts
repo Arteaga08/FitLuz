@@ -80,9 +80,9 @@ describe('POST /calendar-events', () => {
 
   it('ignores status, paymentStatus, paidAt and reminder sent by the client', async () => {
     const { appointment } = await setup();
-    const res = await appointment({ status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01T00:00:00Z', reminder: { sentAt: '2026-01-01T00:00:00Z' } });
+    const res = await appointment({ status: 'attended', paymentStatus: 'paid', paidAt: '2026-01-01T00:00:00Z', reminder: { leadSentAt: '2026-01-01T00:00:00Z' } });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ status: 'pending_confirmation', paymentStatus: 'pending', paidAt: null, reminderSentAt: null });
+    expect(res.body.data).toMatchObject({ status: 'pending_confirmation', paymentStatus: 'pending', paidAt: null, reminders: { dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null } });
   });
 
   it('creates an all-day task for a Mexico City day', async () => {
@@ -299,5 +299,30 @@ describe('privacy', () => {
     expect(audit).toContain('calendar_event.created');
     expect(audit).toContain('calendar_event.deleted');
     for (const secret of ['reservado', 'reservada', '123457', '123458']) expect(audit).not.toContain(secret);
+  });
+});
+
+describe('GET /calendar-events/:id/whatsapp-link', () => {
+  it('requires a session', async () => {
+    expect((await request(app).get(`${BASE}/calendar-events/${MISSING}/whatsapp-link`)).status).toBe(401);
+  });
+
+  it('returns the wa.me link of an appointment', async () => {
+    const { call, appointment } = await setup();
+    const created = await appointment();
+    const res = await call('get', `/calendar-events/${created.body.data.id}/whatsapp-link`);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.data.url.startsWith('https://wa.me/525512345678?text=')).toBe(true);
+    const log = await AuditLog.findOne({ action: 'calendar_event.whatsapp_link_generated' }).lean();
+    expect(JSON.stringify(log)).not.toMatch(/525512345678|María/);
+  });
+
+  it('answers 404 for a malformed or unknown id and 409 for a task', async () => {
+    const { call, task } = await setup();
+    expect((await call('get', '/calendar-events/nope/whatsapp-link')).status).toBe(404);
+    expect((await call('get', `/calendar-events/${MISSING}/whatsapp-link`)).status).toBe(404);
+    const created = await task();
+    expect((await call('get', `/calendar-events/${created.body.data.id}/whatsapp-link`)).status).toBe(409);
   });
 });

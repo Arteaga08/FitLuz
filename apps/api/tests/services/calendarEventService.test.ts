@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AuditLog } from '../../src/models/AuditLog';
 import { CalendarEvent } from '../../src/models/CalendarEvent';
 import { Patient } from '../../src/models/Patient';
@@ -44,7 +44,7 @@ describe('calendarEventService.create — appointments', () => {
       date: '2026-12-10',
       startAt: '2026-12-10T16:00:00.000Z',
       endAt: '2026-12-10T17:00:00.000Z',
-      reminderSentAt: null,
+      reminders: { dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null },
     });
   });
 
@@ -274,6 +274,49 @@ describe('calendarEventService.update', () => {
       startAt: '2026-12-13T06:00:00.000Z',
       endAt: null,
     });
+  });
+
+  const SENT = new Date('2026-12-05T10:00:00Z');
+  const timedTask = async () => {
+    const { calendarEventService } = setup();
+    const label = await createTestLabel();
+    const input = buildTaskInput({ labelId: label.id, date: undefined, startAt: '2026-12-10T10:00:00-06:00' }) as never;
+    const task = await calendarEventService.create(input, TEST_ACTOR);
+    await CalendarEvent.updateOne({ _id: task.id }, { 'reminder.taskStartSentAt': SENT });
+    return { calendarEventService, task };
+  };
+
+  it('keeps the sent notices of a task when its time does not move', async () => {
+    const { calendarEventService, task } = await timedTask();
+    const label = await createTestLabel();
+    const renamed = await calendarEventService.update(task.id, { title: 'Otro', labelId: label.id }, TEST_ACTOR);
+    expect(renamed.reminders.taskStartSentAt).toBe(SENT.toISOString());
+    const same = await calendarEventService.update(task.id, { startAt: '2026-12-10T16:00:00.000Z' }, TEST_ACTOR);
+    expect(same.reminders.taskStartSentAt).toBe(SENT.toISOString());
+  });
+
+  it.each([{ startAt: '2026-12-10T12:00:00-06:00' }, { date: '2026-12-11' }])(
+    'makes the notices pending again when a task moves (%o)',
+    async (change) => {
+      const { calendarEventService, task } = await timedTask();
+      const moved = await calendarEventService.update(task.id, change, TEST_ACTOR);
+      expect(moved.reminders).toEqual({ dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null });
+    },
+  );
+
+  it('clears a notice claimed while the move was being saved', async () => {
+    const { calendarEventService } = setup();
+    const label = await createTestLabel();
+    const input = buildTaskInput({ labelId: label.id, date: undefined, startAt: '2026-12-10T10:00:00-06:00' }) as never;
+    const task = await calendarEventService.create(input, TEST_ACTOR);
+    const save = CalendarEvent.prototype.save;
+    const spy = vi.spyOn(CalendarEvent.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof CalendarEvent>) {
+      await CalendarEvent.updateOne({ _id: task.id }, { 'reminder.taskStartSentAt': SENT });
+      return save.call(this);
+    });
+    await calendarEventService.update(task.id, { startAt: '2026-12-10T12:00:00-06:00' }, TEST_ACTOR);
+    spy.mockRestore();
+    expect((await CalendarEvent.findById(task.id))?.reminder?.taskStartSentAt).toBeNull();
   });
 
   it('keeps the title of a task non-empty', async () => {

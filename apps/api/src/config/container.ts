@@ -29,7 +29,12 @@ import { createPlanContent } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
+import { createDailyDigest } from '../services/dailyDigest';
+import { createReminderJob } from '../services/reminderJob';
 import { createSessionService } from '../services/sessionService';
+import { createTelegramLinkService } from '../services/telegramLinkService';
+import { createTelegramWebhookService } from '../services/telegramWebhookService';
+import { createWhatsappLinkService } from '../services/whatsappLinkService';
 import { createSettingsLogoService } from '../services/settingsLogoService';
 import { createSettingsService } from '../services/settingsService';
 import { SINGLETON } from '../services/settingsStore';
@@ -37,6 +42,7 @@ import { createTagService } from '../services/tagService';
 import { createDietTemplateService, createRoutineTemplateService } from '../services/templateService';
 import { createTotpService } from '../services/totpService';
 import { createTrackingReportService } from '../services/trackingReportService';
+import { createNotifier } from '../integrations/notifier/createNotifier';
 import type { StoragePort } from '../integrations/storage/storagePort';
 import { Settings } from '../models/Settings';
 import { createFieldCipher } from '../utils/fieldCipher';
@@ -190,11 +196,30 @@ const createCalendarServices = ({ env, logger, audit }: CalendarServicesDeps) =>
   return { calendarLabelService, calendarDefaultsService, calendarEventService, appointmentLifecycle, chargeService };
 };
 
+type ReminderServicesDeps = {
+  env: Pick<Env, 'telegram'>;
+  logger: Pick<Logger, 'error' | 'info'>;
+  audit: AuditService;
+};
+
+// Telegram notices to the practitioner and WhatsApp links for her patients. Nothing here decrypts event content.
+// The single Telegram chat is not patient data, so none of this joins the patient delete cascades.
+const createReminderServices = ({ env, logger, audit }: ReminderServicesDeps) => {
+  const notifier = createNotifier({ env, logger });
+  const telegramLinkService = createTelegramLinkService({ audit, telegram: env.telegram });
+  const telegramWebhookService = createTelegramWebhookService({ links: telegramLinkService, notifier, logger });
+  const reminderJob = createReminderJob({ links: telegramLinkService, notifier, logger });
+  const dailyDigest = createDailyDigest({ links: telegramLinkService, notifier });
+  const whatsappLinkService = createWhatsappLinkService({ audit });
+  return { notifier, telegramLinkService, telegramWebhookService, reminderJob, dailyDigest, whatsappLinkService };
+};
+
 export {
   createAuthServices,
   createCalendarServices,
   createLibraryServices,
   createPatientServices,
   createPlanServices,
+  createReminderServices,
   createTrackingServices,
 };
