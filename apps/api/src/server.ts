@@ -1,11 +1,28 @@
 import { buildApp } from './app';
+import { createAuthServices, createReminderServices } from './config/container';
 import { connectDb, disconnectDb } from './config/db';
 import { loadEnv } from './config/env';
 import type { Env } from './config/env';
 import { loadEnvFile } from './config/loadEnvFile';
 import { createLogger } from './config/logger';
+import type { Logger } from './config/logger';
+import { SCHEDULER_INTERVAL_MS } from './config/reminders';
+import { startScheduler } from './jobs/scheduler';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+const startReminderScheduler = (env: Env, logger: Logger) => {
+  const { audit } = createAuthServices({ env, logger });
+  const { reminderJob, dailyDigest } = createReminderServices({ env, logger, audit });
+  return startScheduler({
+    jobs: [
+      { name: 'reminders', run: reminderJob.runTick },
+      { name: 'dailyDigest', run: dailyDigest.runTick },
+    ],
+    intervalMs: SCHEDULER_INTERVAL_MS,
+    logger,
+  });
+};
 
 const start = async (): Promise<void> => {
   let env: Env;
@@ -32,10 +49,14 @@ const start = async (): Promise<void> => {
     logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'API listening');
   });
 
+  // Notices only run in the real process (never in tests or scripts) and only with Telegram configured.
+  const scheduler = env.telegram ? startReminderScheduler(env, logger) : null;
+
   let shuttingDown = false;
   const shutdown = (reason: string, exitCode: number): void => {
     if (shuttingDown) return;
     shuttingDown = true;
+    scheduler?.stop();
     logger.info({ reason }, 'Shutting down');
     setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
     server.close(() => {

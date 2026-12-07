@@ -5,6 +5,7 @@ import {
   createLibraryServices,
   createPatientServices,
   createPlanServices,
+  createReminderServices,
   createTrackingServices,
 } from '../../src/config/container';
 import { createLogger } from '../../src/config/logger';
@@ -92,5 +93,17 @@ describe('container', () => {
       cascades: [{ name: 'calendarEvents', run: calendarEventService.purgeForPatient }],
     });
     expect(services.patientService).toBeDefined();
+  });
+
+  it('wires the reminder services with the shared audit service', () => {
+    const services = createReminderServices(setup());
+    expect(Object.keys(services).sort()).toEqual([
+      'dailyDigest',
+      'notifier',
+      'reminderJob',
+      'telegramLinkService',
+      'telegramWebhookService',
+      'whatsappLinkService',
+    ]);
   });
 });
