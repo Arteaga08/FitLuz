@@ -2,16 +2,19 @@ import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession
 import { formatCalendarDay, parseCalendarDay } from '../../utils/calendarDay';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatShortDay, printable } from '../../utils/pdfFormat';
 import { weekRange, weekdayOf } from '../../utils/planWeeks';
+import { fitRows } from './dietFit';
+import { fitRoutine } from './routineFit';
+import type { RoutineLayout } from './routineFit';
 
 type ExerciseView = { name: string; equipment: string; volume: string; detail: string; notes: string };
 // No exercises = rest day; the title can still say what to do.
 type RoutineDayView = { label: string; title: string; exercises: ExerciseView[] };
 type RoutineChange = { when: string; summary: string };
-type RoutineCalendar = { days: RoutineDayView[]; changes: RoutineChange[] };
+type RoutineCalendar = { days: RoutineDayView[]; changes: RoutineChange[] } & RoutineLayout;
 
 type DietCell = { items: string[]; notes: string };
 type DietRow = { name: string; cells: DietCell[] };
-type DietCalendar = { days: string[]; rows: DietRow[]; notes: string };
+type DietCalendar = { days: string[]; rows: (DietRow & { minHeight: number })[]; notes: string; fontSize: number };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Rough measure of a diet cell: about 18 characters per line, and 24 lines fit comfortably on a sheet.
@@ -52,23 +55,22 @@ const buildRoutineCalendar = (plan: PlanDetail): RoutineCalendar | null => {
   const { baseWeek, overrides } = plan.routine;
   if (baseWeek.length === 0 && overrides.length === 0) return null;
   const order = (weekday: Weekday): number => WEEKDAY_ORDER.indexOf(weekday);
-  return {
-    days: WEEKDAY_ORDER.map((weekday) => {
-      const day = baseWeek.find((candidate) => candidate.weekday === weekday);
-      return {
-        label: WEEKDAY_LABELS[weekday],
-        title: printable(day?.title ?? ''),
-        exercises: (day?.exercises ?? []).map(toExerciseView),
-      };
-    }),
-    changes: [...overrides]
-      .sort((a, b) => a.weekNumber - b.weekNumber || order(a.weekday) - order(b.weekday))
-      .map(({ weekNumber, weekday, session }) => {
-        const date = overrideDate(plan, weekNumber, weekday);
-        const day = [WEEKDAY_LABELS[weekday], date ? formatShortDay(date) : ''].filter(Boolean).join(' ');
-        return { when: `${day} (semana ${weekNumber})`, summary: summarize(session) };
-      }),
-  };
+  const days = WEEKDAY_ORDER.map((weekday) => {
+    const day = baseWeek.find((candidate) => candidate.weekday === weekday);
+    return {
+      label: WEEKDAY_LABELS[weekday],
+      title: printable(day?.title ?? ''),
+      exercises: (day?.exercises ?? []).map(toExerciseView),
+    };
+  });
+  const changes = [...overrides]
+    .sort((a, b) => a.weekNumber - b.weekNumber || order(a.weekday) - order(b.weekday))
+    .map(({ weekNumber, weekday, session }) => {
+      const date = overrideDate(plan, weekNumber, weekday);
+      const day = [WEEKDAY_LABELS[weekday], date ? formatShortDay(date) : ''].filter(Boolean).join(' ');
+      return { when: `${day} (semana ${weekNumber})`, summary: summarize(session) };
+    });
+  return { days, changes, ...fitRoutine(days, changes) };
 };
 
 // A meal row is identified by its name and by how many times that name appeared earlier in the same day.
@@ -129,13 +131,11 @@ const buildDietCalendar = (diet: DietContent): DietCalendar | null => {
       position = (found === -1 ? position : found) + 1;
     }
   }
-  return {
-    days: WEEKDAY_ORDER.map((weekday) => WEEKDAY_LABELS[weekday]),
-    rows: rows.flatMap(({ key, name }) =>
-      splitRow(name, week.map((meals) => toCell(meals.find((candidate) => candidate.key === key)?.meal))),
-    ),
-    notes: printable(diet.notes),
-  };
+  const notes = printable(diet.notes);
+  const filled = rows.flatMap(({ key, name }) =>
+    splitRow(name, week.map((meals) => toCell(meals.find((candidate) => candidate.key === key)?.meal))),
+  );
+  return { days: WEEKDAY_ORDER.map((weekday) => WEEKDAY_LABELS[weekday]), notes, ...fitRows(filled, notes) };
 };
 
 export { buildDietCalendar, buildRoutineCalendar };

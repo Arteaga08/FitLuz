@@ -90,6 +90,8 @@ Reutiliza `calendarEventService.listRange({ from: hoy, to: hoy })` (separado por
 > PDF del paciente: **1)** vertical: nombre, plan, vigencia, edad, estatura, fechas de la consulta anterior y de esta, y cada medida anterior / actual / cambio (sin la tabla de evolución de 12 mediciones: queda solo en el historial);
 > **2)** horizontal: dieta en calendario (7 días × comidas) con las indicaciones al pie; **3)** horizontal: rutina semanal por día, descansos angostos y excepciones al pie.
 > Barlow y Barlow Condensed incluidas en `apps/api/assets/fonts` (OFL). El color es `Settings.primaryColor`. Expediente e historial usan el mismo tema.
+> La dieta se ajusta a una hoja (`dietFit.ts`): las filas se reparten el alto y la letra baja de 11.5 a 9.5 px como mínimo; si aun así no cabe, sigue en otra hoja con letra normal.
+> La rutina igual (`routineFit.ts`): aprieta márgenes, junta equipo con series y baja la letra hasta 82 %.
 > Notas técnicas: sin `lineHeight` a nivel de página (rompe react-pdf en documentos largos); las filas de dieta muy altas se parten en el view model.
 6. `theme` y componentes compartidos.
 7. `PatientPlanDocument` (+ `ProgressSection`, `RoutineSection`, `DietSection`).

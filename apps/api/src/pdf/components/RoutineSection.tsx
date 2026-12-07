@@ -1,5 +1,7 @@
 import { Text, View } from '@react-pdf/renderer';
 import type { ExerciseView, RoutineCalendar, RoutineDayView } from '../../services/pdfViewModels/planSections';
+import type { RoutineLayout } from '../../services/pdfViewModels/routineFit';
+import { TEXT_FONT } from '../fonts';
 import { COLORS, bold, display, px } from '../theme';
 
 const REST_WIDTH = px(72);
@@ -9,15 +11,25 @@ const GAP = px(4);
 const columnStyle = (day: RoutineDayView, hasTraining: boolean) =>
   day.exercises.length === 0 && hasTraining ? { width: REST_WIDTH } : { flex: 1 };
 
-const Exercise = ({ exercise }: { exercise: ExerciseView }) => (
-  <View style={{ paddingVertical: px(8), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
-    <Text style={{ ...bold, fontSize: px(13) }}>{exercise.name}</Text>
-    <Text style={{ color: COLORS.muted }}>{exercise.equipment}</Text>
-    <Text style={display(20)}>{exercise.volume}</Text>
-    {exercise.detail ? <Text>{exercise.detail}</Text> : null}
-    {exercise.notes ? <Text style={{ color: COLORS.muted }}>{exercise.notes}</Text> : null}
-  </View>
-);
+const Exercise = ({ exercise, layout }: { exercise: ExerciseView; layout: RoutineLayout }) => {
+  const { scale, padding, compact } = layout;
+  return (
+    <View style={{ paddingVertical: px(padding), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule, fontSize: px(11.5 * scale) }}>
+      <Text style={{ ...bold, fontSize: px(13 * scale) }}>{exercise.name}</Text>
+      {compact ? null : <Text style={{ color: COLORS.muted }}>{exercise.equipment}</Text>}
+      <Text style={display(20 * scale)}>
+        {exercise.volume}
+        {compact && exercise.equipment ? (
+          <Text style={{ fontFamily: TEXT_FONT, fontWeight: 400, fontSize: px(11.5 * scale), color: COLORS.muted }}>
+            {`  ${exercise.equipment}`}
+          </Text>
+        ) : null}
+      </Text>
+      {exercise.detail ? <Text>{exercise.detail}</Text> : null}
+      {exercise.notes ? <Text style={{ color: COLORS.muted }}>{exercise.notes}</Text> : null}
+    </View>
+  );
+};
 
 // The grid is built row by row (first exercise of every day, then the second) so that a long week
 // breaks cleanly between exercises and the day headers repeat on the next sheet.
@@ -64,7 +76,7 @@ const RoutineSection = ({ routine }: { routine: RoutineCalendar }) => {
                   {rest && row === 0 ? (
                     <Text style={{ color: COLORS.muted, paddingVertical: px(10) }}>{day.title || 'Descanso'}</Text>
                   ) : null}
-                  {exercise ? <Exercise exercise={exercise} /> : null}
+                  {exercise ? <Exercise exercise={exercise} layout={routine} /> : null}
                 </View>
               );
             })}

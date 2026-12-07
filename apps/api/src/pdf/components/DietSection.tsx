@@ -1,10 +1,10 @@
 import { Text, View } from '@react-pdf/renderer';
-import type { DietCalendar, DietRow } from '../../services/pdfViewModels/planSections';
+import type { DietCalendar } from '../../services/pdfViewModels/planSections';
 import { COLORS, bold, display, px } from '../theme';
 
 const LABEL_WIDTH = px(92);
-const Row = ({ row }: { row: DietRow }) => (
-  <View wrap={false} style={{ flexDirection: 'row', minHeight: px(124), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
+const Row = ({ row }: { row: DietCalendar['rows'][number] }) => (
+  <View wrap={false} style={{ flexDirection: 'row', minHeight: px(row.minHeight), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
     <Text style={{ ...display(18), width: LABEL_WIDTH, paddingTop: px(8), paddingRight: px(6) }}>{row.name}</Text>
     {row.cells.map((cell, index) => (
       <View
@@ -31,7 +31,7 @@ const Row = ({ row }: { row: DietRow }) => (
 );
 
 const DietSection = ({ diet }: { diet: DietCalendar }) => (
-  <View style={{ paddingHorizontal: px(36), fontSize: px(11.5) }}>
+  <View style={{ paddingHorizontal: px(36), fontSize: px(diet.fontSize) }}>
     {diet.rows.length > 0 ? (
       <View>
         <View fixed style={{ flexDirection: 'row', backgroundColor: COLORS.ink, color: COLORS.white }}>
