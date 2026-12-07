@@ -12,7 +12,8 @@
     "create-admin": "tsx src/scripts/createAdmin.ts",
     "reset-password": "tsx src/scripts/resetPassword.ts",
     "reset-2fa": "tsx src/scripts/resetTwoFactor.ts",
-    "seed-defaults": "tsx src/scripts/seedDefaults.ts"
+    "seed-defaults": "tsx src/scripts/seedDefaults.ts",
+    "telegram-webhook": "tsx src/scripts/telegramWebhook.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",

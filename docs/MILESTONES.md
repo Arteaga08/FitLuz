@@ -17,7 +17,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
 | B5 — Planes y plantillas | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–18, 891 tests) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
 | B6 — Agenda y cobros | A | ✅ Hecho y mergeado a `main` (`b56d985`; Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
-| B7 — Recordatorios | A | ⏳ Pendiente | — | |
+| B7 — Recordatorios | A | 🔶 Tasks 0–18 hechas (1276 tests); falta Task 19: revisión, verificación final, merge | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
 | B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
@@ -196,3 +196,19 @@ Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` (19 tareas, cuatro bloque
 - Tras cambiar tipos en `packages/shared`, correr `pnpm --filter @app/shared build`.
 - Revisión de código (2026-12-04): sin hallazgos críticos ni importantes. Corregidos: pasar a `attended`/`no_show` ahora también condiciona la escritura a que `startAt` no haya cambiado (un reagendado simultáneo ya no se cuela), y `GET /charges` dejó de aceptar un `sort` que ignoraba. Dejados a propósito: editar `feeCents` mientras otra petición marca el pago puede saltarse el 409 (una sola usuaria); el tope de 1000 eventos del rango no avisa al cortar.
 - Verificación: recorrido con curl en una base temporal (seed dos veces con 5 etiquetas, paciente, cita de mañana → `attended` 409, confirmar, reagendar y ver `pending_confirmation`, cita de ayer atendida con cobro pendiente en `/charges?status=pending` y en el saldo, marcarla pagada, corrección a `confirmed`, tarea de todo el día y con hora en el rango, borrar un evento, borrar al paciente inactivo con purga de sus eventos); `calendarevents.content` empieza con `v1:` y ni la auditoría ni los logs contienen títulos, notas ni montos.
+
+---
+
+## B7 — Recordatorios
+
+Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` (20 tareas, cuatro bloques). Rama `feat/b7-reminders`.
+
+**Decisiones (2026-12-04 y 2026-12-07)**
+- Telegram es solo para ella (un único chat). A los pacientes se les recuerda por WhatsApp con enlaces `wa.me`, sin la API de Meta.
+- Avisos: resumen del día (7:00), antes de cada cita (30 min), pendientes con hora, y recordatorio al paciente 24 h y 2 h antes con botón. La hora y los minutos se editan en Ajustes.
+- Tolerancia de 1 h; `lead` nunca sale después de que empiece la cita; `task_start` tiene la hora completa.
+- `reminder.sentAt` pasa a cuatro marcas (`dayBeforeSentAt`, `twoHoursSentAt`, `leadSentAt`, `taskStartSentAt`); mover un evento las limpia.
+- Los mensajes solo llevan hora, nombre y etiqueta. El job nunca descifra el contenido.
+- `setInterval` de 60 s (sin `node-cron`), una sola réplica. El webhook se autentica con el header secreto (sin raw body) y admite 64 kb.
+- `TELEGRAM_*` van las tres o ninguna.
+

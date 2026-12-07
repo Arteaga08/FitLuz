@@ -36,3 +36,9 @@
 - [ ] `calendarEventService.update`: dos ediciones simultáneas del mismo evento hacen read-modify-write sobre el blob cifrado (título y notas) y gana la última (se pierde la otra). Riesgo bajo (una sola usuaria); si hiciera falta, agregar control de versión optimista.
 - [ ] Un evento que cruza la medianoche aparece en la agenda solo el día en que empieza (la consulta por rango filtra por `startAt`). Una cita dura hasta 8 h, así que en la práctica casi no pasa; revisar en F5 si la vista lo necesita.
 
+## Recordatorios (B7)
+- [ ] Probar con un bot real antes del despliegue (`telegram-webhook set`, vincular, ver los avisos y abrir el botón de WhatsApp en el teléfono).
+- [ ] El scheduler vive en memoria: correr una sola réplica. Si el proceso está caído más de 1 h, los avisos de ese lapso se omiten.
+- [ ] Si el proceso muere entre reclamar un aviso y enviarlo, ese aviso se pierde (se prefiere a duplicarlo).
+- [ ] F6 pinta el QR de vinculación, los botones de WhatsApp y el formulario de horarios.
+

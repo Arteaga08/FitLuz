@@ -50,10 +50,11 @@ El servidor se niega a arrancar si falta alguna requerida o si es inválida. Los
 | `RATE_LIMIT_ENABLED` | no | Default `true` fuera de desarrollo |
 | `TRUST_PROXY_HOPS` | no | Saltos de proxy delante de la API (default 0) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | **sí en producción** | Fotos de ejercicios y logo. Van las tres o ninguna: con dos de tres el servidor no arranca. En desarrollo y test, vacías = almacenamiento en memoria (URLs falsas, sin subidas reales). Solo en el servidor, nunca en `NEXT_PUBLIC_*` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | no | Avisos por Telegram. Van las tres o ninguna. Usuario del bot sin `@`; secreto de 32 a 256 caracteres `A-Z a-z 0-9 _ -`. Sin ellas no se envía nada |
 
 ## Seguridad (B0)
 
-Cadena de middleware: helmet → CORS con lista blanca → health → verificación de origen (CSRF) → rate limit global → JSON (10 KB; 64 KB solo en `/privacy-notices`) → cookies → sanitización anti NoSQL → sanitización XSS → rutas → 404 → manejador de errores. El origen y el límite global solo miran headers e IP, por eso van antes de leer el body.
+Cadena de middleware: helmet → CORS con lista blanca → health → verificación de origen (CSRF) → rate limit global → JSON (10 KB; 64 KB en `/privacy-notices`, planes, plantillas y el webhook de Telegram) → cookies → sanitización anti NoSQL → sanitización XSS → rutas → 404 → manejador de errores. El origen y el límite global solo miran headers e IP, por eso van antes de leer el body.
 
 - Errores en producción sin stack ni detalles internos; logs sin datos personales ni secretos.
 - Cifrado AES-256-GCM de campos (`utils/fieldCipher.ts`) y bitácora de auditoría append-only.
@@ -231,14 +232,59 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 | `GET /charges` | Cobros con filtros `status` (`pending` \| `paid`), `patientId`, `from`, `to`, `page`, `limit` |
 
 - **Estados de la cita:** `pending_confirmation` → `confirmed` \| `attended` \| `cancelled` \| `no_show`; `confirmed` → `attended` \| `cancelled` \| `no_show`. Los tres últimos se pueden regresar a `confirmed` para corregir un error, esté o no pagada. Mismo estado u otro salto → 409. `attended` y `no_show` exigen que la cita ya haya empezado (409 "Esta cita todavía no empieza."). Si otra petición cambió el estado antes, 409. Las tareas alternan libremente entre `open` y `done`.
-- **Reagendar:** misma cita, nueva fecha; limpia `reminderSentAt` y conserva el cobro. Permitido desde cualquier estado menos `attended` (409).
+- **Reagendar:** misma cita, nueva fecha; vuelve a dejar pendientes todos los avisos y conserva el cobro. Permitido desde cualquier estado menos `attended` (409).
 - **Tiempo:** se guarda en UTC. Los instantes llegan en ISO 8601 con zona (`Z` o `±hh:mm`); sin zona → 400. Una tarea de todo el día manda `date` y queda en la medianoche de ese día en Mexico City, con `allDay: true` y `endAt: null`. Una cita dura entre 5 minutos y 8 horas. No se revisan traslapes. Un evento que cruza la medianoche aparece solo el día en que empieza.
 - **Cobro solo como registro:** el pago ocurre fuera del sistema; aquí se anota el monto (`feeCents`, centavos MXN, por defecto `Settings.defaultFeeCents`) y `paid`/`pending`. El monto no se edita mientras la cita está pagada (409). Saldo y cobros pendientes = **solo citas atendidas sin pagar** con monto mayor a 0; canceladas y "no asistió" no suman. Las tareas no llevan cobro.
 - **Forma de `GET /charges`:** a diferencia de las otras listas (donde `meta` va al nivel de arriba), aquí `data = { items, meta, pendingCents }`. `pendingCents` suma lo pendiente del filtro. Cada fila trae el nombre del paciente y **no** el título (no se descifra).
-- **Cifrado:** título y notas van en un solo blob `content` (`clinical`, AAD `calendarEvent:<id>:content`); las respuestas nunca lo traen. Quedan en claro `kind`, `labelId`, `patientId`, fechas, `allDay`, `status`, `feeCents`, `paymentStatus`, `paidAt` y `reminder.sentAt`.
+- **Cifrado:** título y notas van en un solo blob `content` (`clinical`, AAD `calendarEvent:<id>:content`); las respuestas nunca lo traen. Quedan en claro `kind`, `labelId`, `patientId`, fechas, `allDay`, `status`, `feeCents`, `paymentStatus`, `paidAt` y las marcas de `reminder`.
 - **Etiquetas:** se archivan, no se borran; no se puede crear un evento con una etiqueta archivada (400), pero sí editar uno que ya la tenía. Nombre único sin distinguir mayúsculas ni acentos (409). Las 5 semillas se cargan con `seed-defaults`.
 - **Cascada:** borrar a un paciente inactivo borra todos sus eventos (citas y tareas ligadas a él); las tareas sin paciente no se tocan.
 - **Auditoría** (módulo `calendar`, solo ids, nombres de campo y estados; nunca títulos, notas ni montos): `calendar_event.created|updated|status_changed|rescheduled|payment_marked|deleted`, `calendar_label.created|updated|seeded`.
+
+## Recordatorios (B7)
+
+Telegram es **solo para ella**: ahí le llegan los avisos de su agenda. A los pacientes se les escribe por WhatsApp desde su propio teléfono, con enlaces `wa.me` que abren el mensaje ya escrito (gratis, sin la API de Meta).
+
+| Método y ruta | Guard | Qué hace |
+|---|---|---|
+| `GET /telegram` | sesión | `{ configured, linked, linkedAt }` |
+| `POST /telegram/link` | sesión | `{ url, expiresAt }`: enlace `t.me` de un solo uso, 10 min (409 sin configuración) |
+| `DELETE /telegram/link` | sesión | Desvincula (idempotente) |
+| `POST /telegram/webhook` | header secreto, 60/min por IP | Lo llama Telegram: `/start <token>` vincula, `/stop` desvincula. Secreto malo → 401; sin configuración → 404 |
+| `GET /calendar-events/:id/whatsapp-link` | sesión | `{ url }` con el recordatorio de esa cita (409 en tareas) |
+| `PATCH /settings` | sesión | Además: `dailyDigestHour` (0–23, 7) y `appointmentLeadMinutes` (5–120, 30) |
+
+| Aviso que recibe ella | Cuándo | Botón de WhatsApp |
+|---|---|---|
+| Resumen del día | A la hora `dailyDigestHour` | No |
+| Recordar al paciente | 24 h y 2 h antes de la cita | Sí |
+| Su próxima cita | `appointmentLeadMinutes` antes | No |
+| Pendiente con hora | A la hora de la tarea | No |
+
+- **Tolerancia:** cada aviso sale en su momento o hasta 1 h tarde (el de "su próxima cita", nunca después de que empiece). Pasado eso se omite.
+- **Solo avisan** las citas `pending_confirmation` y `confirmed` y las tareas abiertas con hora (el resumen incluye además las atendidas y las de todo el día).
+- **Contenido:** hora, nombre del paciente y etiqueta. Nunca título, notas ni datos de salud.
+- **El botón de Telegram contiene el teléfono del paciente y el texto del mensaje** (así funciona `wa.me`): quedan en los servidores de Telegram.
+- **Mensaje de WhatsApp:** `waMessageTemplate` admite `{nombre}`, `{fecha}`, `{hora}` y `{consultorio}`; vacío usa el texto por defecto.
+- **Sin duplicados:** cada aviso se reclama en la base antes de enviarse; si el envío falla se libera y se reintenta. Si ella bloquea el bot, se desvincula el chat.
+- **Auditoría** (solo ids y nombres de campo; nunca `chatId`, token ni teléfono): `telegram.link_generated|linked|unlinked`, `calendar_event.whatsapp_link_generated`.
+
+### Alta del bot
+
+1. En Telegram, con `@BotFather`: `/newbot`. Anotar el token y el usuario del bot.
+2. Poner las tres variables en el servicio (secreto con `openssl rand -hex 32`) y desplegar.
+3. Registrar el webhook (una vez por despliegue):
+
+```bash
+# Desarrollo (necesita una URL https pública)
+pnpm --filter @app/api telegram-webhook set https://<dominio-api>/api/v1/telegram/webhook
+pnpm --filter @app/api telegram-webhook info    # o delete
+
+# Producción (imagen compilada, desde /app/apps/api con las variables del servicio)
+node dist/scripts/telegramWebhook.js set https://<dominio-api>/api/v1/telegram/webhook
+```
+
+4. Ella genera el enlace desde el CRM (`POST /telegram/link`, QR en F6), lo abre en su teléfono y pulsa **Iniciar**.
 
 ## Despliegue en Railway
 
