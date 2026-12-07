@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { HEX_COLOR_PATTERN } from '../config/patients';
+import { DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE } from '../config/reminders';
 
 const text = (max: number, label: string) =>
   Joi.string()
@@ -7,6 +8,13 @@ const text = (max: number, label: string) =>
     .max(max)
     .allow('')
     .messages({ 'string.max': `${label} es demasiado largo (máximo ${max} caracteres).`, 'string.base': `Revisa ${label}.` });
+
+const integerIn = ({ min, max }: { min: number; max: number }, message: string) =>
+  Joi.number()
+    .integer()
+    .min(min)
+    .max(max)
+    .messages({ 'number.base': message, 'number.integer': message, 'number.min': message, 'number.max': message });
 
 // logo is read-only until B4: stripUnknown drops it if someone sends it.
 const settingsPatchSchema = Joi.object({
@@ -22,6 +30,8 @@ const settingsPatchSchema = Joi.object({
     .max(100_000_000)
     .messages({ 'number.base': 'Escribe la cuota en pesos.', 'number.integer': 'La cuota no puede tener fracciones de centavo.' }),
   waMessageTemplate: text(500, 'El mensaje'),
+  dailyDigestHour: integerIn(DIGEST_HOUR_RANGE, 'La hora debe ser un número entre 0 y 23.'),
+  appointmentLeadMinutes: integerIn(LEAD_MINUTES_RANGE, 'El aviso debe ser de 5 a 120 minutos antes.'),
 })
   .min(1)
   .messages({ 'object.min': 'No hay cambios que guardar.' });

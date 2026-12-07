@@ -5,6 +5,7 @@ import {
   createLibraryServices,
   createPatientServices,
   createPlanServices,
+  createReminderServices,
   createTrackingServices,
 } from '../config/container';
 import type { Env } from '../config/env';
@@ -37,6 +38,7 @@ import { createPrivacyNoticeRouter } from './privacyNoticeRoutes';
 import { createPublicRouter } from './publicRoutes';
 import { createSettingsRouter } from './settingsRoutes';
 import { createTagRouter } from './tagRoutes';
+import { createTelegramRouter } from './telegramRoutes';
 import { createTemplateRouter } from './templateRoutes';
 
 type ApiRouterDeps = {
@@ -67,6 +69,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
         { name: 'calendarEvents', run: calendarEventService.purgeForPatient },
       ],
     });
+  const { telegramLinkService, telegramWebhookService, whatsappLinkService } = createReminderServices({ env, logger, audit });
   const protect = createProtect({ authService });
   // One limiter shared by both CSV exports: they count against the same 10 per window.
   const exportLimiter = createRateLimiter({
@@ -116,7 +119,17 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   router.use('/patients/:id/balance', createPatientBalanceRouter({ chargeService, protect }));
   router.use('/patients', createPatientRouter({ patientService, consentService, patientExportService, protect, exportLimiter }));
   router.use('/calendar-labels', createCalendarLabelRouter({ calendarLabelService, protect }));
-  router.use('/calendar-events', createCalendarEventRouter({ calendarEventService, appointmentLifecycle, protect }));
+  router.use('/calendar-events', createCalendarEventRouter({ calendarEventService, appointmentLifecycle, whatsappLinkService, protect }));
+  router.use(
+    '/telegram',
+    createTelegramRouter({
+      telegramLinkService,
+      telegramWebhookService,
+      protect,
+      webhookSecret: env.telegram?.webhookSecret ?? null,
+      rateLimitEnabled: env.rateLimitEnabled,
+    }),
+  );
   router.use('/charges', createChargeRouter({ chargeService, protect }));
   router.use('/plans', createPlanRouter({ planService, planLifecycle, protect }));
   router.use(

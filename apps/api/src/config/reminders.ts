@@ -33,6 +33,8 @@ const LEAD_MINUTES_RANGE = { min: 5, max: 120 } as const;
 const TELEGRAM_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const TELEGRAM_WEBHOOK_RATE_LIMIT = { windowMs: 60_000, limit: 60 } as const;
 
+const TELEGRAM_BODY_LIMIT = '64kb';
+
 // Every notice pending again: used when an event moves to another date.
 const EMPTY_REMINDERS = { dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null } as const;
 
@@ -46,6 +48,7 @@ export {
   REMINDER_RULES,
   REMINDER_TOLERANCE_MS,
   SCHEDULER_INTERVAL_MS,
+  TELEGRAM_BODY_LIMIT,
   TELEGRAM_LINK_TTL_MS,
   TELEGRAM_TOKEN_PATTERN,
   TELEGRAM_WEBHOOK_RATE_LIMIT,
