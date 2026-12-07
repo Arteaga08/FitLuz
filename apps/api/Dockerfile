@@ -21,6 +21,8 @@ COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile --prod
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
+# Fonts the PDF documents embed.
+COPY apps/api/assets apps/api/assets
 USER node
 WORKDIR /app/apps/api
 CMD ["node", "dist/server.js"]

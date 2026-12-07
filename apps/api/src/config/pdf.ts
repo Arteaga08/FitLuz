@@ -10,11 +10,27 @@ const PATIENT_PDF_METRICS: readonly BuiltinMetricKey[] = [
   'basalMetabolismKcal',
   'dailyCaloriesKcal',
 ];
-const PATIENT_PDF_EVOLUTION_MAX = 12;
+// Used while the practitioner has not chosen her own color.
+const DEFAULT_ACCENT_COLOR = '#1f4fd8';
 // Rendering is CPU work: one shared budget for the three PDF routes.
 const PDF_RATE_LIMIT = { windowMs: 15 * 60 * 1000, limit: 20 };
 const LOGO_FETCH_TIMEOUT_MS = 5000;
 const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 const LOGO_HOST = 'res.cloudinary.com';
 
-export { LOGO_FETCH_TIMEOUT_MS, LOGO_HOST, LOGO_MAX_BYTES, PATIENT_PDF_EVOLUTION_MAX, PATIENT_PDF_METRICS, PDF_RATE_LIMIT };
+// Home: how many pending charges are listed, and which plans count as "to renew".
+const OVERVIEW_CHARGES_LIMIT = 10;
+const PLAN_RENEWAL_WINDOW_DAYS = 7;
+const PLANS_TO_RENEW_MAX = 50;
+
+export {
+  DEFAULT_ACCENT_COLOR,
+  LOGO_FETCH_TIMEOUT_MS,
+  LOGO_HOST,
+  LOGO_MAX_BYTES,
+  OVERVIEW_CHARGES_LIMIT,
+  PATIENT_PDF_METRICS,
+  PDF_RATE_LIMIT,
+  PLANS_TO_RENEW_MAX,
+  PLAN_RENEWAL_WINDOW_DAYS,
+};

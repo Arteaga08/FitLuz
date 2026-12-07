@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { PatientPlanDocument } from '../../src/pdf/documents/PatientPlanDocument';
+import { PatientRecordDocument } from '../../src/pdf/documents/PatientRecordDocument';
+import { TrackingHistoryDocument } from '../../src/pdf/documents/TrackingHistoryDocument';
+import { renderPdf } from '../../src/pdf/renderPdf';
+import { textOn } from '../../src/pdf/theme';
+import { buildTrackingTables } from '../../src/services/pdfViewModels/trackingTable';
+import { catalog } from '../services/pdfViewModels/fixtures';
+import { branding, measurements, move, samplePlanView } from './sampleViews';
+
+// react-pdf writes one "/Type /Page" object per sheet.
+const sheets = (pdf: Buffer): number => pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
+const isPdf = (pdf: Buffer): boolean => pdf.subarray(0, 5).toString() === '%PDF-';
+
+const renderPlan = (view = samplePlanView()) => renderPdf(<PatientPlanDocument view={view} branding={branding} />);
+
+describe('PatientPlanDocument', () => {
+  it('renders progress, diet and routine on three sheets', async () => {
+    const pdf = await renderPlan();
+    expect(isPdf(pdf)).toBe(true);
+    expect(sheets(pdf)).toBe(3);
+  });
+
+  it('leaves out the sheets of empty sections', async () => {
+    const view = samplePlanView({ diet: { days: [], notes: '' }, routine: { baseWeek: [], overrides: [] } });
+    expect(sheets(await renderPlan(view))).toBe(1);
+  });
+
+  it('continues on more sheets when a week is very loaded', async () => {
+    const exercises = Array.from({ length: 30 }, (_, index) => move(`Ejercicio ${index + 1}`, 'Barra', 'nota '.repeat(60)));
+    const meals = Array.from({ length: 10 }, (_, index) => ({
+      name: `Comida ${index + 1}`,
+      items: Array.from({ length: 20 }, () => ({ foodName: 'Alimentoconunnombrelarguísimosinespacios', portion: '1 taza' })),
+      notes: 'nota '.repeat(60),
+    }));
+    const view = samplePlanView({
+      diet: { days: [{ weekday: 'mon', meals }], notes: 'indicación '.repeat(90) },
+      routine: {
+        baseWeek: [{ weekday: 'mon', title: 'Todo', exercises }],
+        overrides: Array.from({ length: 26 }, (_, index) => ({
+          weekNumber: index + 1,
+          weekday: 'mon' as const,
+          session: { title: 'Cambio', exercises: exercises.slice(0, 6) },
+        })),
+      },
+    });
+    const pdf = await renderPlan(view);
+    expect(isPdf(pdf)).toBe(true);
+    expect(sheets(pdf)).toBeGreaterThan(3);
+  });
+});
+
+describe('practitioner documents', () => {
+  it('renders the record', async () => {
+    const view = {
+      patientName: 'Ana López',
+      sections: [{ title: 'Datos generales', fields: [{ label: 'Notas', value: 'texto largo '.repeat(400) }] }],
+      plans: { columns: ['Plan', 'Inicio'], rows: [['Fuerza', '7 dic 2026']] },
+    };
+    expect(isPdf(await renderPdf(<PatientRecordDocument view={view} branding={branding} generatedOn="7 dic 2026" />))).toBe(true);
+  });
+
+  it('renders the history, with and without measurements', async () => {
+    for (const tables of [buildTrackingTables(measurements, catalog), []]) {
+      const pdf = await renderPdf(
+        <TrackingHistoryDocument patientName="Ana López" tables={tables} branding={branding} generatedOn="7 dic 2026" />,
+      );
+      expect(isPdf(pdf)).toBe(true);
+    }
+  });
+});
+
+describe('textOn', () => {
+  it('picks the readable text color for any brand color', () => {
+    expect(textOn('#1f4fd8')).toBe('#ffffff');
+    expect(textOn('#ffe066')).toBe('#15191c');
+  });
+});

@@ -44,3 +44,7 @@
 - [ ] `sync-indexes` (P1): al arrancar solo se crean los índices de los avisos (`DigestRun`, `TelegramLink`, `TelegramLinkToken`); los demás modelos siguen sin índices en producción hasta ese script.
 - [ ] F6 pinta el QR de vinculación, los botones de WhatsApp y el formulario de horarios.
 
+
+## PDF (B8)
+- [ ] Las tipografías del PDF no dibujan emojis (salen en blanco o como un signo raro). Si ella los usa en notas o nombres de comida, decidir en la interfaz: avisar al escribirlos o quitarlos al generar.
+- [ ] La rutina no tiene una nota general al pie (la dieta sí, "Indicaciones"). Es un campo nuevo del plan; por decidir.

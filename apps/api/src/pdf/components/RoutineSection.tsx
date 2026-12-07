@@ -1,0 +1,88 @@
+import { Text, View } from '@react-pdf/renderer';
+import type { ExerciseView, RoutineCalendar, RoutineDayView } from '../../services/pdfViewModels/planSections';
+import { COLORS, bold, display, px } from '../theme';
+
+const REST_WIDTH = px(72);
+const GAP = px(4);
+
+// Rest days are narrow so the training days get the room. A week with no training keeps equal columns.
+const columnStyle = (day: RoutineDayView, hasTraining: boolean) =>
+  day.exercises.length === 0 && hasTraining ? { width: REST_WIDTH } : { flex: 1 };
+
+const Exercise = ({ exercise }: { exercise: ExerciseView }) => (
+  <View style={{ paddingVertical: px(8), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
+    <Text style={{ ...bold, fontSize: px(13) }}>{exercise.name}</Text>
+    <Text style={{ color: COLORS.muted }}>{exercise.equipment}</Text>
+    <Text style={display(20)}>{exercise.volume}</Text>
+    {exercise.detail ? <Text>{exercise.detail}</Text> : null}
+    {exercise.notes ? <Text style={{ color: COLORS.muted }}>{exercise.notes}</Text> : null}
+  </View>
+);
+
+// The grid is built row by row (first exercise of every day, then the second) so that a long week
+// breaks cleanly between exercises and the day headers repeat on the next sheet.
+const RoutineSection = ({ routine }: { routine: RoutineCalendar }) => {
+  const { days, changes } = routine;
+  const rowCount = Math.max(1, ...days.map((day) => day.exercises.length));
+  const hasTraining = days.some((day) => day.exercises.length > 0);
+
+  return (
+    <View style={{ paddingHorizontal: px(36), fontSize: px(11.5) }}>
+      <View>
+        <View fixed style={{ flexDirection: 'row', columnGap: GAP }}>
+          {days.map((day) => (
+            <View
+              key={day.label}
+              style={{
+                ...columnStyle(day, hasTraining),
+                minHeight: px(48),
+                paddingVertical: px(5),
+                paddingHorizontal: px(6),
+                backgroundColor: day.exercises.length > 0 ? COLORS.ink : COLORS.muted,
+                color: COLORS.white,
+              }}
+            >
+              <Text style={display(day.exercises.length > 0 ? 18 : 15)}>{day.label}</Text>
+              {day.exercises.length > 0 && day.title ? <Text style={{ fontSize: px(12) }}>{day.title}</Text> : null}
+            </View>
+          ))}
+        </View>
+        {Array.from({ length: rowCount }, (_, row) => (
+          <View key={row} wrap={false} style={{ flexDirection: 'row', columnGap: GAP }}>
+            {days.map((day) => {
+              const exercise = day.exercises[row];
+              const rest = day.exercises.length === 0;
+              return (
+                <View
+                  key={day.label}
+                  style={{
+                    ...columnStyle(day, hasTraining),
+                    paddingHorizontal: px(6),
+                    ...(rest ? { backgroundColor: COLORS.tint } : {}),
+                  }}
+                >
+                  {rest && row === 0 ? (
+                    <Text style={{ color: COLORS.muted, paddingVertical: px(10) }}>{day.title || 'Descanso'}</Text>
+                  ) : null}
+                  {exercise ? <Exercise exercise={exercise} /> : null}
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      {changes.length > 0 ? (
+        <View style={{ marginTop: px(18), paddingTop: px(10), borderTopWidth: 1.5, borderTopColor: COLORS.ink, fontSize: px(13) }}>
+          <Text style={{ ...bold, marginBottom: px(4) }}>Cambios en fechas específicas</Text>
+          {changes.map((change) => (
+            <Text key={change.when}>
+              {change.when}: {change.summary}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+export { RoutineSection };

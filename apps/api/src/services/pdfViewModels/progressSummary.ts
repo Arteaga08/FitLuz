@@ -1,45 +1,50 @@
 import type { MetricCatalogDto } from '@app/shared';
-import { PATIENT_PDF_EVOLUTION_MAX, PATIENT_PDF_METRICS } from '../../config/pdf';
-import { EMPTY_VALUE, formatChange, formatDay, formatNumber } from '../../utils/pdfFormat';
+import { PATIENT_PDF_METRICS } from '../../config/pdf';
+import { formatChange, formatDay, formatNumber, formatShortDay } from '../../utils/pdfFormat';
 import { readMetric } from '../trackingAnalytics';
 import type { DatedValues } from '../trackingAnalytics';
-import type { PdfTable } from './types';
 
-type ProgressItem = { label: string; value: string; change: string | null };
-type ProgressView = { date: string; previousDate: string | null; items: ProgressItem[]; evolution: PdfTable | null };
+type ProgressRow = { label: string; unit: string; before: string | null; now: string; change: string | null };
+type ConsultationDate = { date: string; shortDate: string };
+type ProgressView = {
+  current: ConsultationDate;
+  previous: ConsultationDate | null;
+  rows: ProgressRow[];
+  dailyCalories: string | null;
+};
 
-// `history` comes oldest first. The change is always against the measurement right before the last one.
+const toDate = ({ date }: DatedValues): ConsultationDate => ({ date: formatDay(date), shortDate: formatShortDay(date) });
+
+// `history` comes oldest first. The patient sees the last consultation against the one right before it.
 const buildProgress = (history: readonly DatedValues[], catalog: MetricCatalogDto): ProgressView | null => {
   const latest = history.at(-1);
   if (!latest) return null;
   const previous = history.at(-2);
   const metrics = PATIENT_PDF_METRICS.flatMap((key) => catalog.builtin.filter((metric) => metric.key === key));
 
-  const items = metrics.flatMap(({ key, label, unit }): ProgressItem[] => {
+  const rows = metrics.flatMap(({ key, label, unit }): ProgressRow[] => {
     const value = readMetric(latest.values, key);
     if (value === undefined) return [];
     const before = previous ? readMetric(previous.values, key) : undefined;
-    const change = before === undefined ? null : formatChange(value - before);
-    return [{ label, value: `${formatNumber(value)} ${unit}`, change }];
+    return [
+      {
+        label,
+        unit,
+        before: before === undefined ? null : formatNumber(before),
+        now: formatNumber(value),
+        change: before === undefined ? null : formatChange(value - before),
+      },
+    ];
   });
 
-  const recent = history.slice(-PATIENT_PDF_EVOLUTION_MAX);
-  const shown = metrics.filter(({ key }) => recent.some(({ values }) => readMetric(values, key) !== undefined));
-  const evolution: PdfTable | null = previous
-    ? {
-        columns: ['Fecha', ...shown.map(({ label, unit }) => `${label} (${unit})`)],
-        rows: recent.map(({ date, values }) => [
-          formatDay(date),
-          ...shown.map(({ key }) => {
-            const value = readMetric(values, key);
-            return value === undefined ? EMPTY_VALUE : formatNumber(value);
-          }),
-        ]),
-      }
-    : null;
-
-  return { date: formatDay(latest.date), previousDate: previous ? formatDay(previous.date) : null, items, evolution };
+  const calories = readMetric(latest.values, 'dailyCaloriesKcal');
+  return {
+    current: toDate(latest),
+    previous: previous ? toDate(previous) : null,
+    rows,
+    dailyCalories: calories === undefined ? null : formatNumber(calories),
+  };
 };
 
 export { buildProgress };
-export type { ProgressItem, ProgressView };
+export type { ProgressRow, ProgressView };

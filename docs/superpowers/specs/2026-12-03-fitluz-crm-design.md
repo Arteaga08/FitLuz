@@ -93,7 +93,7 @@ Fechas en UTC; cálculo y despliegue en America/Mexico_City (`date-fns-tz`). Din
 
 - **Telegram** (solo ella): el webhook `POST /api/v1/telegram/webhook` verifica el header `X-Telegram-Bot-Api-Secret-Token`. `/start <token>` vincula su chat (consume el token) y `/stop` lo desvincula. Le llegan el resumen del día, el aviso antes de cada cita, los pendientes con hora y, 24 h y 2 h antes de cada cita, un botón de WhatsApp para recordar al paciente. Cada aviso se **reclama de forma atómica** antes de enviarse y tolera hasta 1 h de retraso. Los mensajes llevan hora, nombre y etiqueta: **cero datos de salud**. Sin las variables `TELEGRAM_*` no se envía nada.
 - **WhatsApp**: enlace `wa.me/<E.164>?text=` con plantilla editable desde Ajustes, sin datos de salud.
-- **PDF**: `GET /api/v1/plans/:id/pdf` (protegido) genera el archivo bajo demanda con logo, semana base, excepciones y menú. Nunca se guarda ni se expone en público.
+- **PDF**: `GET /api/v1/plans/:id/pdf` (protegido) genera el archivo del paciente bajo demanda, en carta y con logo y color del consultorio: progreso (consulta anterior contra la actual), dieta semanal en calendario y rutina semanal con sus excepciones. Sin fotos ni datos clínicos. Nunca se guarda ni se expone en público. El expediente y el historial son PDF aparte. **El estilo del PDF se adelantó de D1** (diseño aprobado el 2026-12-07).
 
 ## Seguridad (estándares completos y adicionales por datos sensibles)
 
@@ -116,15 +116,15 @@ Cada hito entrega endpoints probados con supertest y la colección de rutas docu
 - **B1 Auth**: login, TOTP obligatorio (setup y enable en dos pasos), refresh rotativo, logout, `/auth/me`, scripts `create-admin`, `reset-password` y `reset-2fa`.
 - **B2 Pacientes**: Ajustes (logo, nombre del consultorio, color principal), etiquetas, expediente con campos clínicos cifrados, búsqueda y filtros, aviso de privacidad versionado, tokens y endpoint público de consentimiento.
 - **B3 Seguimiento**: definiciones de métricas, mediciones, IMC en el servidor, endpoints de series y de comparación.
-  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se define en D1.
+  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se definió en B8.
 - **B4 Biblioteca**: categorías y equipos editables, ejercicios (catálogo base de prueba + uploads a Cloudinary), alimentos guardados y subida del logo.
 - **B5 Planes y plantillas**: semana base, excepciones, `resolveWeek`, menú por día, duplicar, aplicar plantilla (copia profunda), historial.
 - **B6 Agenda y cobros**: etiquetas de calendario, eventos (citas y tareas), transiciones de estado, consulta por rango, cobros y saldo.
 - **B7 Recordatorios**: webhook de Telegram, vinculación por token, job idempotente, generador de enlace `wa.me`.
-- **B8 PDF e Inicio**: generación del PDF del plan, del expediente y del historial de seguimiento con un layout funcional (el estilo final se aplica en la fase B), endpoint de overview y revisión de seguridad del backend completo (`security-review`, `pnpm audit`).
+- **B8 PDF e Inicio**: generación del PDF del plan, del expediente y del historial de seguimiento con el diseño aprobado para el PDF del paciente (adelantado de la fase B), endpoint de overview y revisión de seguridad del backend completo (`security-review`, `pnpm audit`).
 
 ### Fase B: Diseño
-- **D1 Dirección visual** con `impeccable` y la skill de taste: paleta, tipografía, tokens re-skineando la base de DASHBOARD_GUIDELINES con un solo color intercambiable, logotipo provisional y estilo del PDF.
+- **D1 Dirección visual** con `impeccable` y la skill de taste: paleta, tipografía, tokens re-skineando la base de DASHBOARD_GUIDELINES con un solo color intercambiable, logotipo provisional (el estilo del PDF ya se definió en B8).
 
 ### Fase C: Frontend (`apps/web`, consumiendo la API ya terminada)
 - **F0** Shell con tema por variables CSS y textos en un único archivo es-MX, login + 2FA, guard contra `/auth/me` y set de componentes UI.

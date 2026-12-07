@@ -85,6 +85,12 @@ Reutiliza `calendarEventService.listRange({ from: hoy, to: hoy })` (separado por
 **Checkpoint B8-a** → commit.
 
 **B8-b Documentos y servicios (Tasks 6–11)**
+
+> **Diseño aprobado el 2026-12-07 (propuesta A "Marcador"), reemplaza el layout funcional.** Tamaño **carta**, no A4.
+> PDF del paciente: **1)** vertical: nombre, plan, vigencia, edad, estatura, fechas de la consulta anterior y de esta, y cada medida anterior / actual / cambio (sin la tabla de evolución de 12 mediciones: queda solo en el historial);
+> **2)** horizontal: dieta en calendario (7 días × comidas) con las indicaciones al pie; **3)** horizontal: rutina semanal por día, descansos angostos y excepciones al pie.
+> Barlow y Barlow Condensed incluidas en `apps/api/assets/fonts` (OFL). El color es `Settings.primaryColor`. Expediente e historial usan el mismo tema.
+> Notas técnicas: sin `lineHeight` a nivel de página (rompe react-pdf en documentos largos); las filas de dieta muy altas se parten en el view model.
 6. `theme` y componentes compartidos.
 7. `PatientPlanDocument` (+ `ProgressSection`, `RoutineSection`, `DietSection`).
 8. `PatientRecordDocument` y `TrackingHistoryDocument`; test de humo de render de los tres con view models de ejemplo (buffer `%PDF-`, sin lanzar con logo `null` y con texto largo).

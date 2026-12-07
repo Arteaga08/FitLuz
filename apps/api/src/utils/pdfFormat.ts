@@ -2,7 +2,7 @@ import type { Weekday } from '@app/shared';
 import { APP_TIMEZONE } from '../config/tracking';
 import { parseCalendarDay, todayInZone } from './calendarDay';
 
-// Everything printed in a PDF goes through here. Only characters the built-in Helvetica can draw.
+// Everything printed in a PDF goes through here. The bundled Barlow draws Latin text but no emojis.
 const EMPTY_VALUE = '—';
 const WEEKDAY_ORDER: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const WEEKDAY_LABELS: Record<Weekday, string> = {
@@ -34,6 +34,14 @@ const formatInstantDay = (iso: string): string => formatDay(todayInZone(new Date
 
 const formatMoney = (cents: number): string => moneyFormat.format(cents / 100);
 
+// "9 nov", for table headers where the year is already on the page.
+const formatShortDay = (day: string): string => formatDay(day).replace(/ \d{4}$/, '');
+
+const formatHeight = (cm: number): string => `${(cm / 100).toFixed(2)} m`;
+
+// The only fractions people type that Barlow lacks.
+const printable = (text: string): string => text.replaceAll('⅓', '1/3').replaceAll('⅔', '2/3');
+
 // Both are YYYY-MM-DD: one year less while the birthday has not arrived.
 const ageOn = (birthDate: string, today: string): number =>
   Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
@@ -45,7 +53,10 @@ export {
   ageOn,
   formatChange,
   formatDay,
+  formatHeight,
   formatInstantDay,
   formatMoney,
   formatNumber,
+  formatShortDay,
+  printable,
 };
