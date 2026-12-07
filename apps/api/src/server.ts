@@ -8,6 +8,7 @@ import { createLogger } from './config/logger';
 import type { Logger } from './config/logger';
 import { SCHEDULER_INTERVAL_MS } from './config/reminders';
 import { startScheduler } from './jobs/scheduler';
+import { ensureReminderIndexes } from './services/reminderIndexes';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -49,6 +50,9 @@ const start = async (): Promise<void> => {
     logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'API listening');
   });
 
+  // The claims rely on unique indexes, and production connects with autoIndex off.
+  if (env.telegram) await ensureReminderIndexes();
+
   // Notices only run in the real process (never in tests or scripts) and only with Telegram configured.
   const scheduler = env.telegram ? startReminderScheduler(env, logger) : null;
 
@@ -56,11 +60,12 @@ const start = async (): Promise<void> => {
   const shutdown = (reason: string, exitCode: number): void => {
     if (shuttingDown) return;
     shuttingDown = true;
-    scheduler?.stop();
+    const schedulerStopped = scheduler?.stop();
     logger.info({ reason }, 'Shutting down');
     setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
     server.close(() => {
-      disconnectDb()
+      Promise.resolve(schedulerStopped)
+        .then(disconnectDb)
         .catch(() => undefined)
         .finally(() => process.exit(exitCode));
     });

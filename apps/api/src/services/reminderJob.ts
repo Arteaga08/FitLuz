@@ -18,6 +18,9 @@ type ReminderJobDeps = {
 type TickResult = { claimed: number; sent: number; released: number; skipped: number };
 type ReminderSettings = Awaited<ReturnType<typeof getReminderSettings>>;
 
+type DueEvent = Awaited<ReturnType<typeof dueEvents>>[number];
+type TickContext = { now: Date; chatId: string; settings: ReminderSettings; result: TickResult };
+
 const NOTIFIABLE_STATUSES = { appointment: ['pending_confirmation', 'confirmed'], task: ['open'] } as const;
 const BUTTON_TEXT = 'Enviar recordatorio';
 
@@ -51,6 +54,45 @@ const dueEvents = (rule: ReminderRule, now: Date, leadMinutes: number) => {
 };
 
 const createReminderJob = ({ links, notifier, logger }: ReminderJobDeps) => {
+  const logFailure = (error: unknown, message: string): void =>
+    logger.error({ errorName: error instanceof Error ? error.name : 'Unknown' }, message);
+
+  // Claim, send, and free the claim if it can be retried. Returns 'blocked' when there is no one left to notify.
+  const notify = async (rule: ReminderRule, event: DueEvent, context: TickContext): Promise<'blocked' | 'done'> => {
+    const { now, chatId, settings, result } = context;
+    const mark = `reminder.${rule.field}`;
+    const notice = await loadNotice(event);
+    // The claim repeats startAt and status: an event moved or cancelled since the query is left alone.
+    const claimed =
+      notice &&
+      (await CalendarEvent.findOneAndUpdate(
+        { _id: event._id, startAt: event.startAt, status: event.status, [mark]: null },
+        { $set: { [mark]: now } },
+      ));
+    if (!claimed) {
+      result.skipped += 1;
+      return 'done';
+    }
+    result.claimed += 1;
+    let outcome: SendResult = { ok: false, reason: 'failed' };
+    try {
+      const { text, options } = compose(rule, notice, settings);
+      outcome = await notifier.send(chatId, text, options);
+    } catch (error) {
+      logFailure(error, 'Reminder send failed');
+    }
+    if (outcome.ok) {
+      result.sent += 1;
+    } else if (outcome.reason === 'blocked') {
+      await links.unlink('blocked', { chatId });
+      return 'blocked';
+    } else {
+      await CalendarEvent.updateOne({ _id: event._id, [mark]: now }, { $set: { [mark]: null } });
+      result.released += 1;
+    }
+    return 'done';
+  };
+
   const runTick = async (now: Date): Promise<TickResult> => {
     const result: TickResult = { claimed: 0, sent: 0, released: 0, skipped: 0 };
     // Without a chat nothing is claimed: linking within the window still gets the notice.
@@ -59,36 +101,12 @@ const createReminderJob = ({ links, notifier, logger }: ReminderJobDeps) => {
     const settings = await getReminderSettings();
 
     for (const rule of REMINDER_RULES) {
-      const mark = `reminder.${rule.field}`;
       for (const event of await dueEvents(rule, now, settings.appointmentLeadMinutes)) {
-        const notice = await loadNotice(event);
-        // The claim repeats startAt and status: an event moved or cancelled since the query is left alone.
-        const claimed =
-          notice &&
-          (await CalendarEvent.findOneAndUpdate(
-            { _id: event._id, startAt: event.startAt, status: event.status, [mark]: null },
-            { $set: { [mark]: now } },
-          ));
-        if (!claimed) {
-          result.skipped += 1;
-          continue;
-        }
-        result.claimed += 1;
-        let outcome: SendResult = { ok: false, reason: 'failed' };
+        // One broken event must not leave the others without their notice.
         try {
-          const { text, options } = compose(rule, notice, settings);
-          outcome = await notifier.send(chatId, text, options);
+          if ((await notify(rule, event, { now, chatId, settings, result })) === 'blocked') return result;
         } catch (error) {
-          logger.error({ errorName: error instanceof Error ? error.name : 'Unknown' }, 'Reminder send failed');
-        }
-        if (outcome.ok) {
-          result.sent += 1;
-        } else if (outcome.reason === 'blocked') {
-          await links.unlink('blocked', { chatId });
-          return result;
-        } else {
-          await CalendarEvent.updateOne({ _id: event._id, [mark]: now }, { $set: { [mark]: null } });
-          result.released += 1;
+          logFailure(error, 'Reminder failed');
         }
       }
     }

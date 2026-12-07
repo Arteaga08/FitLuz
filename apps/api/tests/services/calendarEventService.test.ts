@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AuditLog } from '../../src/models/AuditLog';
 import { CalendarEvent } from '../../src/models/CalendarEvent';
 import { Patient } from '../../src/models/Patient';
@@ -303,6 +303,21 @@ describe('calendarEventService.update', () => {
       expect(moved.reminders).toEqual({ dayBeforeSentAt: null, twoHoursSentAt: null, leadSentAt: null, taskStartSentAt: null });
     },
   );
+
+  it('clears a notice claimed while the move was being saved', async () => {
+    const { calendarEventService } = setup();
+    const label = await createTestLabel();
+    const input = buildTaskInput({ labelId: label.id, date: undefined, startAt: '2026-12-10T10:00:00-06:00' }) as never;
+    const task = await calendarEventService.create(input, TEST_ACTOR);
+    const save = CalendarEvent.prototype.save;
+    const spy = vi.spyOn(CalendarEvent.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof CalendarEvent>) {
+      await CalendarEvent.updateOne({ _id: task.id }, { 'reminder.taskStartSentAt': SENT });
+      return save.call(this);
+    });
+    await calendarEventService.update(task.id, { startAt: '2026-12-10T12:00:00-06:00' }, TEST_ACTOR);
+    spy.mockRestore();
+    expect((await CalendarEvent.findById(task.id))?.reminder?.taskStartSentAt).toBeNull();
+  });
 
   it('keeps the title of a task non-empty', async () => {
     const { calendarEventService } = setup();

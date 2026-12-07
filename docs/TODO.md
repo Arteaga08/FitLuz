@@ -40,5 +40,7 @@
 - [ ] Probar con un bot real antes del despliegue (`telegram-webhook set`, vincular, ver los avisos y abrir el botón de WhatsApp en el teléfono).
 - [ ] El scheduler vive en memoria: correr una sola réplica. Si el proceso está caído más de 1 h, los avisos de ese lapso se omiten.
 - [ ] Si el proceso muere entre reclamar un aviso y enviarlo, ese aviso se pierde (se prefiere a duplicarlo).
+- [ ] Desvincular desde el CRM no invalida el enlace pendiente: quien ya tenga el QR puede vincular otro chat durante sus 10 minutos. Propuesta: borrar `TelegramLinkToken` al desvincular (por decidir).
+- [ ] `sync-indexes` (P1): al arrancar solo se crean los índices de los avisos (`DigestRun`, `TelegramLink`, `TelegramLinkToken`); los demás modelos siguen sin índices en producción hasta ese script.
 - [ ] F6 pinta el QR de vinculación, los botones de WhatsApp y el formulario de horarios.
 

@@ -17,7 +17,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B4 — Biblioteca (ejercicios y alimentos) | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–21, 730 tests) | `feat/b4-library` | Plan: `docs/superpowers/plans/2026-12-04-b4-library.md` |
 | B5 — Planes y plantillas | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–18, 891 tests) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
 | B6 — Agenda y cobros | A | ✅ Hecho y mergeado a `main` (`b56d985`; Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
-| B7 — Recordatorios | A | 🔶 Tasks 0–18 hechas (1276 tests); falta Task 19: revisión, verificación final, merge | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
+| B7 — Recordatorios | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–19, 1282 tests) | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
 | B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
@@ -212,3 +212,7 @@ Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` (20 tareas, cuatro blo
 - `setInterval` de 60 s (sin `node-cron`), una sola réplica. El webhook se autentica con el header secreto (sin raw body) y admite 64 kb.
 - `TELEGRAM_*` van las tres o ninguna.
 
+**Cierre (2026-12-07)**
+- Revisión de código: sin hallazgos críticos. Corregidos: los índices de los avisos se crean al arrancar (producción usa `autoIndex: false` y sin ellos el resumen se repetía cada minuto); un evento que falla ya no corta el resto del tick; mover una tarea limpia las marcas aunque se reclamen a mitad del guardado; el aviso de 2 h dice "Su cita es pronto" (puede salir hasta 1 h tarde); un resumen largo se recorta a 4096 caracteres con "y N más"; el apagado espera el tick en curso. Pendiente de decidir: invalidar el enlace de vinculación al desvincular (`docs/TODO.md`).
+- Verificación: typecheck, build, 1282 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido con curl en una base desechable (secreto malo → 401, vincular, avisos de 24 h y 2 h liberados con un token falso y enviados una sola vez con respuesta simulada, reagendar limpia las marcas, enlace de WhatsApp, `/stop`); ni los logs ni `AuditLog` contienen `chatId`, tokens, teléfono, título ni notas.
+- Falta fuera del código: prueba con un bot real antes del despliegue.

@@ -137,7 +137,11 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     if (isTask && (input.date !== undefined || input.startAt !== undefined)) {
       const time = buildTaskTime(input, now());
       // Only a real move: sending the same time again must not repeat a notice.
-      if (time.startAt.getTime() !== doc.startAt.getTime() || time.allDay !== doc.allDay) doc.set('reminder', { ...EMPTY_REMINDERS });
+      if (time.startAt.getTime() !== doc.startAt.getTime() || time.allDay !== doc.allDay) {
+        doc.set('reminder', { ...EMPTY_REMINDERS });
+        // Written even if it was loaded empty: the job may claim a mark before this save.
+        doc.markModified('reminder');
+      }
       Object.assign(doc, time);
     }
     if (input.feeCents !== undefined) doc.feeCents = input.feeCents;

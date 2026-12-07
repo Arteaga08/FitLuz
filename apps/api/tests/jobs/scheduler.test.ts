@@ -31,6 +31,20 @@ describe('startScheduler', () => {
     scheduler.stop();
   });
 
+  it('stop() waits for the tick in progress', async () => {
+    let finish: () => void = () => undefined;
+    const run = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const scheduler = startScheduler({ jobs: [{ name: 'slow', run }], intervalMs: 1000, logger: logger() });
+    await vi.advanceTimersByTimeAsync(1000);
+    let stopped = false;
+    const stopping = scheduler.stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toBe(false);
+    finish();
+    await stopping;
+    expect(stopped).toBe(true);
+  });
+
   it('logs the name of a failing job and keeps going, until stopped', async () => {
     const log = logger();
     const failing = vi.fn(async () => Promise.reject(new TypeError('secret detail')));

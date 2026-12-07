@@ -36,6 +36,19 @@ describe('reminder messages', () => {
     expect(digestMessage([])).toBe('Hoy no tienes citas ni pendientes.');
   });
 
+  it('does not promise a duration in the short notice, which can go out up to an hour late', () => {
+    expect(patientReminderMessage(appointment, 'two_hours')).toBe(`Su cita es pronto. Envíale el recordatorio:\n${LINE}`);
+  });
+
+  it('keeps a very full day within the Telegram limit and says how many are left out', () => {
+    const message = digestMessage(Array.from({ length: 200 }, () => appointment));
+    const lines = message.split('\n');
+    const listed = lines.filter((entry) => entry === LINE).length;
+    expect(message.length).toBeLessThanOrEqual(4096);
+    expect(listed).toBeGreaterThan(100);
+    expect(lines.at(-1)).toBe(`y ${200 - listed} más`);
+  });
+
   it('writes the local time near midnight UTC', () => {
     expect(leadMessage({ ...appointment, startAt: new Date('2026-12-11T05:45:00.000Z') })).toContain('23:45 · Ana López');
   });

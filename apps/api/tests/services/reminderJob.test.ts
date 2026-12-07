@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CalendarEvent } from '../../src/models/CalendarEvent';
 import { TelegramLink } from '../../src/models/TelegramLink';
 import { createCalendarEventCodec } from '../../src/services/calendarEventCodec';
@@ -160,6 +160,21 @@ describe('reminderJob.runTick', () => {
     expect(await reminderJob.runTick(before(24 * HOUR))).toEqual({ claimed: 0, sent: 0, released: 0, skipped: 1 });
     expect(fake.sent).toHaveLength(0);
     expect(doc).toBeDefined();
+  });
+
+  it('keeps notifying the rest when one event fails, and logs only the error name', async () => {
+    const { reminderJob, fake, logger } = await setup();
+    const spyLog = vi.spyOn(logger, 'error');
+    await appointment();
+    await appointment();
+    const claim = vi.spyOn(CalendarEvent, 'findOneAndUpdate').mockImplementationOnce(() => {
+      throw new TypeError('SECRETO');
+    });
+    expect((await reminderJob.runTick(before(24 * HOUR))).sent).toBe(1);
+    claim.mockRestore();
+    expect(fake.sent).toHaveLength(1);
+    expect(spyLog).toHaveBeenCalledWith({ errorName: 'TypeError' }, 'Reminder failed');
+    expect(JSON.stringify(spyLog.mock.calls)).not.toContain('SECRETO');
   });
 
   it('never puts the title or the notes in a message', async () => {
