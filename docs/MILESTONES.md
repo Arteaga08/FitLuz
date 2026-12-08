@@ -19,7 +19,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B6 — Agenda y cobros | A | ✅ Hecho y mergeado a `main` (`b56d985`; Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
 | B7 — Recordatorios | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–19, 1282 tests) | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
 | B8 — PDF e Inicio | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–16, 1376 tests) | `feat/b8-pdf-overview` | Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` |
-| B9 — Revisión de seguridad del backend | A | ⏳ Pendiente | — | `security-review` de todo el backend y `pnpm audit` |
+| B9 — Revisión de seguridad del backend | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b9-security-review` | Plan: `docs/superpowers/plans/2026-12-07-b9-security-review.md` |
 | B10 — Libreta de entrenamiento (API) | A | 📝 Diseño por aprobar | — | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md`. Va después de B9 |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
@@ -239,3 +239,27 @@ Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` (17 tareas, cuatro 
 - Revisión de código: sin hallazgos críticos. Corregidos: un nombre de comida largo ("Postentrenamiento") se encimaba con el lunes y un título de descanso se salía de su columna; un nombre de paciente largo con logo partía la primera página en dos; el logo se pide a Cloudinary a un máximo de 600×300; `engines.node` pasa a `>=22.12`. Pendientes anotados en `docs/TODO.md`.
 - Verificación: typecheck, build, 1376 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido con curl contra `node dist/server.js` en una base desechable (login con TOTP, paciente, dos mediciones, plan con rutina, excepciones y dieta, los tres PDF revisados a la vista, overview, 401 sin sesión, 404 con id inexistente o mal formado, 429 en la descarga 21); ni `AuditLog` ni los logs contienen datos del paciente.
 - Falta fuera del código: ver el PDF con el logo real una vez configurado Cloudinary.
+
+---
+
+## B9 — Revisión de seguridad del backend
+
+Plan con los hallazgos: `docs/superpowers/plans/2026-12-07-b9-security-review.md`. Rama `feat/b9-security-review`.
+
+**Resultado (2026-12-07):** sin hallazgos críticos; uno alto (índices ausentes en producción), cinco medios y varios bajos. `pnpm audit --prod` sin vulnerabilidades.
+
+**Decisiones**
+- Los índices de todos los modelos se crean al arrancar; si uno falla, la API no levanta.
+- Historial en PDF: últimas 52 mediciones.
+- Telegram: desvincular anula el enlace pendiente; un enlace no reemplaza un chat vinculado.
+- Producción exige `TRUST_PROXY_HOPS` y no admite apagar cookies seguras ni rate limit.
+- Planes, citas y mediciones de un paciente borrado responden 404.
+- El filtro XSS solo actúa sobre textos que podrían abrir una etiqueta (en lugar de anotar campo por campo como decía el plan).
+- Login: además del límite por IP, 10 fallos por hora por correo.
+- El mínimo de caracteres distintos de un secreto es 10, no 16: 16 rechazaría secretos hexadecimales válidos.
+- El corte de la descarga del logo (B4 del plan) era un falso positivo: salir del bucle ya cancela el stream.
+
+**Cierre (2026-12-07)**
+- Revisión de código: sin hallazgos críticos ni altos. Corregidos: los restos de un paciente borrado respondían 404 también al borrarlos; sus cobros seguían contando; el enlace de WhatsApp daba 409 en lugar de 404; un índice que fallara al arrancar no decía cuál.
+- Verificación: typecheck, build, 1405 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido contra `node dist/server.js` en modo producción con una base desechable (arranques inválidos abortan, índices creados, `RPE >8` y `<70 kg` intactos, token de Telegram anulado, 404 en restos, 429 en el 6.º login); los logs no contienen datos del paciente.
+- PDF del historial con 365 mediciones y 20 métricas: de 8.7 s a 0.4 s en la máquina de desarrollo.
