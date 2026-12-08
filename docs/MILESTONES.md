@@ -20,8 +20,10 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B7 — Recordatorios | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–19, 1282 tests) | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
 | B8 — PDF e Inicio | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–16, 1376 tests) | `feat/b8-pdf-overview` | Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` |
 | B9 — Revisión de seguridad del backend | A | ⏳ Pendiente | — | `security-review` de todo el backend y `pnpm audit` |
+| B10 — Libreta de entrenamiento (API) | A | 📝 Diseño por aprobar | — | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md`. Va después de B9 |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
+| F7 — Libreta de entrenamiento (web) | C | 📝 Diseño por aprobar | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 
 ---

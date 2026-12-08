@@ -53,3 +53,8 @@
 - [ ] El expediente muestra solo el consentimiento vigente, no el historial de aceptaciones que mencionaba el plan de B8. Por decidir.
 - [ ] Revisar en B9: `<` y `>` en campos fuera de la lista de texto libre (p. ej. la carga "RPE >8" o el objetivo "<70 kg") se guardan como `&lt;`/`&gt;` y así salen en el PDF.
 - [ ] Ver el PDF con el logo real de Cloudinary (en pruebas no hay logo descargable).
+
+## Libreta de entrenamiento (B10 / F7)
+- [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
+- [ ] Decidir si el paciente ve lo que hizo la vez anterior.
+- [ ] Etapa 2: videos en Cloudflare R2; revisar precios antes de construir.

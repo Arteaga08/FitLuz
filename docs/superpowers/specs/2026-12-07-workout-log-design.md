@@ -1,0 +1,80 @@
+# FitLuz — Libreta de entrenamiento · Diseño (borrador por aprobar)
+
+## Contexto
+
+La nutrióloga quiere que sus pacientes anoten lo que hicieron en cada entrenamiento y que ella pueda revisarlo y
+comentarlo. Cambia una decisión de la spec principal (`2026-12-03-fitluz-crm-design.md`): hasta ahora los
+pacientes no entraban al sistema. Sigue siendo privado: solo entra quien ella invita y cada quien ve lo suyo.
+
+Se prueba primero con **3 pacientes** para recoger retroalimentación. Si ella quiere anotar su propio
+entrenamiento, se da de alta como paciente; no requiere nada extra.
+
+## Alcance de la etapa 1
+
+- Acceso del paciente por invitación y PIN.
+- Rutina de la semana, con registro de repeticiones y peso por serie.
+- Nota opcional por serie y una nota por ejercicio.
+- **Comentario de ella** debajo de cualquiera de esas notas.
+- Cronómetro de descanso ajustable.
+- Botón para mandarle un video por WhatsApp.
+- Ella revisa los registros en el expediente.
+
+**Fuera de la etapa 1:** subir videos a la app, registro de comidas, gráficas, modo sin internet y avisos al
+paciente.
+
+**Sin decidir:** mostrar lo que hizo la vez anterior.
+
+## Acceso y seguridad
+
+- Ella activa el acceso paciente por paciente. Requiere paciente activo y consentimiento vigente.
+- Invitación: token CSPRNG, solo se guarda su hash, un solo uso, 7 días (mismo patrón que el consentimiento).
+- El paciente crea un PIN de 6 dígitos (guardado con bcrypt) y su celular queda reconocido. Al vencer la sesión
+  pide el PIN; en un celular nuevo se necesita otra invitación.
+- Bloqueo por acceso tras 5 PIN fallidos, además del límite por IP: un PIN corto no aguanta solo el límite por IP.
+- Rutas (`/api/v1/portal`), cookies y tokens separados de los de ella. Una sesión nunca sirve en el otro lado.
+- El paciente sale de su sesión, nunca de un id en la URL.
+- El paciente solo ve su rutina y sus registros. Nada de expediente, notas clínicas, dieta ni cobros.
+- Ella puede revocar el acceso. Desactivar al paciente lo corta de inmediato.
+
+## Datos
+
+Colección nueva `WorkoutLog`, un registro por paciente y día:
+
+- En claro: `patientId`, `planId`, `date` y número de versión.
+- Cifrado (`clinical`): ejercicios con `exerciseId`, `nameSnapshot`, series (`reps`, `weightKg`, `note`,
+  `coachComment`), `note` y `coachComment` del ejercicio.
+
+Reglas:
+
+- El paciente escribe repeticiones, peso y sus notas. Solo ella escribe `coachComment`.
+- Los dos escriben en el mismo registro, así que lleva **control de versión**: guardar sobre una versión vieja da
+  409 en vez de borrar lo del otro.
+- La rutina sale de `resolveWeek` sobre el plan activo. El paciente elige la sesión de su semana (por defecto la
+  de hoy) y puede corregir registros de los últimos 7 días.
+- Cambiar o archivar el plan no toca lo ya registrado.
+
+## Cronómetro
+
+Solo en el frontend. Arranca al guardar una serie y se ajusta de 15 en 15 segundos. Usa el descanso del plan si
+es un número claro; si no, 90 segundos. Mantiene la pantalla encendida donde el navegador lo permita; con el
+celular bloqueado la alarma no es confiable.
+
+## Conservación
+
+- Los registros se conservan mientras exista el paciente. No hay borrado por antigüedad.
+- El borrado definitivo del paciente se lleva sus registros, su acceso y sus sesiones.
+- El plazo de conservación lo debe decir el aviso de privacidad (confirmar con su asesor).
+
+## Etapa 2: videos (después de la prueba)
+
+Cloudflare R2, subida directa con enlaces privados que caducan, máximo 60 segundos y 100 MB, borrado automático
+a los 7 o 14 días. El comentario de ella se conserva. Volver a revisar los precios antes de construirla.
+
+## Hitos
+
+- **B10 Libreta (API):** acceso del paciente, `WorkoutLog`, comentarios y cascada. TDD obligatorio en invitación,
+  PIN, sesiones, aislamiento entre pacientes y control de versión. Revisión de seguridad al cerrar.
+- **F7 Libreta (web):** pantallas del paciente pensadas para celular, con cronómetro, y la vista de ella.
+
+**Antes de dar acceso a los 3 pacientes:** aviso de privacidad publicado con este registro incluido, respaldos
+resueltos y todo desplegado.
