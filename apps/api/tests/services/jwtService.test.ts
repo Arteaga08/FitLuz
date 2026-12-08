@@ -61,3 +61,20 @@ describe('jwtService', () => {
     expect(() => service.verifyAccess(legacy)).toThrow(AppError);
   });
 });
+
+describe('jwtService portal tokens', () => {
+  it('round-trips the patient id and the access generation, for 15 minutes', () => {
+    const token = service.signPortalAccess('patient-1', 3);
+    expect(service.verifyPortalAccess(token)).toEqual({ patientId: 'patient-1', generation: 3 });
+    const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
+    expect(exp - iat).toBe(15 * 60);
+  });
+
+  it('never accepts a token of one side on the other', () => {
+    const portal = service.signPortalAccess('patient-1', 3);
+    expect(() => service.verifyAccess(portal)).toThrow(AppError);
+    expect(() => service.verifyChallenge(portal, '2fa_challenge')).toThrow(AppError);
+    expect(() => service.verifyPortalAccess(service.signAccess('user-1', 3))).toThrow(AppError);
+    expect(() => service.verifyPortalAccess(service.signChallenge('2fa_enroll', 'user-1', 3))).toThrow(AppError);
+  });
+});

@@ -19,7 +19,7 @@ type PatientLike = {
 };
 
 // Mongoose may leave an empty consent subdocument: "no version" means "never accepted".
-const acceptedConsent = (patient: PatientLike): { noticeVersion: number; acceptedAt: Date } | null => {
+const acceptedConsent = (patient: Pick<PatientLike, 'consent'>): { noticeVersion: number; acceptedAt: Date } | null => {
   const { noticeVersion, acceptedAt } = patient.consent ?? {};
   return typeof noticeVersion === 'number' && acceptedAt ? { noticeVersion, acceptedAt } : null;
 };
@@ -49,5 +49,5 @@ const toPatientDetail = (patient: PatientLike, clinical: ClinicalValues, current
   };
 };
 
-export { toPatientDetail, toPatientSummary };
+export { acceptedConsent, toPatientDetail, toPatientSummary };
 export type { PatientLike };

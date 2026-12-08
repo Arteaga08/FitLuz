@@ -287,6 +287,20 @@ type OverviewDto = {
   plansToRenew: PlanToRenewDto[];
 };
 
+// 'none' = she never invited this patient.
+type PortalAccessStatus = 'none' | 'invited' | 'active' | 'locked' | 'revoked';
+type PortalAccessDto = {
+  status: PortalAccessStatus;
+  // True when the invitation or the access window already ran out.
+  isExpired: boolean;
+  invitationExpiresAt: string | null;
+  accessExpiresAt: string | null;
+  lastLoginAt: string | null;
+};
+type PortalInvitationDto = { url: string; expiresAt: string };
+type PortalMeDto = { firstName: string; accessExpiresAt: string };
+type PortalWeekDto = { today: string; weekCount: number; week: ResolvedWeekDto };
+
 export type {
   ApiResponse,
   AppointmentStatus,
@@ -332,6 +346,11 @@ export type {
   PlanStatus,
   PlanSummary,
   PlanToRenewDto,
+  PortalAccessDto,
+  PortalAccessStatus,
+  PortalInvitationDto,
+  PortalMeDto,
+  PortalWeekDto,
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,

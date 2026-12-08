@@ -33,6 +33,11 @@ import { createPlanContent } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
 import type { PlanService } from '../services/planService';
+import { createPortalAccessRules } from '../services/portalAccessRules';
+import { createPortalAuthService } from '../services/portalAuthService';
+import { createPortalInvitationService } from '../services/portalInvitationService';
+import { createPortalRoutineService } from '../services/portalRoutineService';
+import { createPortalSessionService } from '../services/portalSessionService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createDailyDigest } from '../services/dailyDigest';
 import { createReminderJob } from '../services/reminderJob';
@@ -247,12 +252,31 @@ const createReportServices = ({ logger, audit, patients, plans, measurements, me
   return { planPdfService, patientRecordPdfService, trackingPdfService, overviewService };
 };
 
+type PortalServicesDeps = {
+  env: Pick<Env, 'jwtSecret' | 'clientUrl'>;
+  audit: AuditService;
+  plans: Pick<PlanService, 'resolveWeek'>;
+};
+
+// Patient side. Its sessions and rules are its own: nothing here reads or writes the owner's.
+// The patient access joins the patient delete cascades.
+const createPortalServices = ({ env, audit, plans }: PortalServicesDeps) => {
+  const { currentVersion } = createPrivacyNoticeService({ audit });
+  const rules = createPortalAccessRules({ currentNoticeVersion: currentVersion });
+  const sessions = createPortalSessionService();
+  const portalInvitationService = createPortalInvitationService({ rules, sessions, clientUrl: env.clientUrl });
+  const portalAuthService = createPortalAuthService({ jwt: createJwtService({ env }), sessions, rules });
+  const portalRoutineService = createPortalRoutineService({ plans });
+  return { portalInvitationService, portalAuthService, portalRoutineService };
+};
+
 export {
   createAuthServices,
   createCalendarServices,
   createLibraryServices,
   createPatientServices,
   createPlanServices,
+  createPortalServices,
   createReminderServices,
   createReportServices,
   createTrackingServices,

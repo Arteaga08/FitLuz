@@ -5,6 +5,7 @@ import {
   createLibraryServices,
   createPatientServices,
   createPlanServices,
+  createPortalServices,
   createReminderServices,
   createReportServices,
   createTrackingServices,
@@ -62,6 +63,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
   const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit });
+  const { portalInvitationService } = createPortalServices({ env, audit, plans: planService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
@@ -71,6 +73,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
         { name: 'measurements', run: measurementService.purgeForPatient },
         { name: 'plans', run: planService.purgeForPatient },
         { name: 'calendarEvents', run: calendarEventService.purgeForPatient },
+        { name: 'portalAccess', run: portalInvitationService.purgeForPatient },
       ],
     });
   const { telegramLinkService, telegramWebhookService, whatsappLinkService } = createReminderServices({ env, logger, audit });
