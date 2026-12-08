@@ -2,10 +2,13 @@ import { Text, View } from '@react-pdf/renderer';
 import type { ExerciseView, RoutineCalendar, RoutineDayView } from '../../services/pdfViewModels/planSections';
 import type { RoutineLayout } from '../../services/pdfViewModels/routineFit';
 import { TEXT_FONT } from '../fonts';
+import { fitWord } from '../textFit';
 import { COLORS, bold, display, px } from '../theme';
 
 const REST_WIDTH = px(72);
 const GAP = px(4);
+// The narrow column of a rest day, minus its padding.
+const REST_BOX = { width: 60, size: 11.5, minSize: 9, charWidth: 0.5 };
 
 // Rest days are narrow so the training days get the room. A week with no training keeps equal columns.
 const columnStyle = (day: RoutineDayView, hasTraining: boolean) =>
@@ -28,6 +31,15 @@ const Exercise = ({ exercise, layout }: { exercise: ExerciseView; layout: Routin
       {exercise.detail ? <Text>{exercise.detail}</Text> : null}
       {exercise.notes ? <Text style={{ color: COLORS.muted }}>{exercise.notes}</Text> : null}
     </View>
+  );
+};
+
+const RestNote = ({ title }: { title: string }) => {
+  const { size, split } = fitWord(title, REST_BOX);
+  return (
+    <Text hyphenationCallback={split} style={{ color: COLORS.muted, paddingVertical: px(10), fontSize: px(size) }}>
+      {title}
+    </Text>
   );
 };
 
@@ -73,9 +85,7 @@ const RoutineSection = ({ routine }: { routine: RoutineCalendar }) => {
                     ...(rest ? { backgroundColor: COLORS.tint } : {}),
                   }}
                 >
-                  {rest && row === 0 ? (
-                    <Text style={{ color: COLORS.muted, paddingVertical: px(10) }}>{day.title || 'Descanso'}</Text>
-                  ) : null}
+                  {rest && row === 0 ? <RestNote title={day.title || 'Descanso'} /> : null}
                   {exercise ? <Exercise exercise={exercise} layout={routine} /> : null}
                 </View>
               );

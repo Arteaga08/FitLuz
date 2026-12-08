@@ -1,11 +1,24 @@
 import { Text, View } from '@react-pdf/renderer';
 import type { DietCalendar } from '../../services/pdfViewModels/planSections';
+import { fitWord } from '../textFit';
 import { COLORS, bold, display, px } from '../theme';
 
 const LABEL_WIDTH = px(92);
+// "Postentrenamiento" must not run over Monday.
+const LABEL_BOX = { width: 86, size: 18, minSize: 10.5, charWidth: 0.46 };
+
+const Label = ({ name }: { name: string }) => {
+  const { size, split } = fitWord(name, LABEL_BOX);
+  return (
+    <Text hyphenationCallback={split} style={{ ...display(size), width: LABEL_WIDTH, paddingTop: px(8), paddingRight: px(6) }}>
+      {name}
+    </Text>
+  );
+};
+
 const Row = ({ row }: { row: DietCalendar['rows'][number] }) => (
   <View wrap={false} style={{ flexDirection: 'row', minHeight: px(row.minHeight), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
-    <Text style={{ ...display(18), width: LABEL_WIDTH, paddingTop: px(8), paddingRight: px(6) }}>{row.name}</Text>
+    <Label name={row.name} />
     {row.cells.map((cell, index) => (
       <View
         key={index}

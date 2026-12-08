@@ -1,5 +1,6 @@
 import { Text, View } from '@react-pdf/renderer';
 import type { PdfField } from '../../services/pdfViewModels/types';
+import { fitName } from '../textFit';
 import { COLORS, bold, display, px, textOn } from '../theme';
 import type { Branding } from '../types';
 import { LogoMark } from './LogoMark';
@@ -22,7 +23,7 @@ const PatientHeader = ({ branding, patientName, planTitle, range, facts }: Patie
     >
       <View style={{ width: '58%' }}>
         <LogoMark logo={branding.logo} height={36} />
-        <Text style={{ ...display(54), marginTop: px(14) }}>{patientName}</Text>
+        <Text style={{ ...display(fitName(patientName)), marginTop: px(14) }}>{patientName}</Text>
       </View>
       <View style={{ width: '38%', alignItems: 'flex-end', textAlign: 'right' }}>
         <Text style={display(22, 600)}>{planTitle}</Text>

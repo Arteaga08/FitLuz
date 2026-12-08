@@ -6,13 +6,13 @@ type Logo = { data: Buffer; format: 'png' | 'jpg' };
 type LogoFetcherDeps = { logger: Pick<Logger, 'warn'>; fetchImpl?: typeof fetch };
 
 // The url comes from our own database, but the server still only talks to the image host (no SSRF).
-// react-pdf cannot read WebP, so Cloudinary is asked to deliver PNG.
+// react-pdf cannot read WebP, so Cloudinary is asked to deliver PNG, no larger than the header needs.
 const toAllowedUrl = (raw: string): string | null => {
   if (!URL.canParse(raw)) return null;
   const url = new URL(raw);
   const allowed = url.protocol === 'https:' && url.host === LOGO_HOST && !url.username && !url.password;
   if (!allowed) return null;
-  url.pathname = url.pathname.replace('/upload/', '/upload/f_png/');
+  url.pathname = url.pathname.replace('/upload/', '/upload/f_png,c_limit,w_600,h_300/');
   return url.toString();
 };
 

@@ -12,6 +12,11 @@ import { branding, measurements, move, samplePlanView } from './sampleViews';
 const sheets = (pdf: Buffer): number => pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
 const isPdf = (pdf: Buffer): boolean => pdf.subarray(0, 5).toString() === '%PDF-';
 
+const logo = {
+  data: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  format: 'png' as const,
+};
+
 const renderPlan = (view = samplePlanView()) => renderPdf(<PatientPlanDocument view={view} branding={branding} />);
 
 describe('PatientPlanDocument', () => {
@@ -24,6 +29,15 @@ describe('PatientPlanDocument', () => {
   it('leaves out the sheets of empty sections', async () => {
     const view = samplePlanView({ diet: { days: [], notes: '' }, routine: { baseWeek: [], overrides: [] } });
     expect(sheets(await renderPlan(view))).toBe(1);
+  });
+
+  it.each([
+    'María Guadalupe del Carmen Hernández Villaseñor',
+    `${'Guadalupe '.repeat(8)}${'Villaseñor '.repeat(7)}`,
+  ])('keeps the consultation on one sheet with a logo and the name %s', async (patientName) => {
+    const view = { ...samplePlanView(), patientName, planTitle: 'Fuerza y resistencia '.repeat(4).slice(0, 80) };
+    const withLogo = { ...branding, clinicName: 'Consultorio de nutrición '.repeat(5).slice(0, 120), logo };
+    expect(sheets(await renderPdf(<PatientPlanDocument view={view} branding={withLogo} />))).toBe(3);
   });
 
   it('continues on more sheets when a week is very loaded', async () => {

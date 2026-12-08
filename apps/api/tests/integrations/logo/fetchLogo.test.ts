@@ -18,7 +18,7 @@ describe('fetchLogo', () => {
     const { fetchLogo, fetchImpl } = setup(reply(PNG));
     await expect(fetchLogo(URL_OK)).resolves.toEqual({ data: PNG, format: 'png' });
     const [url, options] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://res.cloudinary.com/demo/image/upload/f_png/v1/branding/logo.webp');
+    expect(url).toBe('https://res.cloudinary.com/demo/image/upload/f_png,c_limit,w_600,h_300/v1/branding/logo.webp');
     expect(options.redirect).toBe('error');
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });
