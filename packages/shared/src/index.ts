@@ -288,9 +288,12 @@ type OverviewDto = {
 };
 
 // 'none' = she never invited this patient.
-type PortalAccessStatus = 'none' | 'invited' | 'active' | 'locked' | 'revoked';
+type PortalAccessStatus = 'none' | 'invited' | 'active' | 'locked' | 'revoked' | 'ended';
+// Why the system closed an access on its own. Any of them needs a new invitation.
+type PortalEndReason = 'expired' | 'patient_inactive' | 'consent';
 type PortalAccessDto = {
   status: PortalAccessStatus;
+  endReason: PortalEndReason | null;
   // True when the invitation or the access window already ran out.
   isExpired: boolean;
   invitationExpiresAt: string | null;
@@ -348,6 +351,7 @@ export type {
   PlanToRenewDto,
   PortalAccessDto,
   PortalAccessStatus,
+  PortalEndReason,
   PortalInvitationDto,
   PortalMeDto,
   PortalWeekDto,

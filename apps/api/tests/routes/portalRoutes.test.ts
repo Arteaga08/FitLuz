@@ -1,8 +1,5 @@
 import request from 'supertest';
-import type { Response } from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../../src/app';
-import { createLogger } from '../../src/config/logger';
 import { Patient } from '../../src/models/Patient';
 import { PatientAccess } from '../../src/models/PatientAccess';
 import { Plan } from '../../src/models/Plan';
@@ -10,47 +7,12 @@ import { PortalSession } from '../../src/models/PortalSession';
 import { createJwtService } from '../../src/services/jwtService';
 import { createPlanCodec } from '../../src/services/planCodec';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
-import { createTestUser } from '../helpers/authFixtures';
-import { accessCookie } from '../helpers/patientFixtures';
-import { PIN, seedPortalPatient, tokenFromUrl } from '../helpers/portalFixtures';
+import { PIN, seedPortalPatient } from '../helpers/portalFixtures';
+import { BASE, PORTAL, buildTestApp, cookiePair, enroll, setCookies } from '../helpers/portalHttp';
+import type { Context } from '../helpers/portalHttp';
 import { useTestDatabase } from '../helpers/testDatabase';
-import { createTestEnv } from '../helpers/testEnv';
 
 useTestDatabase('portal_routes_test');
-
-const BASE = '/api/v1';
-const PORTAL = `${BASE}/portal`;
-
-const buildTestApp = async (overrides: Record<string, string> = {}) => {
-  const env = createTestEnv(overrides);
-  const app = buildApp({ env, logger: createLogger(env), isDbReady: () => true });
-  return { env, app, owner: accessCookie(env, await createTestUser()) };
-};
-type Context = Awaited<ReturnType<typeof buildTestApp>>;
-
-const setCookies = (res: Response): string[] => ([] as string[]).concat(res.headers['set-cookie'] ?? []);
-const cookiePair = (res: Response, name: string): string =>
-  setCookies(res).find((cookie) => cookie.startsWith(`${name}=`))?.split(';')[0] ?? '';
-
-const invite = async ({ app, owner }: Context, patientId: string): Promise<string> => {
-  const res = await request(app).post(`${BASE}/patients/${patientId}/portal-access/invitation`).set('Cookie', owner);
-  expect(res.status).toBe(201);
-  return tokenFromUrl(res.body.data.url);
-};
-
-const enroll = async (ctx: Context, overrides: Record<string, unknown> = {}) => {
-  const patient = await seedPortalPatient(overrides);
-  const token = await invite(ctx, patient.id);
-  const res = await request(ctx.app).post(`${PORTAL}/invitations/${token}/accept`).send({ pin: PIN });
-  expect(res.status).toBe(200);
-  return {
-    patient,
-    res,
-    access: cookiePair(res, 'portal_access'),
-    refresh: cookiePair(res, 'portal_refresh'),
-    device: cookiePair(res, 'portal_device'),
-  };
-};
 
 const seedActivePlan = async (ctx: Context, patientId: string, title: string) => {
   const { Types } = await import('mongoose');

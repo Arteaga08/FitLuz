@@ -12,6 +12,7 @@ import { CLINICAL_FIELDS, createClinicalCodec } from './clinicalCodec';
 import type { ClinicalInput } from './clinicalCodec';
 import { toPatientDetail, toPatientSummary } from './patientMapper';
 import { buildPatientFilter } from './patientListQuery';
+import type { PortalAccessClosure } from './portalAccessClosure';
 
 type PatientServiceDeps = {
   cipher: FieldCipher;
@@ -20,6 +21,7 @@ type PatientServiceDeps = {
   currentNoticeVersion: () => Promise<number | null>;
   // Cleanup steps that run after a patient is deleted (consent link, measurements, ...). Each one is isolated.
   cascades: ReadonlyArray<PatientCascade>;
+  portalAccess?: Pick<PortalAccessClosure, 'close'> | undefined;
 };
 
 type PatientCascade = { name: string; run: (patientId: string) => Promise<void> };
@@ -44,7 +46,7 @@ const NOT_INACTIVE_MESSAGE = 'Para eliminar a un paciente primero márcalo como 
 const PLAIN_FIELDS = ['firstName', 'lastName', 'phone', 'birthDate', 'sex', 'heightCm', 'goal'] as const;
 const WITH_CLINICAL = CLINICAL_FIELDS.map((field) => `+${field}`).join(' ');
 
-const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, cascades }: PatientServiceDeps) => {
+const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, cascades, portalAccess }: PatientServiceDeps) => {
   const codec = createClinicalCodec({ cipher, logger });
 
   const record = (actor: Actor, action: string, targetId: string, after?: unknown): Promise<void> =>
@@ -121,8 +123,11 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, cas
   };
 
   const setStatus = async (id: string, status: PatientStatus, actor: Actor): Promise<PatientDetail> => {
+    // The document comes back as it was before the change.
     const doc = Types.ObjectId.isValid(id) ? await Patient.findByIdAndUpdate(id, { status }) : null;
     if (!doc) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    // Also on the way back: reactivating never returns an old access, even if closing it failed back then.
+    if (status === 'inactive' || doc.status === 'inactive') await portalAccess?.close(id, 'patient_inactive');
     await record(actor, 'patient.status_changed', id, { status });
     return toDetail(await findDetailDoc(id));
   };

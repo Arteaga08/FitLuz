@@ -5,8 +5,12 @@ import { isDuplicateKeyError } from '../utils/mongoErrors';
 import type { Actor } from '../utils/requestActor';
 import { hashToken as sha256Hex } from '../utils/tokenHash';
 import type { AuditService } from './auditService';
+import type { PortalAccessClosure } from './portalAccessClosure';
 
-type PrivacyNoticeServiceDeps = { audit: Pick<AuditService, 'record'> };
+type PrivacyNoticeServiceDeps = {
+  audit: Pick<AuditService, 'record'>;
+  portalAccess?: Pick<PortalAccessClosure, 'closeAll'> | undefined;
+};
 type NoticeDoc = { version: number; text: string; hash: string; publishedAt: Date };
 
 const SAME_TEXT_MESSAGE = 'Ese texto ya es el aviso vigente.';
@@ -19,7 +23,7 @@ const toDto = (doc: NoticeDoc): PrivacyNoticeDto => ({
   publishedAt: doc.publishedAt.toISOString(),
 });
 
-const createPrivacyNoticeService = ({ audit }: PrivacyNoticeServiceDeps) => {
+const createPrivacyNoticeService = ({ audit, portalAccess }: PrivacyNoticeServiceDeps) => {
   const latest = (): Promise<NoticeDoc | null> => PrivacyNotice.findOne().sort({ version: -1 }).lean();
 
   const getCurrent = async (): Promise<PrivacyNoticeDto | null> => {
@@ -55,6 +59,7 @@ const createPrivacyNoticeService = ({ audit }: PrivacyNoticeServiceDeps) => {
         ip: actor.ip,
         after: { version: created.version },
       });
+      await portalAccess?.closeAll('consent');
       return toDto(created);
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(RACE_MESSAGE, 409);

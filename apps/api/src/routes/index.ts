@@ -64,13 +64,14 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
-  const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit });
-  const { portalInvitationService, portalAuthService, portalRoutineService } = createPortalServices({ env, audit, plans: planService });
+  const { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
+  const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
       logger,
       audit,
+      portalAccess: portalAccessClosure,
       cascades: [
         { name: 'measurements', run: measurementService.purgeForPatient },
         { name: 'plans', run: planService.purgeForPatient },

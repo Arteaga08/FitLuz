@@ -7,7 +7,7 @@ import { createPortalAccessRules } from '../../src/services/portalAccessRules';
 import { createPortalInvitationService } from '../../src/services/portalInvitationService';
 import { createPortalSessionService } from '../../src/services/portalSessionService';
 import { createPrivacyNoticeService } from '../../src/services/privacyNoticeService';
-import { createTestAudit } from '../helpers/patientFixtures';
+import { createTestAudit, TEST_ACTOR } from '../helpers/patientFixtures';
 import { DAY_MS, seedAppointment, seedPortalPatient, tokenFromUrl } from '../helpers/portalFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
 
@@ -17,7 +17,7 @@ const build = () => {
   const notices = createPrivacyNoticeService({ audit: createTestAudit() });
   const sessions = createPortalSessionService();
   const rules = createPortalAccessRules({ currentNoticeVersion: notices.currentVersion });
-  const invitations = createPortalInvitationService({ rules, sessions, clientUrl: 'http://localhost:3000/' });
+  const invitations = createPortalInvitationService({ rules, sessions, audit: createTestAudit(), clientUrl: 'http://localhost:3000/' });
   return { invitations, sessions };
 };
 
@@ -25,7 +25,7 @@ describe('portalInvitationService.invite', () => {
   it('returns a 7-day url and stores only the hash', async () => {
     const { invitations } = build();
     const patient = await seedPortalPatient();
-    const link = await invitations.invite(patient.id);
+    const link = await invitations.invite(patient.id, TEST_ACTOR);
     const token = tokenFromUrl(link.url);
     expect(link.url).toBe(`http://localhost:3000/mi-libreta/invitacion/${token}`);
     expect(token).toMatch(/^[a-f0-9]{64}$/);
@@ -37,10 +37,10 @@ describe('portalInvitationService.invite', () => {
   it('cuts the previous PIN, phone and sessions', async () => {
     const { invitations, sessions } = build();
     const patient = await seedPortalPatient();
-    await invitations.invite(patient.id);
+    await invitations.invite(patient.id, TEST_ACTOR);
     await PatientAccess.updateOne({}, { $set: { status: 'locked', pinHash: 'x', deviceHash: 'y', failedPinAttempts: 5 } });
     await sessions.issue(patient.id, 1);
-    await invitations.invite(patient.id);
+    await invitations.invite(patient.id, TEST_ACTOR);
     const access = await PatientAccess.findOne().lean();
     expect(access).toMatchObject({ status: 'invited', failedPinAttempts: 0, generation: 2 });
     expect(access?.pinHash).toBeUndefined();
@@ -52,9 +52,9 @@ describe('portalInvitationService.invite', () => {
     const { invitations } = build();
     const inactive = await seedPortalPatient({ status: 'inactive' });
     const pending = await seedPortalPatient({ consent: undefined, email: 'otra@example.com' });
-    await expect(invitations.invite(new Types.ObjectId().toString())).rejects.toMatchObject({ statusCode: 404 });
-    await expect(invitations.invite(inactive.id)).rejects.toMatchObject({ statusCode: 409 });
-    await expect(invitations.invite(pending.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(invitations.invite(new Types.ObjectId().toString(), TEST_ACTOR)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(invitations.invite(inactive.id, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(invitations.invite(pending.id, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 409 });
     expect(await PatientAccess.countDocuments()).toBe(0);
   });
 
@@ -62,7 +62,7 @@ describe('portalInvitationService.invite', () => {
   it('refuses a patient with an empty consent subdocument', async () => {
     const { invitations } = build();
     const patient = await seedPortalPatient({ consent: {} });
-    await expect(invitations.invite(patient.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(invitations.invite(patient.id, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 409 });
   });
 });
 
@@ -72,6 +72,7 @@ describe('portalInvitationService.getStatus and revoke', () => {
     const patient = await seedPortalPatient();
     expect(await invitations.getStatus(patient.id)).toEqual({
       status: 'none',
+      endReason: null,
       isExpired: false,
       invitationExpiresAt: null,
       accessExpiresAt: null,
@@ -82,7 +83,7 @@ describe('portalInvitationService.getStatus and revoke', () => {
   it('follows the agenda: the next appointment moves the end, a cancelled one does not', async () => {
     const { invitations } = build();
     const patient = await seedPortalPatient();
-    await invitations.invite(patient.id);
+    await invitations.invite(patient.id, TEST_ACTOR);
     const capped = (await invitations.getStatus(patient.id)).accessExpiresAt ?? '';
     await seedAppointment(patient.id, new Date(Date.now() + 5 * DAY_MS), 'cancelled');
     expect((await invitations.getStatus(patient.id)).accessExpiresAt).toBe(capped);
@@ -95,9 +96,9 @@ describe('portalInvitationService.getStatus and revoke', () => {
   it('revokes the invitation and the sessions', async () => {
     const { invitations, sessions } = build();
     const patient = await seedPortalPatient();
-    await invitations.invite(patient.id);
+    await invitations.invite(patient.id, TEST_ACTOR);
     await sessions.issue(patient.id, 1);
-    await invitations.revoke(patient.id);
+    await invitations.revoke(patient.id, TEST_ACTOR);
     const access = await PatientAccess.findOne().lean();
     expect(access).toMatchObject({ status: 'revoked', generation: 2 });
     expect(access?.invitationHash).toBeUndefined();
@@ -107,10 +108,10 @@ describe('portalInvitationService.getStatus and revoke', () => {
   it('answers 404 for a deleted patient and purges its access', async () => {
     const { invitations } = build();
     const patient = await seedPortalPatient();
-    await invitations.invite(patient.id);
+    await invitations.invite(patient.id, TEST_ACTOR);
     await Patient.deleteOne({ _id: patient._id });
     await expect(invitations.getStatus(patient.id)).rejects.toMatchObject({ statusCode: 404 });
-    await expect(invitations.revoke(patient.id)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(invitations.revoke(patient.id, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 404 });
     await invitations.purgeForPatient(patient.id);
     expect(await PatientAccess.countDocuments()).toBe(0);
   });

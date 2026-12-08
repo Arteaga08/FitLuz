@@ -5,7 +5,9 @@ import { hashPassword, verifyPassword } from '../utils/passwordHash';
 import { isAcceptablePin } from '../utils/pinPolicy';
 import { generateToken, hashToken } from '../utils/tokenHash';
 import type { JwtService } from './jwtService';
-import type { PortalAccessRules } from './portalAccessRules';
+import type { AuditService } from './auditService';
+import type { PortalAccessClosure } from './portalAccessClosure';
+import type { PortalAccessRules, PortalIdentity } from './portalAccessRules';
 import type { PortalSessionService } from './portalSessionService';
 import type { IssuedRefresh } from './sessionService';
 
@@ -13,6 +15,8 @@ type PortalAuthDeps = {
   jwt: Pick<JwtService, 'signPortalAccess' | 'verifyPortalAccess'>;
   sessions: Pick<PortalSessionService, 'issue' | 'rotate' | 'revokeFamilyOf' | 'purgeForPatient'>;
   rules: Pick<PortalAccessRules, 'evaluate'>;
+  closure: Pick<PortalAccessClosure, 'close'>;
+  audit: Pick<AuditService, 'record'>;
   now?: () => Date;
 };
 
@@ -27,7 +31,15 @@ const wrongPin = () => new AppError('Ese PIN no es correcto.', 401);
 const sessionEnded = () => new AppError('Entra de nuevo con tu PIN.', 401);
 const weakPin = () => new AppError('Elige un PIN de 6 números que no sea una secuencia ni el mismo número repetido.', 400);
 
-const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() }: PortalAuthDeps) => {
+const createPortalAuthService = ({ jwt, sessions, rules, closure, audit, now = () => new Date() }: PortalAuthDeps) => {
+  // Whoever finds the access cut closes it, so it cannot come back by itself.
+  const checkAccess = async (access: Parameters<typeof rules.evaluate>[0] & { generation: number }): Promise<PortalIdentity | null> => {
+    const result = await rules.evaluate(access);
+    if (result.allowed) return result.allowed;
+    if (result.reason) await closure.close(access.patientId.toString(), result.reason, access.generation);
+    return null;
+  };
+
   const openSession = async (patientId: string, generation: number): Promise<PortalTokens> => ({
     accessToken: jwt.signPortalAccess(patientId, generation),
     refresh: await sessions.issue(patientId, generation),
@@ -37,7 +49,7 @@ const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() 
     if (!PORTAL_INVITATION_TOKEN_PATTERN.test(token)) throw invalidLink();
     const invitationHash = hashToken(token);
     const pending = await PatientAccess.findOne({ invitationHash, status: 'invited', invitationExpiresAt: { $gt: now() } });
-    if (!pending || !(await rules.evaluate(pending))) throw invalidLink();
+    if (!pending || !(await checkAccess(pending))) throw invalidLink();
     // Checked before the claim, so a rejected PIN does not spend the link.
     if (!isAcceptablePin(pin)) throw weakPin();
     const deviceToken = generateToken(32);
@@ -57,14 +69,16 @@ const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() 
   // Only the access that was being tried: a newer invitation is left untouched.
   const lock = async (current: { _id: unknown; generation: number; status: 'active' }, patientId: string): Promise<void> => {
     const result = await PatientAccess.updateOne(current, { $set: { status: 'locked' } });
-    if (result.modifiedCount > 0) await sessions.purgeForPatient(patientId);
+    if (result.modifiedCount === 0) return;
+    await sessions.purgeForPatient(patientId);
+    await audit.record({ actorType: 'system', action: 'portal_access.locked', module: 'portal', targetId: patientId });
   };
 
   const login = async (deviceToken: string, pin: string): Promise<PortalTokens> => {
     const access = await PatientAccess.findOne({ deviceHash: hashToken(deviceToken) });
     if (!access) throw accessEnded();
     if (access.status === 'locked') throw locked();
-    if (access.status !== 'active' || !(await rules.evaluate(access))) throw accessEnded();
+    if (access.status !== 'active' || !(await checkAccess(access))) throw accessEnded();
     const current = { _id: access._id, generation: access.generation, status: 'active' as const };
     // The attempt is counted before the PIN is compared: parallel requests cannot get more than the maximum.
     const attempt = await PatientAccess.findOneAndUpdate(
@@ -89,7 +103,7 @@ const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() 
 
   const requireAccess = async (patientId: string, generation: number) => {
     const access = await PatientAccess.findOne({ patientId, generation, status: 'active' });
-    const allowed = access ? await rules.evaluate(access) : null;
+    const allowed = access ? await checkAccess(access) : null;
     if (!allowed) throw accessEnded();
     return allowed;
   };

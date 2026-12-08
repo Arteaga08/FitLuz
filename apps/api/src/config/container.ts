@@ -33,6 +33,8 @@ import { createPlanContent } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
 import type { PlanService } from '../services/planService';
+import { createPortalAccessClosure } from '../services/portalAccessClosure';
+import type { PortalAccessClosure } from '../services/portalAccessClosure';
 import { createPortalAccessRules } from '../services/portalAccessRules';
 import { createPortalAuthService } from '../services/portalAuthService';
 import { createPortalInvitationService } from '../services/portalInvitationService';
@@ -107,13 +109,15 @@ type PatientServicesDeps = {
   audit: AuditService;
   // Cleanup steps owned by other modules (measurements, ...), run after a patient is deleted.
   cascades?: ReadonlyArray<PatientCascade>;
+  // Deactivating a patient or publishing a notice closes patient access. Scripts that do neither can omit it.
+  portalAccess?: PortalAccessClosure;
 };
 
 // Clinical data gets its own HKDF key ('clinical'): the TOTP key can never decrypt it, nor the other way round.
-const createPatientServices = ({ env, logger, audit, cascades = [] }: PatientServicesDeps) => {
+const createPatientServices = ({ env, logger, audit, cascades = [], portalAccess }: PatientServicesDeps) => {
   const settingsService = createSettingsService({ audit });
   const tagService = createTagService({ audit });
-  const privacyNoticeService = createPrivacyNoticeService({ audit });
+  const privacyNoticeService = createPrivacyNoticeService({ audit, portalAccess });
   // consentService goes first: it does not depend on patientService, and patientService calls its purgeLink on delete.
   const consentService = createConsentService({
     audit,
@@ -127,6 +131,7 @@ const createPatientServices = ({ env, logger, audit, cascades = [] }: PatientSer
     audit,
     logger,
     currentNoticeVersion,
+    portalAccess,
     cascades: [{ name: 'consentLink', run: consentService.purgeLink }, ...cascades],
   });
   const patientExportService = createPatientExportService({ audit, currentNoticeVersion });
@@ -195,18 +200,19 @@ type CalendarServicesDeps = {
   env: Pick<Env, 'encryptionKey'>;
   logger: Pick<Logger, 'error'>;
   audit: AuditService;
+  portalAccess?: PortalAccessClosure;
 };
 
 // Calendar events have their own cipher instance over the same 'clinical' HKDF key (like tracking and plans).
 // The default fee of a new appointment is read from Settings (0 while there are no settings yet).
 // Events join the patient delete cascades.
-const createCalendarServices = ({ env, logger, audit }: CalendarServicesDeps) => {
+const createCalendarServices = ({ env, logger, audit, portalAccess }: CalendarServicesDeps) => {
   const codec = createCalendarEventCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
   const getDefaultFeeCents = async (): Promise<number> =>
     (await Settings.findOne(SINGLETON).select('defaultFeeCents').lean())?.defaultFeeCents ?? 0;
   const calendarLabelService = createCalendarLabelService({ audit });
   const calendarDefaultsService = createCalendarDefaultsService({ audit });
-  const calendarEventService = createCalendarEventService({ codec, audit, labels: calendarLabelService, getDefaultFeeCents });
+  const calendarEventService = createCalendarEventService({ codec, audit, labels: calendarLabelService, getDefaultFeeCents, portalAccess });
   const appointmentLifecycle = createAppointmentLifecycle({ events: calendarEventService });
   const chargeService = createChargeService();
   return { calendarLabelService, calendarDefaultsService, calendarEventService, appointmentLifecycle, chargeService };
@@ -264,10 +270,11 @@ const createPortalServices = ({ env, audit, plans }: PortalServicesDeps) => {
   const { currentVersion } = createPrivacyNoticeService({ audit });
   const rules = createPortalAccessRules({ currentNoticeVersion: currentVersion });
   const sessions = createPortalSessionService();
-  const portalInvitationService = createPortalInvitationService({ rules, sessions, clientUrl: env.clientUrl });
-  const portalAuthService = createPortalAuthService({ jwt: createJwtService({ env }), sessions, rules });
+  const portalAccessClosure = createPortalAccessClosure({ rules, sessions, audit });
+  const portalInvitationService = createPortalInvitationService({ rules, sessions, audit, clientUrl: env.clientUrl });
+  const portalAuthService = createPortalAuthService({ jwt: createJwtService({ env }), sessions, rules, closure: portalAccessClosure, audit });
   const portalRoutineService = createPortalRoutineService({ plans });
-  return { portalInvitationService, portalAuthService, portalRoutineService };
+  return { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure };
 };
 
 export {
