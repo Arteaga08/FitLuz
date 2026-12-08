@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import {
   WORKOUT_COMMENT_MAX,
+  WORKOUT_ENTRY_ID_PATTERN,
   WORKOUT_MAX_COMMENTS,
   WORKOUT_MAX_EXERCISES,
   WORKOUT_MAX_REPS,
@@ -22,7 +23,10 @@ const note = noMarkup(Joi.string().trim().max(WORKOUT_NOTE_MAX).allow('')).messa
 });
 const version = Joi.number().integer().min(0).messages({ '*': BAD_DATA });
 
+const entryId = Joi.string().pattern(WORKOUT_ENTRY_ID_PATTERN).messages({ '*': BAD_DATA });
+
 const set = Joi.object({
+  id: entryId,
   reps: Joi.number().integer().min(0).max(WORKOUT_MAX_REPS).messages({ '*': 'Revisa las repeticiones.' }),
   weightKg: Joi.number().min(0).max(WORKOUT_MAX_WEIGHT_KG).precision(2).messages({ '*': 'Revisa el peso.' }),
   note,
@@ -34,6 +38,7 @@ const saveWorkoutLogSchema = Joi.object({
   exercises: Joi.array()
     .items(
       Joi.object({
+        id: entryId,
         exerciseId: Joi.string().pattern(HEX_ID_PATTERN).lowercase().required().messages({ '*': BAD_DATA }),
         note,
         sets: Joi.array().items(set).max(WORKOUT_MAX_SETS).required(),

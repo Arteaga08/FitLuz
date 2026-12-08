@@ -10,6 +10,7 @@ import { getAllowedOrigins } from './config/origins';
 import { PRIVACY_NOTICE_BODY_LIMIT } from './config/patients';
 import { PLAN_BODY_LIMIT } from './config/plans';
 import { TELEGRAM_BODY_LIMIT } from './config/reminders';
+import { WORKOUT_BODY_LIMIT } from './config/workoutLog';
 import { createErrorHandler } from './middlewares/errorHandler';
 import { mongoSanitize } from './middlewares/mongoSanitize';
 import { notFound } from './middlewares/notFound';
@@ -57,6 +58,8 @@ const buildApp = ({
     ['/api/v1/plans', '/api/v1/patients/:id/plans', '/api/v1/routine-templates', '/api/v1/diet-templates'],
     express.json({ limit: PLAN_BODY_LIMIT }),
   );
+  // A full workout log, or her comments on it, also goes past 10 kb.
+  app.use(['/api/v1/portal/workout-logs', '/api/v1/patients/:id/workout-logs'], express.json({ limit: WORKOUT_BODY_LIMIT }));
   // A long Telegram message escapes past 10 kb; a 413 would make Telegram retry it over and over.
   app.use('/api/v1/telegram/webhook', express.json({ limit: TELEGRAM_BODY_LIMIT }));
   app.use(express.json({ limit: '10kb' }));

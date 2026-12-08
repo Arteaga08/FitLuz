@@ -9,7 +9,7 @@ import type { PortalAccessRules } from './portalAccessRules';
 import type { PortalSessionService } from './portalSessionService';
 
 type PortalInvitationDeps = {
-  rules: Pick<PortalAccessRules, 'findPatient' | 'hasCurrentConsent' | 'expiryFor'>;
+  rules: Pick<PortalAccessRules, 'findPatient' | 'hasCurrentConsent' | 'noticeVersion' | 'expiryFor'>;
   sessions: Pick<PortalSessionService, 'purgeForPatient'>;
   audit: Pick<AuditService, 'record'>;
   clientUrl: string;
@@ -41,6 +41,8 @@ const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now 
   const invite = async (patientId: string, actor: Actor): Promise<PortalInvitationDto> => {
     const patient = await requirePatient(patientId);
     if (patient.status !== 'active') throw new AppError(INACTIVE_MESSAGE, 409);
+    // Read before the check: a notice published in between leaves this access behind, never ahead.
+    const noticeVersion = await rules.noticeVersion();
     if (!(await rules.hasCurrentConsent(patient))) throw new AppError(NO_CONSENT_MESSAGE, 409);
     const token = generateToken(32);
     const issuedAt = now();
@@ -48,7 +50,7 @@ const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now 
     await PatientAccess.updateOne(
       { patientId },
       {
-        $set: { status: 'invited', invitationHash: hashToken(token), invitationExpiresAt: expiresAt, issuedAt, failedPinAttempts: 0 },
+        $set: { status: 'invited', invitationHash: hashToken(token), invitationExpiresAt: expiresAt, issuedAt, noticeVersion, failedPinAttempts: 0 },
         $unset: { pinHash: 1, deviceHash: 1, lastLoginAt: 1, endReason: 1 },
         $inc: { generation: 1 },
       },

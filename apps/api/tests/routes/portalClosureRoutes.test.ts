@@ -6,6 +6,7 @@ import { CalendarEvent } from '../../src/models/CalendarEvent';
 import { Patient } from '../../src/models/Patient';
 import { PatientAccess } from '../../src/models/PatientAccess';
 import { PortalSession } from '../../src/models/PortalSession';
+import { PrivacyNotice } from '../../src/models/PrivacyNotice';
 import { createCalendarEventCodec } from '../../src/services/calendarEventCodec';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { NOTICE_TEXT } from '../helpers/patientFixtures';
@@ -125,6 +126,20 @@ describe('deactivation and a lapsed consent close the access', () => {
     expect((await me(ctx, access)).status).toBe(403);
     expect(await status(ctx, patient.id)).toMatchObject({ status: 'ended', endReason: 'consent' });
     expect(await PortalSession.countDocuments({ patientId: patient._id })).toBe(0);
+  });
+});
+
+describe('a notice published without closing the accesses', () => {
+  // As if publishing had failed halfway: the new version exists and nothing was closed.
+  it('still ends the old access, even after the new notice is accepted', async () => {
+    const ctx = await buildTestApp();
+    const { patient, access, device } = await enroll(ctx);
+    await PrivacyNotice.create({ version: 2, text: `${NOTICE_TEXT} Cambio.`, hash: 'h'.repeat(64), publishedAt: new Date() });
+    await Patient.updateOne({ _id: patient._id }, { $set: { 'consent.noticeVersion': 2 } });
+    expect((await me(ctx, access)).status).toBe(403);
+    const login = await request(ctx.app).post(`${PORTAL}/login`).set('Cookie', device).send({ pin: PIN });
+    expect(login.status).toBe(403);
+    expect(await status(ctx, patient.id)).toMatchObject({ status: 'ended', endReason: 'consent' });
   });
 });
 

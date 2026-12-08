@@ -342,6 +342,9 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 
 - `version: 0` crea el registro. Guardar sobre una versión vieja responde `409`.
 - `setIndex: null` comenta el ejercicio; `coachComment: ''` borra el comentario.
+- Cada ejercicio y cada serie guardados traen un `id`. Al corregir, la web debe **devolverlo**: así el comentario se
+  queda en su serie aunque se reordenen. Sin `id` cuenta como nuevo; un `id` desconocido o repetido responde `400`.
+- Estas rutas aceptan cuerpos de hasta 768 kb (el resto de la API, 10 kb salvo las excepciones de `app.ts`).
 - Los nombres salen del plan, no del cliente. El paciente no puede escribir comentarios de ella ni quitar una serie
   o un ejercicio ya comentado.
 - El contenido va cifrado (`clinical`) y se borra con el paciente. La bitácora solo guarda `workout_log.commented`

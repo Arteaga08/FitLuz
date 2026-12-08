@@ -305,9 +305,9 @@ type PortalMeDto = { firstName: string; accessExpiresAt: string };
 type PortalWeekDto = { today: string; weekCount: number; week: ResolvedWeekDto };
 
 // What is stored (encrypted) for one day of the workout log. The patient writes reps, weight and notes; only she
-// writes coachComment.
-type WorkoutSet = { reps?: number; weightKg?: number; note?: string; coachComment?: string };
-type WorkoutExercise = { exerciseId: string; nameSnapshot: string; sets: WorkoutSet[]; note?: string; coachComment?: string };
+// writes coachComment. Send each id back when correcting: it is what keeps a comment on its set.
+type WorkoutSet = { id: string; reps?: number; weightKg?: number; note?: string; coachComment?: string };
+type WorkoutExercise = { id: string; exerciseId: string; nameSnapshot: string; sets: WorkoutSet[]; note?: string; coachComment?: string };
 type WorkoutContent = { sessionTitle: string; exercises: WorkoutExercise[] };
 // date and sessionDay are calendar days, YYYY-MM-DD. Send version back when saving: an old one gets a 409.
 type WorkoutLogDto = WorkoutContent & { id: string; date: string; sessionDay: string; version: number; updatedAt: string };

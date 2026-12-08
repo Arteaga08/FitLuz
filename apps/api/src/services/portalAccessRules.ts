@@ -26,6 +26,9 @@ const createPortalAccessRules = ({ currentNoticeVersion, now = () => new Date() 
   const hasCurrentConsent = async (patient: Pick<PatientLike, 'consent'>): Promise<boolean> =>
     deriveConsentStatus(acceptedConsent(patient), await currentNoticeVersion()) === 'accepted';
 
+  // 0 while no notice was ever published.
+  const noticeVersion = async (): Promise<number> => (await currentNoticeVersion()) ?? 0;
+
   const expiryFor = async (patientId: string, issuedAt: Date): Promise<Date> => {
     const next = await CalendarEvent.findOne({
       patientId,
@@ -40,18 +43,21 @@ const createPortalAccessRules = ({ currentNoticeVersion, now = () => new Date() 
   };
 
   // A denial carries the reason that closes the access; null when there is no patient left to close.
-  const evaluate = async (access: { patientId: Types.ObjectId; issuedAt: Date }): Promise<AccessEvaluation> => {
+  const evaluate = async (access: { patientId: Types.ObjectId; issuedAt: Date; noticeVersion: number }): Promise<AccessEvaluation> => {
     const patientId = access.patientId.toString();
     const patient = await findPatient(patientId);
     if (!patient) return { allowed: null, reason: null };
     if (patient.status !== 'active') return { allowed: null, reason: 'patient_inactive' };
-    if (!(await hasCurrentConsent(patient))) return { allowed: null, reason: 'consent' };
+    // Both: the patient's consent is current, and no notice was published since the invitation.
+    if (access.noticeVersion < (await noticeVersion()) || !(await hasCurrentConsent(patient))) {
+      return { allowed: null, reason: 'consent' };
+    }
     const accessExpiresAt = await expiryFor(patientId, access.issuedAt);
     if (accessExpiresAt <= now()) return { allowed: null, reason: 'expired' };
     return { allowed: { patientId, firstName: patient.firstName, accessExpiresAt } };
   };
 
-  return { findPatient, hasCurrentConsent, expiryFor, evaluate };
+  return { findPatient, hasCurrentConsent, noticeVersion, expiryFor, evaluate };
 };
 
 type PortalAccessRules = ReturnType<typeof createPortalAccessRules>;
