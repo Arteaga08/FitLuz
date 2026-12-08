@@ -54,6 +54,12 @@ const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() 
     return { ...(await openSession(claimed.patientId.toString(), claimed.generation)), deviceToken };
   };
 
+  // Only the access that was being tried: a newer invitation is left untouched.
+  const lock = async (current: { _id: unknown; generation: number; status: 'active' }, patientId: string): Promise<void> => {
+    const result = await PatientAccess.updateOne(current, { $set: { status: 'locked' } });
+    if (result.modifiedCount > 0) await sessions.purgeForPatient(patientId);
+  };
+
   const login = async (deviceToken: string, pin: string): Promise<PortalTokens> => {
     const access = await PatientAccess.findOne({ deviceHash: hashToken(deviceToken) });
     if (!access) throw accessEnded();
@@ -66,12 +72,14 @@ const createPortalAuthService = ({ jwt, sessions, rules, now = () => new Date() 
       { $inc: { failedPinAttempts: 1 } },
       { returnDocument: 'after' },
     );
-    if (!attempt?.pinHash) throw locked();
-    const patientId = attempt.patientId.toString();
+    const patientId = access.patientId.toString();
+    if (!attempt?.pinHash) {
+      await lock(current, patientId);
+      throw locked();
+    }
     if (!(await verifyPassword(pin, attempt.pinHash))) {
       if (attempt.failedPinAttempts < PORTAL_MAX_PIN_ATTEMPTS) throw wrongPin();
-      await PatientAccess.updateOne(current, { $set: { status: 'locked' } });
-      await sessions.purgeForPatient(patientId);
+      await lock(current, patientId);
       throw locked();
     }
     const opened = await PatientAccess.updateOne(current, { $set: { failedPinAttempts: 0, lastLoginAt: now() } });

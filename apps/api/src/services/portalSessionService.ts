@@ -17,8 +17,9 @@ const createPortalSessionService = ({ now = () => new Date() }: PortalSessionDep
   const issue = (patientId: string, generation: number): Promise<IssuedRefresh> =>
     mint(patientId, generation, generateToken(16));
 
+  // Deleted, not just marked: a rotation in flight notices that its row is gone and drops the new token.
   const revokeFamily = async (familyId: string): Promise<void> => {
-    await PortalSession.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: now() } });
+    await PortalSession.deleteMany({ familyId });
   };
 
   // Same rule as the owner's sessions: revoking is the claim, and a spent token coming back kills its family.
@@ -37,7 +38,11 @@ const createPortalSessionService = ({ now = () => new Date() }: PortalSessionDep
     }
     const patientId = claimed.patientId.toString();
     const refresh = await mint(patientId, claimed.generation, claimed.familyId);
-    await PortalSession.updateOne({ _id: claimed._id }, { $set: { replacedByHash: hashToken(refresh.token) } });
+    const kept = await PortalSession.updateOne({ _id: claimed._id }, { $set: { replacedByHash: hashToken(refresh.token) } });
+    if (kept.matchedCount === 0) {
+      await revokeFamily(claimed.familyId);
+      return null;
+    }
     return { patientId, generation: claimed.generation, refresh };
   };
 

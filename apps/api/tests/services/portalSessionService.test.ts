@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PortalSession } from '../../src/models/PortalSession';
 import { createPortalSessionService } from '../../src/services/portalSessionService';
 import { DAY_MS } from '../helpers/portalFixtures';
@@ -42,6 +42,19 @@ describe('portalSessionService', () => {
     at = new Date(at.getTime() + 8 * DAY_MS);
     expect(await sessions.rotate(issued.token)).toBeNull();
     expect(await sessions.rotate('nope')).toBeNull();
+  });
+
+  it('does not survive a logout that lands in the middle of a rotation', async () => {
+    const sessions = createPortalSessionService();
+    const first = await sessions.issue(patientId(), 1);
+    const create = PortalSession.create.bind(PortalSession);
+    const spy = vi.spyOn(PortalSession, 'create').mockImplementationOnce((async (doc: Parameters<typeof create>[0]) => {
+      await sessions.revokeFamilyOf(first.token);
+      return create(doc);
+    }) as never);
+    expect(await sessions.rotate(first.token)).toBeNull();
+    expect(await PortalSession.countDocuments({ revokedAt: null })).toBe(0);
+    spy.mockRestore();
   });
 
   it('logs out one family and purges every session of a patient', async () => {

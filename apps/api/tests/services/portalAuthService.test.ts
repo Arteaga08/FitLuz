@@ -93,6 +93,15 @@ describe('portalAuthService.login', () => {
     expect(await PortalSession.countDocuments()).toBe(0);
   });
 
+  // A restart between the fifth attempt and the lock leaves the counter full with the access still active.
+  it('finishes a lock that was left halfway', async () => {
+    const { auth, session } = await enrolled();
+    await PatientAccess.updateOne({}, { $set: { failedPinAttempts: 5 } });
+    await expect(auth.login(session.deviceToken, PIN)).rejects.toMatchObject({ statusCode: 423 });
+    expect((await PatientAccess.findOne().lean())?.status).toBe('locked');
+    expect(await PortalSession.countDocuments()).toBe(0);
+  });
+
   it('resets the count after a good PIN', async () => {
     const { auth, session } = await enrolled();
     for (let attempt = 1; attempt <= 4; attempt += 1) await auth.login(session.deviceToken, '999111').catch(() => undefined);
