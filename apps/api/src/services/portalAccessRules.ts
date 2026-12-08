@@ -1,3 +1,4 @@
+import type { PortalEndReason } from '@app/shared';
 import { Types } from 'mongoose';
 import { CalendarEvent } from '../models/CalendarEvent';
 import { Patient } from '../models/Patient';
@@ -5,6 +6,9 @@ import { computeAccessExpiry, nextAppointmentFloor } from '../utils/portalAccess
 import { deriveConsentStatus } from '../utils/consentStatus';
 import { acceptedConsent } from './patientMapper';
 import type { PatientLike } from './patientMapper';
+
+type PortalIdentity = { patientId: string; firstName: string; accessExpiresAt: Date };
+type AccessEvaluation = { allowed: PortalIdentity } | { allowed: null; reason: PortalEndReason | null };
 
 type PortalAccessRulesDeps = {
   currentNoticeVersion: () => Promise<number | null>;
@@ -35,14 +39,16 @@ const createPortalAccessRules = ({ currentNoticeVersion, now = () => new Date() 
     return computeAccessExpiry(issuedAt, next?.startAt ?? null);
   };
 
-  // Null when the access is cut, whatever the reason.
-  const evaluate = async (access: { patientId: Types.ObjectId; issuedAt: Date }) => {
+  // A denial carries the reason that closes the access; null when there is no patient left to close.
+  const evaluate = async (access: { patientId: Types.ObjectId; issuedAt: Date }): Promise<AccessEvaluation> => {
     const patientId = access.patientId.toString();
     const patient = await findPatient(patientId);
-    if (!patient || patient.status !== 'active' || !(await hasCurrentConsent(patient))) return null;
+    if (!patient) return { allowed: null, reason: null };
+    if (patient.status !== 'active') return { allowed: null, reason: 'patient_inactive' };
+    if (!(await hasCurrentConsent(patient))) return { allowed: null, reason: 'consent' };
     const accessExpiresAt = await expiryFor(patientId, access.issuedAt);
-    if (accessExpiresAt <= now()) return null;
-    return { patientId, firstName: patient.firstName, accessExpiresAt };
+    if (accessExpiresAt <= now()) return { allowed: null, reason: 'expired' };
+    return { allowed: { patientId, firstName: patient.firstName, accessExpiresAt } };
   };
 
   return { findPatient, hasCurrentConsent, expiryFor, evaluate };
@@ -51,4 +57,4 @@ const createPortalAccessRules = ({ currentNoticeVersion, now = () => new Date() 
 type PortalAccessRules = ReturnType<typeof createPortalAccessRules>;
 
 export { createPortalAccessRules };
-export type { PortalAccessRules };
+export type { AccessEvaluation, PortalAccessRules, PortalIdentity };

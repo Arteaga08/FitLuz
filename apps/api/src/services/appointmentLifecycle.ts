@@ -9,7 +9,7 @@ import { buildAppointmentWindow } from './calendarEventTime';
 import type { CalendarEventService } from './calendarEventService';
 
 type AppointmentLifecycleDeps = {
-  events: Pick<CalendarEventService, 'findEvent' | 'toDto' | 'record'>;
+  events: Pick<CalendarEventService, 'findEvent' | 'toDto' | 'record' | 'sealPortalAccess'>;
   // Injectable so the "already started" rule and paidAt can be tested without touching the clock.
   now?: () => Date;
 };
@@ -48,6 +48,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
     }
     // "Attended" and "no show" were allowed because startAt had passed: a concurrent reschedule must not slip past that.
     const guard = status === 'attended' || status === 'no_show' ? { status: from, startAt: doc.startAt } : { status: from };
+    await events.sealPortalAccess(doc);
     const result = await applyIfUnchanged(id, guard, { status });
     await events.record(actor, 'status_changed', id, { from, to: status });
     return result;
@@ -59,6 +60,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
     if (doc.kind === 'task') throw new AppError(NO_RESCHEDULE_TASK_MESSAGE, 400);
     if (!canReschedule(doc.status as never)) throw new AppError(NO_RESCHEDULE_ATTENDED_MESSAGE, 409);
     const { startAt, endAt } = buildAppointmentWindow(input.startAt, input.endAt, now());
+    await events.sealPortalAccess(doc);
     const result = await applyIfUnchanged(
       id,
       { status: doc.status },

@@ -4,7 +4,9 @@ import { Schema, model } from 'mongoose';
 const patientAccessSchema = new Schema(
   {
     patientId: { type: Schema.Types.ObjectId, ref: 'Patient', required: true, unique: true },
-    status: { type: String, enum: ['invited', 'active', 'locked', 'revoked'], required: true },
+    status: { type: String, enum: ['invited', 'active', 'locked', 'revoked', 'ended'], required: true },
+    // Only with status 'ended'.
+    endReason: { type: String, enum: ['expired', 'patient_inactive', 'consent'] },
     // sha256 of the invitation token; removed once it is used or revoked.
     invitationHash: { type: String },
     invitationExpiresAt: { type: Date },

@@ -16,6 +16,7 @@ import { toCalendarEventDto } from './calendarEventMapper';
 import { buildAppointmentWindow, buildTaskTime } from './calendarEventTime';
 import type { CalendarLabelService } from './calendarLabelService';
 import { assertPatientExists, patientExists } from './measurementLookups';
+import type { PortalAccessClosure } from './portalAccessClosure';
 
 type CalendarEventServiceDeps = {
   codec: CalendarEventCodec;
@@ -25,6 +26,8 @@ type CalendarEventServiceDeps = {
   getDefaultFeeCents: () => Promise<number>;
   // Injectable so the date limits can be tested without touching the clock.
   now?: () => Date;
+  // The patient access ends with the agenda: it is sealed before an appointment goes away.
+  portalAccess?: Pick<PortalAccessClosure, 'sealIfExpired'> | undefined;
 };
 
 type AppointmentCreateInput = {
@@ -66,7 +69,7 @@ const RESCHEDULE_ONLY_MESSAGE = 'Para cambiar la fecha de una cita, reagéndala.
 const PAID_FEE_MESSAGE = 'Esta cita ya está pagada; márcala como pendiente para cambiar el monto.';
 const BAD_RANGE_MESSAGE = 'Revisa las fechas: el rango es de máximo 62 días.';
 
-const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, now = () => new Date() }: CalendarEventServiceDeps) => {
+const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, portalAccess, now = () => new Date() }: CalendarEventServiceDeps) => {
   // Only ids, kinds and field names: titles and notes stay out of the audit log.
   const record = (actor: Actor, action: string, targetId: string, after?: unknown): Promise<void> =>
     audit.record({ actorType: 'user', actorId: actor.actorId, action: `calendar_event.${action}`, module: 'calendar', targetId, ip: actor.ip, after });
@@ -92,6 +95,10 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     kind: doc.kind,
     ...(doc.patientId ? { patientId: doc.patientId.toString() } : {}),
   });
+
+  const sealPortalAccess = async (doc: { kind: string; patientId?: { toString: () => string } | null }): Promise<void> => {
+    if (doc.kind === 'appointment' && doc.patientId) await portalAccess?.sealIfExpired(doc.patientId.toString());
+  };
 
   const create = async (input: CalendarEventCreateInput, actor: Actor): Promise<CalendarEventDto> => {
     const isTask = input.kind === 'task';
@@ -166,6 +173,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
 
   const remove = async (id: string, actor: Actor): Promise<void> => {
     const doc = await findStored(id);
+    await sealPortalAccess(doc);
     await doc.deleteOne();
     await record(actor, 'deleted', doc.id, ownerFields(doc));
   };
@@ -213,7 +221,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     await CalendarEvent.deleteMany({ patientId });
   };
 
-  return { create, get, update, remove, listRange, listForPatient, purgeForPatient, findEvent, toDto, record };
+  return { create, get, update, remove, listRange, listForPatient, purgeForPatient, findEvent, toDto, record, sealPortalAccess };
 };
 
 type CalendarEventService = ReturnType<typeof createCalendarEventService>;

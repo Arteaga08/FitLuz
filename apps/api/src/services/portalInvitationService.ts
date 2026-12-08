@@ -2,13 +2,16 @@ import type { PortalAccessDto, PortalInvitationDto } from '@app/shared';
 import { PORTAL_INVITATION_TTL_MS } from '../config/portal';
 import { PatientAccess } from '../models/PatientAccess';
 import { AppError } from '../utils/AppError';
+import type { Actor } from '../utils/requestActor';
 import { generateToken, hashToken } from '../utils/tokenHash';
+import type { AuditService } from './auditService';
 import type { PortalAccessRules } from './portalAccessRules';
 import type { PortalSessionService } from './portalSessionService';
 
 type PortalInvitationDeps = {
   rules: Pick<PortalAccessRules, 'findPatient' | 'hasCurrentConsent' | 'expiryFor'>;
   sessions: Pick<PortalSessionService, 'purgeForPatient'>;
+  audit: Pick<AuditService, 'record'>;
   clientUrl: string;
   now?: () => Date;
 };
@@ -18,8 +21,11 @@ const INACTIVE_MESSAGE = 'Reactiva a este paciente para darle acceso.';
 const NO_CONSENT_MESSAGE = 'Falta que el paciente acepte el aviso de privacidad vigente.';
 
 // Her side of the patient access: invite, revoke and check.
-const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () => new Date() }: PortalInvitationDeps) => {
+const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now = () => new Date() }: PortalInvitationDeps) => {
   const baseUrl = clientUrl.replace(/\/+$/, '');
+
+  const record = (actor: Actor, action: 'invited' | 'revoked', patientId: string): Promise<void> =>
+    audit.record({ actorType: 'user', actorId: actor.actorId, action: `portal_access.${action}`, module: 'portal', targetId: patientId, ip: actor.ip });
 
   const requirePatient = async (patientId: string) => {
     const patient = await rules.findPatient(patientId);
@@ -32,7 +38,7 @@ const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () =>
   };
 
   // Each invitation replaces the previous one together with its PIN, phone and sessions.
-  const invite = async (patientId: string): Promise<PortalInvitationDto> => {
+  const invite = async (patientId: string, actor: Actor): Promise<PortalInvitationDto> => {
     const patient = await requirePatient(patientId);
     if (patient.status !== 'active') throw new AppError(INACTIVE_MESSAGE, 409);
     if (!(await rules.hasCurrentConsent(patient))) throw new AppError(NO_CONSENT_MESSAGE, 409);
@@ -43,7 +49,7 @@ const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () =>
       { patientId },
       {
         $set: { status: 'invited', invitationHash: hashToken(token), invitationExpiresAt: expiresAt, issuedAt, failedPinAttempts: 0 },
-        $unset: { pinHash: 1, deviceHash: 1, lastLoginAt: 1 },
+        $unset: { pinHash: 1, deviceHash: 1, lastLoginAt: 1, endReason: 1 },
         $inc: { generation: 1 },
       },
       { upsert: true },
@@ -54,6 +60,7 @@ const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () =>
       await purgeForPatient(patientId);
       throw new AppError(PATIENT_NOT_FOUND_MESSAGE, 404);
     }
+    await record(actor, 'invited', patientId);
     return { url: `${baseUrl}/mi-libreta/invitacion/${token}`, expiresAt: expiresAt.toISOString() };
   };
 
@@ -61,14 +68,15 @@ const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () =>
     await requirePatient(patientId);
     const access = await PatientAccess.findOne({ patientId }).lean();
     if (!access) {
-      return { status: 'none', isExpired: false, invitationExpiresAt: null, accessExpiresAt: null, lastLoginAt: null };
+      return { status: 'none', endReason: null, isExpired: false, invitationExpiresAt: null, accessExpiresAt: null, lastLoginAt: null };
     }
-    const revoked = access.status === 'revoked';
-    const accessExpiresAt = revoked ? null : await rules.expiryFor(patientId, access.issuedAt);
+    const closed = access.status === 'revoked' || access.status === 'ended';
+    const accessExpiresAt = closed ? null : await rules.expiryFor(patientId, access.issuedAt);
     const invitationExpiresAt = access.status === 'invited' ? (access.invitationExpiresAt ?? null) : null;
     const at = now();
     return {
       status: access.status,
+      endReason: access.endReason ?? null,
       isExpired: [accessExpiresAt, invitationExpiresAt].some((end) => end !== null && end <= at),
       invitationExpiresAt: invitationExpiresAt?.toISOString() ?? null,
       accessExpiresAt: accessExpiresAt?.toISOString() ?? null,
@@ -76,17 +84,18 @@ const createPortalInvitationService = ({ rules, sessions, clientUrl, now = () =>
     };
   };
 
-  const revoke = async (patientId: string): Promise<void> => {
+  const revoke = async (patientId: string, actor: Actor): Promise<void> => {
     await requirePatient(patientId);
-    await PatientAccess.updateOne(
+    const result = await PatientAccess.updateOne(
       { patientId },
       {
         $set: { status: 'revoked' },
-        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, deviceHash: 1 },
+        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, deviceHash: 1, endReason: 1 },
         $inc: { generation: 1 },
       },
     );
     await sessions.purgeForPatient(patientId);
+    if (result.modifiedCount > 0) await record(actor, 'revoked', patientId);
   };
 
   return { invite, getStatus, revoke, purgeForPatient };

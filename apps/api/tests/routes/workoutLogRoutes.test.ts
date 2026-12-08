@@ -1,0 +1,295 @@
+import { Types } from 'mongoose';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { APP_TIMEZONE } from '../../src/config/tracking';
+import { AuditLog } from '../../src/models/AuditLog';
+import { Patient } from '../../src/models/Patient';
+import { Plan } from '../../src/models/Plan';
+import { WorkoutLog } from '../../src/models/WorkoutLog';
+import { createPlanCodec } from '../../src/services/planCodec';
+import { todayInZone } from '../../src/utils/calendarDay';
+import { createFieldCipher } from '../../src/utils/fieldCipher';
+import { addCalendarDays } from '../../src/utils/zonedTime';
+import { BASE, PORTAL, buildTestApp, enroll } from '../helpers/portalHttp';
+import type { Context } from '../helpers/portalHttp';
+import { useTestDatabase } from '../helpers/testDatabase';
+
+useTestDatabase('workout_log_routes_test');
+
+const SQUAT = new Types.ObjectId().toString();
+const PRESS = new Types.ObjectId().toString();
+const TODAY = todayInZone(new Date(), APP_TIMEZONE);
+const daysAgo = (days: number) => addCalendarDays(TODAY, -days);
+const MARKER = 'rodilla-izquierda-molesta';
+
+const exercise = (exerciseId: string, nameSnapshot: string) => ({
+  exerciseId,
+  nameSnapshot,
+  categoryNameSnapshot: 'Pierna',
+  equipmentNameSnapshot: 'Barra',
+  sets: 3,
+  reps: '10',
+  load: '',
+  rest: '90',
+  notes: '',
+});
+
+// Starts six days ago, so every day a patient may still correct belongs to week 1.
+const seedPlan = async (ctx: Context, patientId: string, exercises = [exercise(SQUAT, 'Sentadilla'), exercise(PRESS, 'Press')]) => {
+  const _id = new Types.ObjectId();
+  const codec = createPlanCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: { error: () => undefined } });
+  const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+  const baseWeek = weekdays.map((weekday) => ({ weekday, title: 'Pierna A', exercises }));
+  await Plan.create({
+    _id,
+    patientId,
+    title: 'Plan',
+    startDate: new Date(daysAgo(6)),
+    endDate: new Date(addCalendarDays(TODAY, 20)),
+    status: 'active',
+    content: codec.encrypt(_id.toString(), { routine: { baseWeek, overrides: [] }, diet: { days: [], notes: '' } }),
+  });
+};
+
+const patientWithPlan = async (ctx: Context, email = 'uno@example.com') => {
+  const session = await enroll(ctx, { email });
+  await seedPlan(ctx, session.patient.id);
+  return session;
+};
+
+const body = (overrides: Record<string, unknown> = {}) => ({
+  version: 0,
+  sessionDay: TODAY,
+  exercises: [{ exerciseId: SQUAT, note: MARKER, sets: [{ reps: 10, weightKg: 42.5, note: 'RPE >8' }, { reps: 8, weightKg: 45 }] }],
+  ...overrides,
+});
+
+const save = (ctx: Context, cookie: string, payload: object = body(), date = TODAY) =>
+  request(ctx.app).put(`${PORTAL}/workout-logs/${date}`).set('Cookie', cookie).send(payload);
+const read = (ctx: Context, cookie: string, date = TODAY) => request(ctx.app).get(`${PORTAL}/workout-logs/${date}`).set('Cookie', cookie);
+const ownerBase = (patientId: string) => `${BASE}/patients/${patientId}/workout-logs`;
+const comment = (ctx: Context, patientId: string, logId: string, version: number, comments: object[]) =>
+  request(ctx.app).put(`${ownerBase(patientId)}/${logId}/comments`).set('Cookie', ctx.owner).send({ version, comments });
+const onSet = (text: string) => [{ exerciseIndex: 0, setIndex: 1, coachComment: text }];
+
+describe('the patient writes their log', () => {
+  it('creates and corrects it, taking the names from the plan', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    expect((await read(ctx, access)).body.data).toEqual({ log: null });
+    const created = await save(ctx, access);
+    expect(created.status).toBe(200);
+    expect(created.body.data).toMatchObject({ date: TODAY, version: 1, sessionTitle: 'Pierna A' });
+    expect(created.body.data.exercises[0]).toMatchObject({ nameSnapshot: 'Sentadilla', note: MARKER });
+    expect(created.body.data.exercises[0].sets[0]).toEqual({ reps: 10, weightKg: 42.5, note: 'RPE >8' });
+    const corrected = await save(ctx, access, body({ version: 1 }));
+    expect(corrected.body.data.version).toBe(2);
+    expect((await read(ctx, access)).body.data.log.version).toBe(2);
+  });
+
+  it('is encrypted at rest', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    await save(ctx, access);
+    const stored = JSON.stringify(await WorkoutLog.find().select('+data').lean());
+    for (const secret of [MARKER, 'Sentadilla', 'Pierna A', '42.5']) expect(stored).not.toContain(secret);
+  });
+
+  it('cannot write her comments nor rename an exercise', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const exercises = [{ exerciseId: SQUAT, nameSnapshot: 'Otro', coachComment: 'falso', sets: [{ reps: 1, coachComment: 'falso' }] }];
+    const res = await save(ctx, access, body({ exercises }));
+    expect(res.status).toBe(200);
+    expect(res.body.data.exercises[0].nameSnapshot).toBe('Sentadilla');
+    expect(JSON.stringify(res.body.data)).not.toContain('falso');
+  });
+
+  it.each([
+    ['older than 7 days', daysAgo(7), body()],
+    ['in the future', addCalendarDays(TODAY, 1), body()],
+    ['that does not exist', '2026-02-30', body()],
+    ['with an exercise outside the session', TODAY, body({ exercises: [{ exerciseId: new Types.ObjectId().toString(), sets: [] }] })],
+    ['with a session day outside the week', TODAY, body({ sessionDay: addCalendarDays(TODAY, 8) })],
+    ['with impossible numbers', TODAY, body({ exercises: [{ exerciseId: SQUAT, sets: [{ reps: -1 }] }] })],
+    ['with markup', TODAY, body({ exercises: [{ exerciseId: SQUAT, note: '<script>x</script>', sets: [] }] })],
+  ])('rejects a log %s', async (_name, date, payload) => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    expect((await save(ctx, access, payload, date)).status).toBe(400);
+    expect(await WorkoutLog.countDocuments()).toBe(0);
+  });
+
+  it('needs an active routine for a new log, but not to correct one', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await save(ctx, access);
+    await Plan.updateMany({ patientId: patient._id }, { $set: { status: 'archived' } });
+    expect((await save(ctx, access, body({ version: 1 }))).status).toBe(200);
+    expect((await save(ctx, access, body({ sessionDay: daysAgo(1) }), daysAgo(1))).status).toBe(400);
+  });
+
+  it('keeps what was logged when the plan changes', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await save(ctx, access);
+    await Plan.updateMany({ patientId: patient._id }, { $set: { status: 'archived' } });
+    await seedPlan(ctx, patient.id, [exercise(PRESS, 'Press')]);
+    const res = await save(ctx, access, body({ version: 1 }));
+    expect(res.status).toBe(200);
+    expect(res.body.data.exercises[0].nameSnapshot).toBe('Sentadilla');
+  });
+
+  it('shows the last 30 days only', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await save(ctx, access);
+    await WorkoutLog.updateOne({ patientId: patient._id }, { $set: { date: new Date(daysAgo(30)) } });
+    await save(ctx, access);
+    const list = await request(ctx.app).get(`${PORTAL}/workout-logs?from=${daysAgo(200)}`).set('Cookie', access);
+    expect(list.body.data.map((log: { date: string }) => log.date)).toEqual([TODAY]);
+    expect((await read(ctx, access, daysAgo(30))).status).toBe(400);
+  });
+
+  it('needs a patient session: hers is not enough', async () => {
+    const ctx = await buildTestApp();
+    expect((await read(ctx, ctx.owner)).status).toBe(401);
+    expect((await save(ctx, '')).status).toBe(401);
+  });
+});
+
+describe('isolation between patients', () => {
+  it('each one reads and writes only their own, even on the same day', async () => {
+    const ctx = await buildTestApp();
+    const first = await patientWithPlan(ctx);
+    const second = await patientWithPlan(ctx, 'dos@example.com');
+    await save(ctx, first.access);
+    expect((await read(ctx, second.access)).body.data).toEqual({ log: null });
+    const list = await request(ctx.app).get(`${PORTAL}/workout-logs`).set('Cookie', second.access);
+    expect(list.body.data).toEqual([]);
+    // A patient id in the body is ignored: the owner of the log is the session.
+    const res = await save(ctx, second.access, { ...body(), patientId: first.patient.id });
+    expect(res.status).toBe(200);
+    expect(await WorkoutLog.countDocuments({ patientId: first.patient._id })).toBe(1);
+    expect(await WorkoutLog.countDocuments({ patientId: second.patient._id })).toBe(1);
+    expect((await read(ctx, first.access)).body.data.log.version).toBe(1);
+  });
+
+  it('she cannot reach a log through another patient', async () => {
+    const ctx = await buildTestApp();
+    const first = await patientWithPlan(ctx);
+    const second = await patientWithPlan(ctx, 'dos@example.com');
+    const logId = (await save(ctx, first.access)).body.data.id;
+    const wrong = await request(ctx.app).get(`${ownerBase(second.patient.id)}/${logId}`).set('Cookie', ctx.owner);
+    expect(wrong.status).toBe(404);
+    expect((await comment(ctx, second.patient.id, logId, 1, onSet('hola'))).status).toBe(404);
+  });
+
+  it('her routes need her session, not a patient one', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const res = await request(ctx.app).get(ownerBase(patient.id)).set('Cookie', access);
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('version control', () => {
+  it('refuses a save over an old version', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    await save(ctx, access);
+    await save(ctx, access, body({ version: 1 }));
+    const stale = await save(ctx, access, body({ version: 1 }));
+    expect(stale.status).toBe(409);
+    expect((await save(ctx, access, body({ version: 0 }))).status).toBe(409);
+    expect((await read(ctx, access)).body.data.log.version).toBe(2);
+  });
+
+  it('lets only one of two simultaneous writes through', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const created = await Promise.all([save(ctx, access), save(ctx, access)]);
+    expect(created.map((res) => res.status).sort()).toEqual([200, 409]);
+    const updated = await Promise.all([save(ctx, access, body({ version: 1 })), save(ctx, access, body({ version: 1 }))]);
+    expect(updated.map((res) => res.status).sort()).toEqual([200, 409]);
+  });
+
+  it('refuses her comment over an old version, and the patient over hers', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const logId = (await save(ctx, access)).body.data.id;
+    await save(ctx, access, body({ version: 1 }));
+    expect((await comment(ctx, patient.id, logId, 1, onSet('tarde'))).status).toBe(409);
+    expect((await comment(ctx, patient.id, logId, 2, onSet('Buen peso'))).status).toBe(200);
+    expect((await save(ctx, access, body({ version: 2 }))).status).toBe(409);
+  });
+});
+
+describe('her comments', () => {
+  const commented = async () => {
+    const ctx = await buildTestApp();
+    const session = await patientWithPlan(ctx);
+    const logId = (await save(ctx, session.access)).body.data.id as string;
+    const res = await comment(ctx, session.patient.id, logId, 1, [
+      ...onSet('Sube 2.5 kg'),
+      { exerciseIndex: 0, setIndex: null, coachComment: 'Cuida la rodilla' },
+    ]);
+    expect(res.status).toBe(200);
+    return { ctx, logId, ...session };
+  };
+
+  it('reach the patient and survive their corrections', async () => {
+    const { ctx, access } = await commented();
+    const corrected = await save(ctx, access, body({ version: 2 }));
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.data.exercises[0].coachComment).toBe('Cuida la rodilla');
+    expect(corrected.body.data.exercises[0].sets[1].coachComment).toBe('Sube 2.5 kg');
+  });
+
+  it('cannot be erased by removing what she commented', async () => {
+    const { ctx, access } = await commented();
+    const fewer = body({ version: 2, exercises: [{ exerciseId: SQUAT, sets: [{ reps: 10 }] }] });
+    expect((await save(ctx, access, fewer)).status).toBe(400);
+    const other = body({ version: 2, exercises: [{ exerciseId: PRESS, sets: [{ reps: 10 }, { reps: 9 }] }] });
+    expect((await save(ctx, access, other)).status).toBe(400);
+  });
+
+  it('are removed with an empty text, and audited without the text', async () => {
+    const { ctx, patient, logId } = await commented();
+    const res = await comment(ctx, patient.id, logId, 2, onSet(''));
+    expect(res.body.data.exercises[0].sets[1]).not.toHaveProperty('coachComment');
+    const entries = await AuditLog.find({ action: 'workout_log.commented' }).lean();
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({ targetId: logId, after: { date: TODAY, count: 2 } });
+    expect(JSON.stringify(entries)).not.toContain('rodilla');
+  });
+
+  it('must point to something that exists', async () => {
+    const { ctx, patient, logId } = await commented();
+    const res = await comment(ctx, patient.id, logId, 2, [{ exerciseIndex: 0, setIndex: 9, coachComment: 'x' }]);
+    expect(res.status).toBe(400);
+  });
+
+  it('are listed with the logs of that patient', async () => {
+    const { ctx, patient, logId } = await commented();
+    const list = await request(ctx.app).get(ownerBase(patient.id)).set('Cookie', ctx.owner);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0].id).toBe(logId);
+    const wide = await request(ctx.app).get(`${ownerBase(patient.id)}?from=${daysAgo(200)}`).set('Cookie', ctx.owner);
+    expect(wide.status).toBe(400);
+  });
+});
+
+describe('deleting the patient', () => {
+  it('takes the logs with them and answers 404 afterwards', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const logId = (await save(ctx, access)).body.data.id;
+    await Patient.updateOne({ _id: patient._id }, { $set: { status: 'inactive' } });
+    expect((await request(ctx.app).delete(`${BASE}/patients/${patient.id}`).set('Cookie', ctx.owner)).status).toBe(200);
+    expect(await WorkoutLog.countDocuments()).toBe(0);
+    for (const url of [ownerBase(patient.id), `${ownerBase(patient.id)}/${logId}`]) {
+      expect((await request(ctx.app).get(url).set('Cookie', ctx.owner)).status).toBe(404);
+    }
+  });
+});

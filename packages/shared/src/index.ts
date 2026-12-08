@@ -288,9 +288,12 @@ type OverviewDto = {
 };
 
 // 'none' = she never invited this patient.
-type PortalAccessStatus = 'none' | 'invited' | 'active' | 'locked' | 'revoked';
+type PortalAccessStatus = 'none' | 'invited' | 'active' | 'locked' | 'revoked' | 'ended';
+// Why the system closed an access on its own. Any of them needs a new invitation.
+type PortalEndReason = 'expired' | 'patient_inactive' | 'consent';
 type PortalAccessDto = {
   status: PortalAccessStatus;
+  endReason: PortalEndReason | null;
   // True when the invitation or the access window already ran out.
   isExpired: boolean;
   invitationExpiresAt: string | null;
@@ -300,6 +303,14 @@ type PortalAccessDto = {
 type PortalInvitationDto = { url: string; expiresAt: string };
 type PortalMeDto = { firstName: string; accessExpiresAt: string };
 type PortalWeekDto = { today: string; weekCount: number; week: ResolvedWeekDto };
+
+// What is stored (encrypted) for one day of the workout log. The patient writes reps, weight and notes; only she
+// writes coachComment.
+type WorkoutSet = { reps?: number; weightKg?: number; note?: string; coachComment?: string };
+type WorkoutExercise = { exerciseId: string; nameSnapshot: string; sets: WorkoutSet[]; note?: string; coachComment?: string };
+type WorkoutContent = { sessionTitle: string; exercises: WorkoutExercise[] };
+// date and sessionDay are calendar days, YYYY-MM-DD. Send version back when saving: an old one gets a 409.
+type WorkoutLogDto = WorkoutContent & { id: string; date: string; sessionDay: string; version: number; updatedAt: string };
 
 export type {
   ApiResponse,
@@ -348,6 +359,7 @@ export type {
   PlanToRenewDto,
   PortalAccessDto,
   PortalAccessStatus,
+  PortalEndReason,
   PortalInvitationDto,
   PortalMeDto,
   PortalWeekDto,
@@ -371,5 +383,9 @@ export type {
   TelegramLinkDto,
   TelegramStatusDto,
   Weekday,
+  WorkoutContent,
+  WorkoutExercise,
+  WorkoutLogDto,
+  WorkoutSet,
   WhatsappLinkDto,
 };

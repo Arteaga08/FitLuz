@@ -9,6 +9,7 @@ import {
   createReminderServices,
   createReportServices,
   createTrackingServices,
+  createWorkoutServices,
 } from '../config/container';
 import type { Env } from '../config/env';
 import type { Logger } from '../config/logger';
@@ -47,6 +48,7 @@ import { createSettingsRouter } from './settingsRoutes';
 import { createTagRouter } from './tagRoutes';
 import { createTelegramRouter } from './telegramRoutes';
 import { createTemplateRouter } from './templateRoutes';
+import { createWorkoutLogRouter } from './workoutLogRoutes';
 
 type ApiRouterDeps = {
   env: Env;
@@ -64,18 +66,21 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
-  const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit });
-  const { portalInvitationService, portalAuthService, portalRoutineService } = createPortalServices({ env, audit, plans: planService });
+  const { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
+  const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
+  const { workoutLogService } = createWorkoutServices({ env, logger, audit, plans: planService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
       logger,
       audit,
+      portalAccess: portalAccessClosure,
       cascades: [
         { name: 'measurements', run: measurementService.purgeForPatient },
         { name: 'plans', run: planService.purgeForPatient },
         { name: 'calendarEvents', run: calendarEventService.purgeForPatient },
         { name: 'portalAccess', run: portalInvitationService.purgeForPatient },
+        { name: 'workoutLogs', run: workoutLogService.purgeForPatient },
       ],
     });
   const { telegramLinkService, telegramWebhookService, whatsappLinkService } = createReminderServices({ env, logger, audit });
@@ -112,7 +117,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const router = Router();
   router.use('/auth', createAuthRouter({ authService, env }));
   router.use('/public', createPublicRouter({ consentService, env }));
-  router.use('/portal', createPortalRouter({ portalAuthService, portalRoutineService, env }));
+  router.use('/portal', createPortalRouter({ portalAuthService, portalRoutineService, workoutLogService, env }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
   router.use(
     '/exercise-categories',
@@ -139,6 +144,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     '/patients/:id/measurements',
     createMeasurementRouter({ measurementService, trackingReportService, pdfController, protect, exportLimiter, pdfLimiter }),
   );
+  router.use('/patients/:id/workout-logs', createWorkoutLogRouter({ workoutLogService, protect }));
   router.use('/patients/:id/portal-access', createPatientPortalRouter({ portalInvitationService, protect }));
   // Same reason: /patients/:id/plans must not be swallowed by the patient router.
   router.use('/patients/:id/plans', createPatientPlanRouter({ planService, planLifecycle, protect }));

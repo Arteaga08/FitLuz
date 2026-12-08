@@ -3,6 +3,7 @@ import { Patient } from '../../src/models/Patient';
 import { PatientAccess } from '../../src/models/PatientAccess';
 import { PortalSession } from '../../src/models/PortalSession';
 import { createJwtService } from '../../src/services/jwtService';
+import { createPortalAccessClosure } from '../../src/services/portalAccessClosure';
 import { createPortalAccessRules } from '../../src/services/portalAccessRules';
 import { createPortalAuthService } from '../../src/services/portalAuthService';
 import { createPortalInvitationService } from '../../src/services/portalInvitationService';
@@ -20,15 +21,15 @@ const build = (now?: () => Date) => {
   const clock = now ? { now } : {};
   const sessions = createPortalSessionService(clock);
   const rules = createPortalAccessRules({ currentNoticeVersion: notices.currentVersion, ...clock });
-  const invitations = createPortalInvitationService({ rules, sessions, clientUrl: 'http://localhost:3000', ...clock });
+  const invitations = createPortalInvitationService({ rules, sessions, audit: createTestAudit(), clientUrl: 'http://localhost:3000', ...clock });
   const jwt = createJwtService({ env: createTestEnv() });
-  const auth = createPortalAuthService({ jwt, sessions, rules, ...clock });
+  const auth = createPortalAuthService({ jwt, sessions, rules, closure: createPortalAccessClosure({ rules, sessions, audit: createTestAudit(), ...clock }), audit: createTestAudit(), ...clock });
   return { notices, invitations, auth };
 };
 
 const invited = async (context = build()) => {
   const patient = await seedPortalPatient();
-  const token = tokenFromUrl((await context.invitations.invite(patient.id)).url);
+  const token = tokenFromUrl((await context.invitations.invite(patient.id, TEST_ACTOR)).url);
   return { ...context, patient, token };
 };
 
@@ -120,7 +121,7 @@ describe('portalAuthService.login', () => {
   it('a new invitation unlocks and replaces the old phone', async () => {
     const { auth, invitations, patient, session } = await enrolled();
     for (let attempt = 1; attempt <= 5; attempt += 1) await auth.login(session.deviceToken, '999111').catch(() => undefined);
-    const token = tokenFromUrl((await invitations.invite(patient.id)).url);
+    const token = tokenFromUrl((await invitations.invite(patient.id, TEST_ACTOR)).url);
     const fresh = await auth.acceptInvitation(token, '730264');
     await expect(auth.login(fresh.deviceToken, '730264')).resolves.toBeDefined();
     await expect(auth.login(session.deviceToken, PIN)).rejects.toMatchObject({ statusCode: 403 });
@@ -137,7 +138,7 @@ describe('portalAuthService immediate cuts', () => {
 
   it('on revocation', async () => {
     const context = await enrolled();
-    await context.invitations.revoke(context.patient.id);
+    await context.invitations.revoke(context.patient.id, TEST_ACTOR);
     await expectCut(context);
   });
 

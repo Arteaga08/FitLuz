@@ -321,6 +321,28 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 - Respuestas del portal: `401` basta el PIN · `403` hace falta una invitación nueva · `423` bloqueado (5 PIN fallidos).
 - Cookies `portal_*` con `Path=/api/v1/portal`; las sesiones de un lado no sirven en el otro.
 - La web atiende el enlace en `/mi-libreta/invitacion/:token` y debe usar `Referrer-Policy: no-referrer`.
+- **Cierre definitivo** (`status: 'ended'` con `endReason`): al vencer el acceso (`expired`), al desactivar al
+  paciente (`patient_inactive`) o al publicar un aviso nuevo (`consent`). Mover la cita, reactivar o volver a
+  aceptar no lo devuelve: hace falta una invitación nueva.
+- La bitácora registra `portal_access.invited`, `.revoked`, `.locked` y `.ended`, sin PIN ni tokens.
+
+## Libreta de entrenamiento (B10b)
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /portal/workout-logs?from=&to=` | sesión del paciente | Sus registros de los últimos 30 días |
+| `GET /portal/workout-logs/:date` | sesión del paciente | `{ log }` de ese día, o `null` |
+| `PUT /portal/workout-logs/:date` | sesión del paciente | Crea o corrige (últimos 7 días): `{ version, sessionDay, exercises }` |
+| `GET /patients/:id/workout-logs?from=&to=` | sesión de ella | Por defecto 30 días; máximo 92 |
+| `GET /patients/:id/workout-logs/:logId` | sesión de ella | Un registro |
+| `PUT /patients/:id/workout-logs/:logId/comments` | sesión de ella | `{ version, comments: [{ exerciseIndex, setIndex, coachComment }] }` |
+
+- `version: 0` crea el registro. Guardar sobre una versión vieja responde `409`.
+- `setIndex: null` comenta el ejercicio; `coachComment: ''` borra el comentario.
+- Los nombres salen del plan, no del cliente. El paciente no puede escribir comentarios de ella ni quitar una serie
+  o un ejercicio ya comentado.
+- El contenido va cifrado (`clinical`) y se borra con el paciente. La bitácora solo guarda `workout_log.commented`
+  con la fecha y cuántos fueron, nunca el texto.
 
 ## Despliegue en Railway
 
