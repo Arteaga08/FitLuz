@@ -22,7 +22,8 @@ entrenamiento, se da de alta como paciente; no requiere nada extra.
 **Fuera de la etapa 1:** subir videos a la app, registro de comidas, gráficas, modo sin internet y avisos al
 paciente.
 
-**Sin decidir:** mostrar lo que hizo la vez anterior.
+**Vez anterior (decidido en B10b):** el paciente ve sus registros de los últimos 30 días, en solo lectura; corrige
+solo los de los últimos 7.
 
 ## Acceso y seguridad
 
@@ -34,8 +35,9 @@ y suma proveedor de correo y recuperación de contraseña.
   7 días). El paciente crea ahí su PIN de 6 dígitos (bcrypt) y su celular queda reconocido. Una invitación nueva
   anula la anterior, su PIN, su celular y sus sesiones. Un celular a la vez.
 - **Vence con la agenda:** sirve hasta el final del día (hora de Ciudad de México) de la primera cita no cancelada
-  posterior al día de la invitación, con tope de 60 días. Se calcula en cada petición: mover o cancelar la cita
-  mueve el vencimiento.
+  posterior al día de la invitación, con tope de 60 días. Se calcula en cada petición: mientras el acceso sigue
+  vigente, mover o cancelar la cita mueve el vencimiento. **Una vez vencido queda cerrado** hasta una invitación
+  nueva, aunque después se mueva, cancele o borre esa cita.
 - Sesión: token de 15 minutos con renovación; tras 7 días sin uso vuelve a pedir el PIN.
 - 5 PIN fallidos seguidos bloquean el acceso hasta una invitación nueva, además del límite por IP.
 - **Dos pantallas de entrada distintas:** la de ella (correo, contraseña y TOTP) y la de los pacientes (PIN). No
@@ -44,13 +46,14 @@ y suma proveedor de correo y recuperación de contraseña.
 - El paciente sale de su sesión, nunca de un id en la URL.
 - El paciente solo ve su rutina y sus registros. Nada de expediente, notas clínicas, dieta ni cobros.
 - Cortan de inmediato: revocar, desactivar o borrar al paciente y un consentimiento que ya no está vigente.
-- Los eventos de acceso no van a la bitácora.
+  Reactivar al paciente o volver a aceptar el aviso no devuelve el acceso: hace falta una invitación nueva.
+- La bitácora registra invitar, revocar, el bloqueo por PIN y el cierre automático, sin PIN ni tokens.
 
 ## Datos
 
 Colección nueva `WorkoutLog`, un registro por paciente y día:
 
-- En claro: `patientId`, `planId`, `date` y número de versión.
+- En claro: `patientId`, `planId`, `date`, `sessionDay` (día del plan que se entrenó) y número de versión.
 - Cifrado (`clinical`): ejercicios con `exerciseId`, `nameSnapshot`, series (`reps`, `weightKg`, `note`,
   `coachComment`), `note` y `coachComment` del ejercicio.
 
@@ -61,7 +64,10 @@ Reglas:
   409 en vez de borrar lo del otro.
 - La rutina sale de `resolveWeek` sobre el plan activo. El paciente elige la sesión de su semana (por defecto la
   de hoy) y puede corregir registros de los últimos 7 días.
-- Cambiar o archivar el plan no toca lo ya registrado.
+- Cambiar o archivar el plan no toca lo ya registrado, y ese registro se puede seguir corrigiendo.
+- Al guardar, los comentarios de ella se conservan (por ejercicio y posición de la serie). El paciente no puede
+  quitar una serie o un ejercicio ya comentado.
+- La bitácora registra que ella comentó (fecha y cantidad), nunca el texto. Lo que anota el paciente no se registra.
 
 ## Cronómetro
 
