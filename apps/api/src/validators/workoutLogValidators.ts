@@ -1,0 +1,68 @@
+import Joi from 'joi';
+import {
+  WORKOUT_COMMENT_MAX,
+  WORKOUT_MAX_COMMENTS,
+  WORKOUT_MAX_EXERCISES,
+  WORKOUT_MAX_REPS,
+  WORKOUT_MAX_SETS,
+  WORKOUT_MAX_WEIGHT_KG,
+  WORKOUT_NOTE_MAX,
+} from '../config/workoutLog';
+import { noMarkup } from './plainText';
+
+const HEX_ID_PATTERN = /^[a-f0-9]{24}$/i;
+const BAD_DATA = 'Revisa los datos del entrenamiento.';
+const BAD_DAY = 'Esa fecha no es válida.';
+
+const day = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .messages({ '*': BAD_DAY });
+const note = noMarkup(Joi.string().trim().max(WORKOUT_NOTE_MAX).allow('')).messages({
+  'string.max': `La nota puede tener máximo ${WORKOUT_NOTE_MAX} caracteres.`,
+});
+const version = Joi.number().integer().min(0).messages({ '*': BAD_DATA });
+
+const set = Joi.object({
+  reps: Joi.number().integer().min(0).max(WORKOUT_MAX_REPS).messages({ '*': 'Revisa las repeticiones.' }),
+  weightKg: Joi.number().min(0).max(WORKOUT_MAX_WEIGHT_KG).precision(2).messages({ '*': 'Revisa el peso.' }),
+  note,
+});
+
+const saveWorkoutLogSchema = Joi.object({
+  version: version.default(0),
+  sessionDay: day.required(),
+  exercises: Joi.array()
+    .items(
+      Joi.object({
+        exerciseId: Joi.string().pattern(HEX_ID_PATTERN).lowercase().required().messages({ '*': BAD_DATA }),
+        note,
+        sets: Joi.array().items(set).max(WORKOUT_MAX_SETS).required(),
+      }),
+    )
+    .min(1)
+    .max(WORKOUT_MAX_EXERCISES)
+    .required()
+    .messages({ 'any.required': BAD_DATA, 'array.min': BAD_DATA, 'array.max': BAD_DATA }),
+});
+
+const commentWorkoutLogSchema = Joi.object({
+  version: version.required(),
+  comments: Joi.array()
+    .items(
+      Joi.object({
+        exerciseIndex: Joi.number().integer().min(0).required(),
+        setIndex: Joi.number().integer().min(0).allow(null).default(null),
+        coachComment: noMarkup(Joi.string().trim().max(WORKOUT_COMMENT_MAX).allow(''))
+          .required()
+          .messages({ 'string.max': `El comentario puede tener máximo ${WORKOUT_COMMENT_MAX} caracteres.` }),
+      }),
+    )
+    .min(1)
+    .max(WORKOUT_MAX_COMMENTS)
+    .required()
+    .messages({ 'any.required': BAD_DATA, 'array.min': BAD_DATA, 'array.max': BAD_DATA }),
+});
+
+const workoutRangeQuerySchema = Joi.object({ from: day, to: day });
+
+export { commentWorkoutLogSchema, saveWorkoutLogSchema, workoutRangeQuerySchema };

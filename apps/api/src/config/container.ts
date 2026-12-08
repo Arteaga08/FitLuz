@@ -33,6 +33,9 @@ import { createPlanContent } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
 import type { PlanService } from '../services/planService';
+import { createWorkoutLogCodec } from '../services/workoutLogCodec';
+import { createWorkoutLogService } from '../services/workoutLogService';
+import { createWorkoutSessionLookup } from '../services/workoutSessionLookup';
 import { createPortalAccessClosure } from '../services/portalAccessClosure';
 import type { PortalAccessClosure } from '../services/portalAccessClosure';
 import { createPortalAccessRules } from '../services/portalAccessRules';
@@ -258,6 +261,20 @@ const createReportServices = ({ logger, audit, patients, plans, measurements, me
   return { planPdfService, patientRecordPdfService, trackingPdfService, overviewService };
 };
 
+type WorkoutServicesDeps = {
+  env: Pick<Env, 'encryptionKey'>;
+  logger: Pick<Logger, 'error'>;
+  audit: AuditService;
+  plans: Pick<PlanService, 'resolveWeek'>;
+};
+
+// The workout log has its own cipher instance over the 'clinical' key. It joins the patient delete cascades.
+const createWorkoutServices = ({ env, logger, audit, plans }: WorkoutServicesDeps) => {
+  const codec = createWorkoutLogCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
+  const workoutLogService = createWorkoutLogService({ codec, audit, sessions: createWorkoutSessionLookup({ plans }) });
+  return { workoutLogService };
+};
+
 type PortalServicesDeps = {
   env: Pick<Env, 'jwtSecret' | 'clientUrl'>;
   audit: AuditService;
@@ -287,4 +304,5 @@ export {
   createReminderServices,
   createReportServices,
   createTrackingServices,
+  createWorkoutServices,
 };
