@@ -21,7 +21,7 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B8 — PDF e Inicio | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–16, 1376 tests) | `feat/b8-pdf-overview` | Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` |
 | B9 — Revisión de seguridad del backend | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b9-security-review` | Plan: `docs/superpowers/plans/2026-12-07-b9-security-review.md` |
 | B10a — Acceso del paciente a la libreta (API) | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b10a-portal-access` | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md` |
-| B10b — Libreta de entrenamiento (API) | A | ⏳ Pendiente | — | `WorkoutLog`, comentarios, control de versión y cascada |
+| B10b — Libreta de entrenamiento (API) | A | ✅ Hecho, revisado y mergeado a `main` (con correcciones de la revisión de seguridad, 1517 tests) | `feat/b10b-workout-log`, `fix/b10b-security-review` | `WorkoutLog`, comentarios por `id` de serie, control de versión y cascada |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
 | F7 — Libreta de entrenamiento (web) | C | ⏳ Pendiente | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
