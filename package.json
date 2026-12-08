@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.18.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "pnpm --filter @app/shared build && pnpm --filter @app/api build",

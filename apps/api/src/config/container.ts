@@ -7,8 +7,10 @@ import { createAuthService } from '../services/authService';
 import { createCalendarDefaultsService } from '../services/calendarDefaultsService';
 import { createCalendarEventCodec } from '../services/calendarEventCodec';
 import { createCalendarEventService } from '../services/calendarEventService';
+import type { CalendarEventService } from '../services/calendarEventService';
 import { createCalendarLabelService } from '../services/calendarLabelService';
 import { createChargeService } from '../services/chargeService';
+import type { ChargeService } from '../services/chargeService';
 import { createConsentService } from '../services/consentService';
 import { createExerciseImageService } from '../services/exerciseImageService';
 import { createExerciseService } from '../services/exerciseService';
@@ -19,15 +21,18 @@ import { createJwtService } from '../services/jwtService';
 import { createLibraryDefaultsService } from '../services/libraryDefaultsService';
 import { createCategoryService, createEquipmentService } from '../services/libraryTermService';
 import { createMeasurementService } from '../services/measurementService';
+import type { MeasurementService } from '../services/measurementService';
 import { createMeasurementCodec } from '../services/measurementCodec';
 import { createMetricDefinitionService } from '../services/metricDefinitionService';
+import type { MetricDefinitionService } from '../services/metricDefinitionService';
 import { createPatientExportService } from '../services/patientExportService';
 import { createPatientService } from '../services/patientService';
-import type { PatientCascade } from '../services/patientService';
+import type { PatientCascade, PatientService } from '../services/patientService';
 import { createPlanCodec } from '../services/planCodec';
 import { createPlanContent } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
+import type { PlanService } from '../services/planService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
 import { createDailyDigest } from '../services/dailyDigest';
 import { createReminderJob } from '../services/reminderJob';
@@ -42,6 +47,12 @@ import { createTagService } from '../services/tagService';
 import { createDietTemplateService, createRoutineTemplateService } from '../services/templateService';
 import { createTotpService } from '../services/totpService';
 import { createTrackingReportService } from '../services/trackingReportService';
+import { createOverviewService } from '../services/overviewService';
+import { createPatientRecordPdfService } from '../services/patientRecordPdfService';
+import { createPdfRenderer } from '../services/pdfRenderer';
+import { createPlanPdfService } from '../services/planPdfService';
+import { createTrackingPdfService } from '../services/trackingPdfService';
+import { createLogoFetcher } from '../integrations/logo/fetchLogo';
 import { createNotifier } from '../integrations/notifier/createNotifier';
 import type { StoragePort } from '../integrations/storage/storagePort';
 import { Settings } from '../models/Settings';
@@ -214,6 +225,28 @@ const createReminderServices = ({ env, logger, audit }: ReminderServicesDeps) =>
   return { notifier, telegramLinkService, telegramWebhookService, reminderJob, dailyDigest, whatsappLinkService };
 };
 
+type ReportServicesDeps = {
+  logger: Pick<Logger, 'warn'>;
+  audit: AuditService;
+  patients: Pick<PatientService, 'get'>;
+  plans: Pick<PlanService, 'findOwned' | 'toDetail' | 'listForPatient'>;
+  measurements: Pick<MeasurementService, 'history'>;
+  metrics: Pick<MetricDefinitionService, 'catalog'>;
+  events: Pick<CalendarEventService, 'listRange'>;
+  charges: Pick<ChargeService, 'list' | 'balanceForPatient'>;
+};
+
+// The PDF files and Home only read what other modules own.
+const createReportServices = ({ logger, audit, patients, plans, measurements, metrics, events, charges }: ReportServicesDeps) => {
+  const renderer = createPdfRenderer({ fetchLogo: createLogoFetcher({ logger }), logger });
+  const shared = { renderer, measurements, metrics, audit };
+  const planPdfService = createPlanPdfService({ ...shared, plans });
+  const patientRecordPdfService = createPatientRecordPdfService({ ...shared, patients, plans, charges });
+  const trackingPdfService = createTrackingPdfService(shared);
+  const overviewService = createOverviewService({ events, charges });
+  return { planPdfService, patientRecordPdfService, trackingPdfService, overviewService };
+};
+
 export {
   createAuthServices,
   createCalendarServices,
@@ -221,5 +254,6 @@ export {
   createPatientServices,
   createPlanServices,
   createReminderServices,
+  createReportServices,
   createTrackingServices,
 };

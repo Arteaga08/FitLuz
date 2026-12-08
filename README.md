@@ -16,7 +16,7 @@ docs             Spec, planes por hito y pendientes
 
 ## Requisitos
 
-- Node 22 y pnpm 11 (`corepack enable`)
+- Node 22.12 o superior y pnpm 11 (`corepack enable`)
 - MongoDB (local para desarrollo, Atlas para producción)
 
 ## Desarrollo
@@ -153,7 +153,7 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 - **CSV:** neutraliza celdas que empiezan con `=`, `+`, `-`, `@`; el de pacientes nunca incluye campos clínicos (tope de 5000 filas). Ambos comparten un límite de **10 descargas cada 15 min**.
 - **Borrar un paciente** inactivo purga sus mediciones. Si una purga falla, el borrado sigue siendo exitoso y queda `patient.cascade_failed` en la auditoría.
 - **Auditoría** (solo ids, campos y conteos): `measurement.*`, `metric_definition.*`, `export.patients_csv`, `export.measurements_csv`.
-- Los PDF del expediente y del historial llegan en B8.
+- El expediente y el historial en PDF están en *PDF e Inicio* (B8).
 
 ## Biblioteca (B4)
 
@@ -285,6 +285,26 @@ node dist/scripts/telegramWebhook.js set https://<dominio-api>/api/v1/telegram/w
 ```
 
 4. Ella genera el enlace desde el CRM (`POST /telegram/link`, QR en F6), lo abre en su teléfono y pulsa **Iniciar**.
+
+## PDF e Inicio (B8)
+
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /plans/:id/pdf` | PDF que ella le manda al paciente: progreso, dieta y rutina de ese plan |
+| `GET /patients/:id/record.pdf` | Expediente completo, **con campos clínicos** (es su copia interna) |
+| `GET /patients/:id/measurements/export.pdf` | Historial de seguimiento: todas las mediciones y el cambio de la primera a la última |
+| `GET /overview` | Inicio: `{ date, appointments, tasks, pendingCharges: { items, count, totalCents }, plansToRenew }` |
+
+- **PDF del paciente** (carta): página 1 vertical con sus datos y las métricas clave de la consulta anterior contra la actual; página 2 horizontal con la dieta en calendario; página 3 horizontal con la rutina semanal y sus excepciones. La dieta y la rutina se ajustan a una hoja (aprietan márgenes y bajan la letra hasta un mínimo); si aun así no caben, siguen en otra. Una sección vacía no genera página. Sin fotos ni datos clínicos.
+- **Descarga:** `application/pdf` como adjunto (`plan-`, `expediente-` o `seguimiento-AAAA-MM-DD.pdf`, sin el nombre del paciente). Se genera al pedirlo; no se guarda ni hay enlaces públicos.
+- **Límite:** 20 PDF cada 15 min por IP, compartido entre los tres.
+- **Marca:** usa `clinicName`, `primaryColor` y el logo de Ajustes. El logo solo se descarga de `res.cloudinary.com` por `https` (5 s, 2 MB, sin redirecciones); si falla, el PDF sale sin logo.
+- **Inicio:** citas y pendientes de hoy (Mexico City), los 10 cobros pendientes más recientes con el total, y hasta 50 planes por renovar: de cada paciente activo cuenta el plan que termina más tarde, si vence en 7 días o ya venció.
+- **Métricas base nuevas:** metabolismo basal y calorías diarias (kcal), disponibles en formularios, CSV y PDF.
+- **Dependencias nuevas:** `@react-pdf/renderer` y `react` (sin Chromium). Tipografías Barlow y Barlow Condensed (OFL) en `apps/api/assets/fonts`; el Dockerfile las copia a la imagen.
+- **Auditoría** (módulo `exports`, solo ids y conteos): `export.plan_pdf`, `export.patient_record_pdf`, `export.measurements_pdf`.
 
 ## Despliegue en Railway
 

@@ -57,6 +57,12 @@ describe('createMeasurementSchema', () => {
     expect(message(createMeasurementSchema, { ...base, bodyAge: 35.5 })).toBe('Revisa edad corporal (años).');
   });
 
+  it('accepts both calorie metrics as integers inside their range', () => {
+    expect(validate(createMeasurementSchema, { ...base, basalMetabolismKcal: 1450, dailyCaloriesKcal: 1800 }).error).toBeUndefined();
+    expect(message(createMeasurementSchema, { ...base, basalMetabolismKcal: 499 })).toBe('Revisa metabolismo basal (kcal).');
+    expect(message(createMeasurementSchema, { ...base, dailyCaloriesKcal: 1800.5 })).toBe('Revisa calorías diarias (kcal).');
+  });
+
   it('does not accept null on create', () => {
     expect(validate(createMeasurementSchema, { ...base, waistCm: null }).error).toBeDefined();
   });

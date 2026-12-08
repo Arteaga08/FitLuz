@@ -6,12 +6,15 @@ import {
   createPatientServices,
   createPlanServices,
   createReminderServices,
+  createReportServices,
   createTrackingServices,
 } from '../config/container';
 import type { Env } from '../config/env';
 import type { Logger } from '../config/logger';
 import { UPLOAD_RATE_LIMIT } from '../config/library';
+import { PDF_RATE_LIMIT } from '../config/pdf';
 import { EXPORT_RATE_LIMIT } from '../config/tracking';
+import { createPdfController } from '../controllers/pdfController';
 import { createStorage } from '../integrations/storage/createStorage';
 import { createProtect } from '../middlewares/authGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
@@ -30,6 +33,7 @@ import { createFoodRouter } from './foodRoutes';
 import { createLibraryTermRouter } from './libraryTermRoutes';
 import { createMeasurementRouter } from './measurementRoutes';
 import { createMetricDefinitionRouter } from './metricDefinitionRoutes';
+import { createOverviewRouter } from './overviewRoutes';
 import { createPatientBalanceRouter, createPatientEventRouter } from './patientEventRoutes';
 import { createPatientPlanRouter } from './patientPlanRoutes';
 import { createPatientRouter } from './patientRoutes';
@@ -70,6 +74,17 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
       ],
     });
   const { telegramLinkService, telegramWebhookService, whatsappLinkService } = createReminderServices({ env, logger, audit });
+  const { planPdfService, patientRecordPdfService, trackingPdfService, overviewService } = createReportServices({
+    logger,
+    audit,
+    patients: patientService,
+    plans: planService,
+    measurements: measurementService,
+    metrics: metricDefinitionService,
+    events: calendarEventService,
+    charges: chargeService,
+  });
+  const pdfController = createPdfController({ planPdfService, patientRecordPdfService, trackingPdfService });
   const protect = createProtect({ authService });
   // One limiter shared by both CSV exports: they count against the same 10 per window.
   const exportLimiter = createRateLimiter({
@@ -82,6 +97,12 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     ...UPLOAD_RATE_LIMIT,
     enabled: env.rateLimitEnabled,
     message: 'Subiste varias imágenes seguidas. Espera unos minutos e intenta de nuevo.',
+  });
+  // One limiter shared by the three PDF downloads.
+  const pdfLimiter = createRateLimiter({
+    ...PDF_RATE_LIMIT,
+    enabled: env.rateLimitEnabled,
+    message: 'Generaste varios PDF seguidos. Espera unos minutos e intenta de nuevo.',
   });
   const router = Router();
   router.use('/auth', createAuthRouter({ authService, env }));
@@ -110,14 +131,17 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   // Before /patients: /patients/:id/measurements must not be swallowed by the patient router.
   router.use(
     '/patients/:id/measurements',
-    createMeasurementRouter({ measurementService, trackingReportService, protect, exportLimiter }),
+    createMeasurementRouter({ measurementService, trackingReportService, pdfController, protect, exportLimiter, pdfLimiter }),
   );
   // Same reason: /patients/:id/plans must not be swallowed by the patient router.
   router.use('/patients/:id/plans', createPatientPlanRouter({ planService, planLifecycle, protect }));
   // Same reason: /patients/:id/events and /patients/:id/balance.
   router.use('/patients/:id/events', createPatientEventRouter({ calendarEventService, appointmentLifecycle, protect }));
   router.use('/patients/:id/balance', createPatientBalanceRouter({ chargeService, protect }));
-  router.use('/patients', createPatientRouter({ patientService, consentService, patientExportService, protect, exportLimiter }));
+  router.use(
+    '/patients',
+    createPatientRouter({ patientService, consentService, patientExportService, pdfController, protect, exportLimiter, pdfLimiter }),
+  );
   router.use('/calendar-labels', createCalendarLabelRouter({ calendarLabelService, protect }));
   router.use('/calendar-events', createCalendarEventRouter({ calendarEventService, appointmentLifecycle, whatsappLinkService, protect }));
   router.use(
@@ -131,7 +155,8 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     }),
   );
   router.use('/charges', createChargeRouter({ chargeService, protect }));
-  router.use('/plans', createPlanRouter({ planService, planLifecycle, protect }));
+  router.use('/overview', createOverviewRouter({ overviewService, protect }));
+  router.use('/plans', createPlanRouter({ planService, planLifecycle, pdfController, protect, pdfLimiter }));
   router.use(
     '/routine-templates',
     createTemplateRouter({

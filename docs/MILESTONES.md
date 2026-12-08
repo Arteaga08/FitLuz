@@ -18,7 +18,8 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B5 — Planes y plantillas | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–18, 891 tests) | `feat/b5-plans` | Plan: `docs/superpowers/plans/2026-12-04-b5-plans.md` |
 | B6 — Agenda y cobros | A | ✅ Hecho y mergeado a `main` (`b56d985`; Tasks 0–18, 1100 tests) | `feat/b6-agenda` | Plan: `docs/superpowers/plans/2026-12-05-b6-agenda.md` |
 | B7 — Recordatorios | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–19, 1282 tests) | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
-| B8 — PDF e Inicio, revisión de seguridad | A | ⏳ Pendiente | — | Suma los PDF del expediente y del historial de seguimiento (movidos desde B3) |
+| B8 — PDF e Inicio | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–16, 1376 tests) | `feat/b8-pdf-overview` | Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` |
+| B9 — Revisión de seguridad del backend | A | ⏳ Pendiente | — | `security-review` de todo el backend y `pnpm audit` |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
@@ -216,3 +217,23 @@ Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` (20 tareas, cuatro blo
 - Revisión de código: sin hallazgos críticos. Corregidos: los índices de los avisos se crean al arrancar (producción usa `autoIndex: false` y sin ellos el resumen se repetía cada minuto); un evento que falla ya no corta el resto del tick; mover una tarea limpia las marcas aunque se reclamen a mitad del guardado; el aviso de 2 h dice "Su cita es pronto" (puede salir hasta 1 h tarde); un resumen largo se recorta a 4096 caracteres con "y N más"; el apagado espera el tick en curso. Pendiente de decidir: invalidar el enlace de vinculación al desvincular (`docs/TODO.md`).
 - Verificación: typecheck, build, 1282 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido con curl en una base desechable (secreto malo → 401, vincular, avisos de 24 h y 2 h liberados con un token falso y enviados una sola vez con respuesta simulada, reagendar limpia las marcas, enlace de WhatsApp, `/stop`); ni los logs ni `AuditLog` contienen `chatId`, tokens, teléfono, título ni notas.
 - Falta fuera del código: prueba con un bot real antes del despliegue.
+
+---
+
+## B8 — PDF e Inicio
+
+Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` (17 tareas, cuatro bloques). Rama `feat/b8-pdf-overview`.
+
+**Decisiones (2026-12-07)**
+- La revisión de seguridad de todo el backend sale de B8 y es el hito B9.
+- Tres PDF: plan del paciente (lo que ella le manda), expediente (interno, con clínicos) e historial de seguimiento.
+- El PDF del paciente usa el diseño A "Marcador", adelantado de D1: carta; página 1 vertical (progreso), 2 (dieta) y 3 (rutina) horizontales. Dieta y rutina se ajustan a una hoja.
+- Métricas base nuevas: metabolismo basal y calorías diarias (kcal).
+- Sin `lineHeight` a nivel de página en react-pdf (rompe los documentos largos).
+- Límite de 20 PDF cada 15 min; nada se guarda y no hay enlaces públicos.
+- Inicio: planes por renovar según el plan que termina más tarde de cada paciente activo (un borrador más nuevo lo quita de la lista).
+
+**Cierre (2026-12-07)**
+- Revisión de código: sin hallazgos críticos. Corregidos: un nombre de comida largo ("Postentrenamiento") se encimaba con el lunes y un título de descanso se salía de su columna; un nombre de paciente largo con logo partía la primera página en dos; el logo se pide a Cloudinary a un máximo de 600×300; `engines.node` pasa a `>=22.12`. Pendientes anotados en `docs/TODO.md`.
+- Verificación: typecheck, build, 1376 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido con curl contra `node dist/server.js` en una base desechable (login con TOTP, paciente, dos mediciones, plan con rutina, excepciones y dieta, los tres PDF revisados a la vista, overview, 401 sin sesión, 404 con id inexistente o mal formado, 429 en la descarga 21); ni `AuditLog` ni los logs contienen datos del paciente.
+- Falta fuera del código: ver el PDF con el logo real una vez configurado Cloudinary.

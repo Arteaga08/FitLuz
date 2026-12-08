@@ -1,0 +1,142 @@
+import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession, Weekday } from '@app/shared';
+import { formatCalendarDay, parseCalendarDay } from '../../utils/calendarDay';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatShortDay, printable } from '../../utils/pdfFormat';
+import { weekRange, weekdayOf } from '../../utils/planWeeks';
+import { fitRows } from './dietFit';
+import { fitRoutine } from './routineFit';
+import type { RoutineLayout } from './routineFit';
+
+type ExerciseView = { name: string; equipment: string; volume: string; detail: string; notes: string };
+// No exercises = rest day; the title can still say what to do.
+type RoutineDayView = { label: string; title: string; exercises: ExerciseView[] };
+type RoutineChange = { when: string; summary: string };
+type RoutineCalendar = { days: RoutineDayView[]; changes: RoutineChange[] } & RoutineLayout;
+
+type DietCell = { items: string[]; notes: string };
+type DietRow = { name: string; cells: DietCell[] };
+type DietCalendar = { days: string[]; rows: (DietRow & { minHeight: number })[]; notes: string; fontSize: number };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Rough measure of a diet cell: about 18 characters per line, and 24 lines fit comfortably on a sheet.
+const CHARS_PER_LINE = 18;
+const LINES_PER_ROW = 24;
+
+const volumeOf = ({ sets, reps }: RoutineExercise): string => (reps ? `${sets} × ${printable(reps)}` : `${sets} series`);
+
+const toExerciseView = (exercise: RoutineExercise): ExerciseView => ({
+  name: printable(exercise.nameSnapshot),
+  equipment: printable(exercise.equipmentNameSnapshot),
+  volume: volumeOf(exercise),
+  detail: printable([exercise.load, exercise.rest && `desc. ${exercise.rest}`].filter(Boolean).join(' · ')),
+  notes: printable(exercise.notes),
+});
+
+// The real date of an exception: the day of that week that falls on that weekday.
+const overrideDate = (plan: PlanDetail, weekNumber: number, weekday: Weekday): string | null => {
+  const range = weekRange(parseCalendarDay(plan.startDate) as Date, parseCalendarDay(plan.endDate) as Date, weekNumber);
+  if (!range) return null;
+  for (let time = range.start.getTime(); time <= range.end.getTime(); time += DAY_MS) {
+    const date = new Date(time);
+    if (weekdayOf(date) === weekday) return formatCalendarDay(date);
+  }
+  return null;
+};
+
+// An exception is told in one line: it does not get its own calendar.
+const summarize = (session: RoutineSession | null): string => {
+  if (!session) return 'Descanso';
+  const exercises = session.exercises.map((exercise) =>
+    [`${exercise.nameSnapshot} ${volumeOf(exercise)}`, exercise.load, exercise.notes].filter(Boolean).join(', '),
+  );
+  return printable([session.title, exercises.join('; ')].filter(Boolean).join(': ') || 'Descanso');
+};
+
+const buildRoutineCalendar = (plan: PlanDetail): RoutineCalendar | null => {
+  const { baseWeek, overrides } = plan.routine;
+  if (baseWeek.length === 0 && overrides.length === 0) return null;
+  const order = (weekday: Weekday): number => WEEKDAY_ORDER.indexOf(weekday);
+  const days = WEEKDAY_ORDER.map((weekday) => {
+    const day = baseWeek.find((candidate) => candidate.weekday === weekday);
+    return {
+      label: WEEKDAY_LABELS[weekday],
+      title: printable(day?.title ?? ''),
+      exercises: (day?.exercises ?? []).map(toExerciseView),
+    };
+  });
+  const changes = [...overrides]
+    .sort((a, b) => a.weekNumber - b.weekNumber || order(a.weekday) - order(b.weekday))
+    .map(({ weekNumber, weekday, session }) => {
+      const date = overrideDate(plan, weekNumber, weekday);
+      const day = [WEEKDAY_LABELS[weekday], date ? formatShortDay(date) : ''].filter(Boolean).join(' ');
+      return { when: `${day} (semana ${weekNumber})`, summary: summarize(session) };
+    });
+  return { days, changes, ...fitRoutine(days, changes) };
+};
+
+// A meal row is identified by its name and by how many times that name appeared earlier in the same day.
+const keyedMeals = (meals: readonly DietMeal[]): { key: string; meal: DietMeal }[] => {
+  const seen = new Map<string, number>();
+  return meals.map((meal) => {
+    const name = meal.name.trim().toLocaleLowerCase('es-MX');
+    const count = seen.get(name) ?? 0;
+    seen.set(name, count + 1);
+    return { key: `${name}#${count}`, meal };
+  });
+};
+
+const toCell = (meal: DietMeal | undefined): DietCell => ({
+  items: (meal?.items ?? []).map((item) => printable([item.foodName, item.portion].filter(Boolean).join(', '))),
+  notes: printable(meal?.notes ?? ''),
+});
+
+const linesOf = (text: string): number => Math.ceil(text.length / CHARS_PER_LINE);
+
+// react-pdf cannot split a row of columns reliably, so a huge meal becomes several rows that each fit.
+const splitCell = ({ items, notes }: DietCell): DietCell[] => {
+  const parts: DietCell[] = [{ items: [], notes: '' }];
+  let lines = 0;
+  const take = (text: string): DietCell => {
+    const size = linesOf(text);
+    if (lines + size > LINES_PER_ROW && lines > 0) {
+      parts.push({ items: [], notes: '' });
+      lines = 0;
+    }
+    lines += size;
+    return parts[parts.length - 1] as DietCell;
+  };
+  for (const item of items) take(item).items.push(item);
+  if (notes) take(notes).notes = notes;
+  return parts;
+};
+
+const splitRow = (name: string, cells: DietCell[]): DietRow[] => {
+  const columns = cells.map(splitCell);
+  const height = Math.max(...columns.map((parts) => parts.length));
+  return Array.from({ length: height }, (_, index) => ({
+    name: index === 0 ? name : `${name} (sigue)`,
+    cells: columns.map((parts) => parts[index] ?? { items: [], notes: '' }),
+  }));
+};
+
+// Each day keeps its own order: a meal that only some days have goes right after the one that precedes it there.
+const buildDietCalendar = (diet: DietContent): DietCalendar | null => {
+  if (diet.days.every((day) => day.meals.length === 0) && !diet.notes) return null;
+  const week = WEEKDAY_ORDER.map((weekday) => keyedMeals(diet.days.find((day) => day.weekday === weekday)?.meals ?? []));
+  const rows: { key: string; name: string }[] = [];
+  for (const meals of week) {
+    let position = 0;
+    for (const { key, meal } of meals) {
+      const found = rows.findIndex((row) => row.key === key);
+      if (found === -1) rows.splice(position, 0, { key, name: printable(meal.name) });
+      position = (found === -1 ? position : found) + 1;
+    }
+  }
+  const notes = printable(diet.notes);
+  const filled = rows.flatMap(({ key, name }) =>
+    splitRow(name, week.map((meals) => toCell(meals.find((candidate) => candidate.key === key)?.meal))),
+  );
+  return { days: WEEKDAY_ORDER.map((weekday) => WEEKDAY_LABELS[weekday]), notes, ...fitRows(filled, notes) };
+};
+
+export { buildDietCalendar, buildRoutineCalendar };
+export type { DietCalendar, DietCell, DietRow, ExerciseView, RoutineCalendar, RoutineChange, RoutineDayView };

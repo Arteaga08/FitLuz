@@ -21,7 +21,6 @@
 
 ## Deuda técnica menor (B3, no bloqueante)
 - [ ] `measurementService.update`: dos ediciones simultáneas del mismo registro hacen read-modify-write sobre el blob cifrado y gana la última (se pierde la otra). Riesgo bajo (una sola usuaria); si hiciera falta, agregar control de versión optimista.
-- [ ] Los PDF del expediente y del historial de seguimiento se entregan en B8.
 
 ## Biblioteca (B4)
 - [ ] No hay banco gratuito de fotos de ejercicios con licencia clara para reventa (`free-exercise-db` y `wrkout` son Unlicense pero no cubren las imágenes; `wger` usa una licencia por imagen sin verificar). Las sube ella al crear cada ejercicio; el seed trae 36 ejemplos de prueba sin fotos. Cargar el catálogo completo después con el mismo formato de `config/libraryDefaults.ts`.
@@ -44,3 +43,13 @@
 - [ ] `sync-indexes` (P1): al arrancar solo se crean los índices de los avisos (`DigestRun`, `TelegramLink`, `TelegramLinkToken`); los demás modelos siguen sin índices en producción hasta ese script.
 - [ ] F6 pinta el QR de vinculación, los botones de WhatsApp y el formulario de horarios.
 
+
+## PDF (B8)
+- [ ] Las tipografías del PDF no dibujan emojis (salen en blanco o como un signo raro). Si ella los usa en notas o nombres de comida, decidir en la interfaz: avisar al escribirlos o quitarlos al generar.
+- [ ] La rutina no tiene una nota general al pie (la dieta sí, "Indicaciones"). Es un campo nuevo del plan; por decidir.
+- [ ] Al copiar o buscar texto dentro del PDF se pierde la "i" de la ligadura "fi" ("Zafiro" sale como "Zafro"). A la vista y al imprimir está bien.
+- [ ] El historial en PDF no tiene tope de mediciones y el servidor se queda ocupado mientras lo arma: con 365 registros y 20 métricas propias son unos 27 s. Con uso normal tarda menos de 1 s. Por decidir: limitar a las últimas N (el CSV conserva todo).
+- [ ] Inicio muestra hasta 50 planes por renovar, los más antiguos primero: con 50 o más vencidos de pacientes activos, los de esta semana no aparecerían. Por decidir el orden.
+- [ ] El expediente muestra solo el consentimiento vigente, no el historial de aceptaciones que mencionaba el plan de B8. Por decidir.
+- [ ] Revisar en B9: `<` y `>` en campos fuera de la lista de texto libre (p. ej. la carga "RPE >8" o el objetivo "<70 kg") se guardan como `&lt;`/`&gt;` y así salen en el PDF.
+- [ ] Ver el PDF con el logo real de Cloudinary (en pruebas no hay logo descargable).

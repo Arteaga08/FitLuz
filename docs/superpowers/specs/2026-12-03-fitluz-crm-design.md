@@ -18,7 +18,7 @@ Una nutrióloga que arma dietas y rutinas a distancia (no entrena en persona) ne
 | Consentimiento | **Enlace de aceptación** único por paciente: se guardan la fecha, la versión del aviso, la IP y el user-agent. |
 | Cobros | Sin paquetes. Cada cita guarda **cuánto se cobra** (MXN) y si está **pagada o pendiente**. El saldo del paciente es la suma de lo pendiente. Solo registro, sin cobro en línea. |
 | Agenda | **Etiquetas libres con color** que ella crea (Primera consulta, Seguimiento, Actualizar rutina…), con las 5 del brief precargadas. **Estado aparte** en las citas: por confirmar, confirmada, atendida, cancelada, no asistió. Cancelada y no asistió se pintan de rojo y por confirmar lleva borde amarillo, sin importar la etiqueta. Tipos de evento: `appointment` y `task` (pendiente). |
-| Seguimiento | Báscula completa: peso (obligatorio), % de grasa, grasa visceral, masa muscular (kg), % de músculo y edad corporal. Cinta: cintura, cadera, pecho, brazo, muslo y pantorrilla. **Métricas personalizadas** guardadas como definiciones reutilizables. IMC automático. Ella captura los datos que el paciente le reporta. |
+| Seguimiento | Báscula completa: peso (obligatorio), % de grasa, grasa visceral, masa muscular (kg), % de músculo, edad corporal, metabolismo basal (kcal) y calorías diarias (kcal). Cinta: cintura, cadera, pecho, brazo, muslo y pantorrilla. **Métricas personalizadas** guardadas como definiciones reutilizables. IMC automático. Ella captura los datos que el paciente le reporta. |
 | Estatura | Vive en el expediente y es editable. Cada registro guarda una copia de la estatura vigente, para que el IMC histórico no cambie. |
 | 2FA | TOTP **obligatorio** para su cuenta. |
 | Marca | No hay logo, paleta ni tipografía. Se definen con `impeccable` al llegar al shell web, y el logo se sube después desde Ajustes. Mientras tanto se usa un logotipo provisional en texto. |
@@ -44,7 +44,8 @@ apps/api/src/
   integrations/
     notifier/  NotifierPort → TelegramNotifier | StubNotifier (factory por env; fail-soft)
     storage/   StoragePort → CloudinaryStorage | StubStorage
-    pdf/       renderPlanPdf (@react-pdf/renderer, sin Chromium)
+    logo/      fetchLogo (baja el logo para los PDF; solo Cloudinary por https)
+  pdf/         documentos y componentes de los PDF (@react-pdf/renderer, sin Chromium)
   jobs/        scheduler (setInterval de 60 s → reminderJob y dailyDigest, instancia única)
   scripts/     create-admin, reset-password, reset-2fa, sync-indexes, seed-defaults
   app.ts (buildApp) / server.ts
@@ -64,7 +65,7 @@ La cadena de middleware es la de los estándares: helmet → cors → json de 64
 - **Patient**: firstName, lastName, phone (E.164), email?, birthDate, sex, heightCm, goal, status `active|inactive`, tagIds[], **campos clínicos cifrados** (injuries, allergies, conditions, notes) con util AES-256-GCM en la capa de servicio (no se buscan), consentStatus (derivado del último Consent). La búsqueda es por nombre y teléfono (regex escapado) más filtros de etiqueta y estado, con paginación (`parseListQuery`).
 - **Tag** (pacientes) y **CalendarLabel** (agenda, B6): name, nameKey único, color hex, active, seedKey?. Las etiquetas de agenda se archivan, no se borran. Se precargan 5 con `seed-defaults`: Primera consulta, Seguimiento, Actualizar rutina, Actualizar dieta y Pendiente.
 - **MetricDefinition**: key, label, unit, builtin|custom, active. Las métricas base viven en código (`config/tracking.ts`); en la base solo están las personalizadas.
-- **Measurement**: patientId, date, heightCmSnapshot, weightKg, bmi (calculado en el servidor, nunca desde el cliente), bodyFatPct, visceralFat, muscleMassKg, musclePct, bodyAge, tape{waist,hip,chest,arm,thigh,calf}, custom[{definitionId, value}], notes. Índice `{patientId, date}`.
+- **Measurement**: patientId, date, heightCmSnapshot, weightKg, bmi (calculado en el servidor, nunca desde el cliente), bodyFatPct, visceralFat, muscleMassKg, musclePct, bodyAge, basalMetabolismKcal, dailyCaloriesKcal, tape{waist,hip,chest,arm,thigh,calf}, custom[{definitionId, value}], notes. Índice `{patientId, date}`.
 - **ExerciseCategory** / **ExerciseEquipment** (B4): name, nameKey único, active, seedKey?. Editables por ella (reemplazan a los enums `MuscleGroup`/`Equipment`); se archivan, no se borran.
 - **Exercise**: name (es), categoryId, equipmentId, image{url, publicId}|null (sin foto se muestra el ícono de su categoría), isCustom, active. Viene con un catálogo base de prueba (`seed-defaults`, sin fotos) y ella agrega los suyos y sube sus fotos; se archivan, no se borran.
 - **Food**: name, defaultPortion: el catálogo propio para autocompletar.
@@ -93,7 +94,10 @@ Fechas en UTC; cálculo y despliegue en America/Mexico_City (`date-fns-tz`). Din
 
 - **Telegram** (solo ella): el webhook `POST /api/v1/telegram/webhook` verifica el header `X-Telegram-Bot-Api-Secret-Token`. `/start <token>` vincula su chat (consume el token) y `/stop` lo desvincula. Le llegan el resumen del día, el aviso antes de cada cita, los pendientes con hora y, 24 h y 2 h antes de cada cita, un botón de WhatsApp para recordar al paciente. Cada aviso se **reclama de forma atómica** antes de enviarse y tolera hasta 1 h de retraso. Los mensajes llevan hora, nombre y etiqueta: **cero datos de salud**. Sin las variables `TELEGRAM_*` no se envía nada.
 - **WhatsApp**: enlace `wa.me/<E.164>?text=` con plantilla editable desde Ajustes, sin datos de salud.
-- **PDF**: `GET /api/v1/plans/:id/pdf` (protegido) genera el archivo bajo demanda con logo, semana base, excepciones y menú. Nunca se guarda ni se expone en público.
+- **PDF** (`@react-pdf/renderer`; tres documentos protegidos, generados bajo demanda, con logo y color del consultorio; nunca se guardan ni se exponen en público). **El estilo se adelantó de D1** (diseño A, aprobado el 2026-12-07).
+  - **Plan del paciente** (`GET /api/v1/plans/:id/pdf`), en carta: página 1 vertical con el progreso (consulta anterior contra la actual en peso, IMC, grasa corporal, masa muscular, grasa visceral, metabolismo basal y calorías diarias), página 2 horizontal con la dieta semanal en calendario y página 3 horizontal con la rutina semanal y sus excepciones. La dieta y la rutina se ajustan a una hoja; si no caben ni con la letra mínima, siguen en otra. Sin fotos ni datos clínicos.
+  - **Expediente** (`GET /api/v1/patients/:id/record.pdf`), interno: datos, etiquetas, clínicos, consentimiento, última medición, planes y saldo pendiente.
+  - **Historial de seguimiento** (`GET /api/v1/patients/:id/measurements/export.pdf`): todas las métricas con datos por fecha y el cambio de la primera a la última; las notas quedan en el CSV.
 
 ## Seguridad (estándares completos y adicionales por datos sensibles)
 
@@ -116,15 +120,16 @@ Cada hito entrega endpoints probados con supertest y la colección de rutas docu
 - **B1 Auth**: login, TOTP obligatorio (setup y enable en dos pasos), refresh rotativo, logout, `/auth/me`, scripts `create-admin`, `reset-password` y `reset-2fa`.
 - **B2 Pacientes**: Ajustes (logo, nombre del consultorio, color principal), etiquetas, expediente con campos clínicos cifrados, búsqueda y filtros, aviso de privacidad versionado, tokens y endpoint público de consentimiento.
 - **B3 Seguimiento**: definiciones de métricas, mediciones, IMC en el servidor, endpoints de series y de comparación.
-  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se define en D1.
+  - **Exportaciones (aprobadas)**: CSV de la lista de pacientes (solo datos básicos, sin campos clínicos) e historial de seguimiento en CSV en B3; el PDF del expediente y el PDF del historial pasan a B8 (decidido el 2026-12-04, junto con `@react-pdf/renderer`). Controles: registro en AuditLog sin contenido, sin guardar archivos, protección contra inyección de fórmulas en CSV (UTF-8 con BOM), rate limit y aviso de datos personales. El estilo del PDF se definió en B8.
 - **B4 Biblioteca**: categorías y equipos editables, ejercicios (catálogo base de prueba + uploads a Cloudinary), alimentos guardados y subida del logo.
 - **B5 Planes y plantillas**: semana base, excepciones, `resolveWeek`, menú por día, duplicar, aplicar plantilla (copia profunda), historial.
 - **B6 Agenda y cobros**: etiquetas de calendario, eventos (citas y tareas), transiciones de estado, consulta por rango, cobros y saldo.
 - **B7 Recordatorios**: webhook de Telegram, vinculación por token, job idempotente, generador de enlace `wa.me`.
-- **B8 PDF e Inicio**: generación del PDF del plan, del expediente y del historial de seguimiento con un layout funcional (el estilo final se aplica en la fase B), endpoint de overview y revisión de seguridad del backend completo (`security-review`, `pnpm audit`).
+- **B8 PDF e Inicio**: PDF del plan del paciente (diseño adelantado de la fase B), del expediente y del historial de seguimiento, métricas de calorías y endpoint de overview.
+- **B9 Revisión de seguridad**: `security-review` y `pnpm audit` sobre el backend completo.
 
 ### Fase B: Diseño
-- **D1 Dirección visual** con `impeccable` y la skill de taste: paleta, tipografía, tokens re-skineando la base de DASHBOARD_GUIDELINES con un solo color intercambiable, logotipo provisional y estilo del PDF.
+- **D1 Dirección visual** con `impeccable` y la skill de taste: paleta, tipografía, tokens re-skineando la base de DASHBOARD_GUIDELINES con un solo color intercambiable, logotipo provisional (el estilo del PDF ya se definió en B8).
 
 ### Fase C: Frontend (`apps/web`, consumiendo la API ya terminada)
 - **F0** Shell con tema por variables CSS y textos en un único archivo es-MX, login + 2FA, guard contra `/auth/me` y set de componentes UI.
