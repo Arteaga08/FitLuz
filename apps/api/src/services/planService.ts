@@ -6,7 +6,7 @@ import { AppError } from '../utils/AppError';
 import { overridesFit, resolveWeek } from '../utils/planWeeks';
 import type { Actor } from '../utils/requestActor';
 import type { AuditService } from './auditService';
-import { assertPatientExists } from './measurementLookups';
+import { assertPatientExists, patientExists } from './measurementLookups';
 import type { PlanCodec } from './planCodec';
 import { assertPlanRange, parsePlanDay } from './planContent';
 import type { DietInput, PlanContentBuilder, RoutineInput } from './planContent';
@@ -44,9 +44,16 @@ const createPlanService = ({ codec, audit, content, routineTemplates, dietTempla
     audit.record({ actorType: 'user', actorId: actor.actorId, action: `plan.${action}`, module: 'plans', targetId, ip: actor.ip, after });
 
   // Malformed ids are the same as missing ones: 404.
-  const findOwned = async (id: string) => {
+  const findStored = async (id: string) => {
     const doc = Types.ObjectId.isValid(id) ? await Plan.findById(id) : null;
     if (!doc) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    return doc;
+  };
+
+  // A plan left behind by a failed deletion cascade is as gone as its patient: it can only be erased.
+  const findOwned = async (id: string) => {
+    const doc = await findStored(id);
+    if (!(await patientExists(doc.patientId.toString()))) throw new AppError(NOT_FOUND_MESSAGE, 404);
     return doc;
   };
 
@@ -126,7 +133,7 @@ const createPlanService = ({ codec, audit, content, routineTemplates, dietTempla
   };
 
   const remove = async (id: string, actor: Actor): Promise<void> => {
-    const doc = await findOwned(id);
+    const doc = await findStored(id);
     await doc.deleteOne();
     await record(actor, 'deleted', doc.id, { patientId: doc.patientId.toString() });
   };

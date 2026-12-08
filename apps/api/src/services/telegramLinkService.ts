@@ -4,6 +4,7 @@ import { TELEGRAM_LINK_TTL_MS, TELEGRAM_TOKEN_PATTERN } from '../config/reminder
 import { TelegramLink } from '../models/TelegramLink';
 import { TelegramLinkToken } from '../models/TelegramLinkToken';
 import { AppError } from '../utils/AppError';
+import { isDuplicateKeyError } from '../utils/mongoErrors';
 import type { Actor } from '../utils/requestActor';
 import { generateToken, hashToken } from '../utils/tokenHash';
 import type { AuditService } from './auditService';
@@ -48,13 +49,22 @@ const createTelegramLinkService = ({ audit, telegram, now = () => new Date() }: 
     if (!TELEGRAM_TOKEN_PATTERN.test(token)) return false;
     const claimed = await TelegramLinkToken.findOneAndDelete({ tokenHash: hashToken(token), expiresAt: { $gt: now() } });
     if (!claimed) return false;
-    await TelegramLink.findOneAndUpdate(SINGLETON, { $set: { chatId, linkedAt: now() } }, { upsert: true });
+    try {
+      // Matches only this same chat. With another one linked the upsert hits the unique key: a link never
+      // takes the notices away from the current chat, it has to be unlinked first.
+      await TelegramLink.findOneAndUpdate({ ...SINGLETON, chatId }, { $set: { linkedAt: now() } }, { upsert: true });
+    } catch (error) {
+      if (isDuplicateKeyError(error)) return false;
+      throw error;
+    }
     await record('linked');
     return true;
   };
 
   // With a chatId only that chat is removed: she may have linked another one in the meantime.
   const unlink = async (by: UnlinkReason, { actor, chatId }: { actor?: Actor; chatId?: string } = {}): Promise<void> => {
+    // The token goes first so nobody can use it in between. A blocked old chat keeps it: it may be for the new one.
+    if (by !== 'blocked') await TelegramLinkToken.deleteOne(SINGLETON);
     const { deletedCount } = await TelegramLink.deleteOne({ ...SINGLETON, ...(chatId ? { chatId } : {}) });
     if (deletedCount > 0) await record('unlinked', actor, { by });
   };

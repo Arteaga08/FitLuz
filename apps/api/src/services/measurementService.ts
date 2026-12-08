@@ -8,7 +8,7 @@ import { isDuplicateKeyError } from '../utils/mongoErrors';
 import type { Actor } from '../utils/requestActor';
 import type { AuditService } from './auditService';
 import type { MeasurementCodec } from './measurementCodec';
-import { findOwnedMeasurement, findPatientHeight, parseDay } from './measurementLookups';
+import { findOwnedMeasurement, findPatientHeight, findStoredMeasurement, parseDay } from './measurementLookups';
 import { toMeasurementDto } from './measurementMapper';
 import { createMeasurementReader } from './measurementReader';
 import { buildValues, mergeValues, providedFields } from './measurementValues';
@@ -81,7 +81,7 @@ const createMeasurementService = ({ codec, audit, metrics }: MeasurementServiceD
   };
 
   const remove = async (patientId: string, measurementId: string, actor: Actor): Promise<void> => {
-    const doc = await findOwnedMeasurement(patientId, measurementId);
+    const doc = await findStoredMeasurement(patientId, measurementId);
     await doc.deleteOne();
     await record(actor, 'measurement.deleted', doc.id, { patientId });
   };

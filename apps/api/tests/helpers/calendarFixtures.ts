@@ -9,7 +9,7 @@ import { createChargeService } from '../../src/services/chargeService';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { createSilentLogger, createTestAudit } from './patientFixtures';
 
-const CALENDAR_ENCRYPTION_KEY = 'f'.repeat(48);
+const CALENDAR_ENCRYPTION_KEY = 'fixture-key-0123456789-abcdefghij-0123456789-xyz';
 
 // Client-side shapes: what POST /calendar-events accepts (instants always carry an explicit zone).
 const buildAppointmentInput = (overrides: Record<string, unknown> = {}) => ({

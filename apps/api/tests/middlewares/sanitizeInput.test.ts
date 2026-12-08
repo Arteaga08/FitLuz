@@ -57,3 +57,16 @@ describe('sanitizeInput', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('sanitizeInput comparison signs', () => {
+  it('keeps < and > as typed in any field when they cannot open a tag', async () => {
+    const body = { load: 'RPE >8', goal: '<70 kg', name: 'Press > 5 < 8 reps -> ok', items: [{ rest: '<= 90 s' }] };
+    const res = await request(buildTestApp()).post('/echo').send(body);
+    expect(res.body).toEqual(body);
+  });
+
+  it.each(['<script>x</script>', '< img src=x>', '</iframe>', '<!-- x -->', '<?php'])('still escapes %s', async (value) => {
+    const res = await request(buildTestApp()).post('/echo').send({ name: value });
+    expect(res.body.name).not.toBe(value);
+  });
+});

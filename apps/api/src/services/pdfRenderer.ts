@@ -1,8 +1,10 @@
 import type { DocumentProps } from '@react-pdf/renderer';
+import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import type { Logger } from '../config/logger';
 import { DEFAULT_ACCENT_COLOR } from '../config/pdf';
-import type { LogoFetcher } from '../integrations/logo/fetchLogo';
+import type { Logo, LogoFetcher } from '../integrations/logo/fetchLogo';
+import { LogoProbeDocument } from '../pdf/documents/LogoProbeDocument';
 import { renderPdf } from '../pdf/renderPdf';
 import type { Branding } from '../pdf/types';
 import { Settings } from '../models/Settings';
@@ -26,10 +28,16 @@ const createPdfRenderer = ({ fetchLogo, logger, render = renderPdf }: PdfRendere
   return async (build: DocumentBuilder): Promise<Buffer> => {
     const branding = await readBranding(fetchLogo);
     const attempt = (current: Branding) => render(build(current) as ReactElement<DocumentProps>);
+    const breaksAlone = (logo: Logo): Promise<boolean> =>
+      render(createElement(LogoProbeDocument, { logo }) as ReactElement<DocumentProps>).then(
+        () => false,
+        () => true,
+      );
     try {
       return await attempt(branding);
     } catch (error) {
-      if (!branding.logo) throw error;
+      // A second full render costs as much as the first: only when the logo fails on its own.
+      if (!branding.logo || !(await breaksAlone(branding.logo))) throw error;
       logger.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'pdf rendered without logo');
       return attempt({ ...branding, logo: null });
     }

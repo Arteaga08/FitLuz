@@ -17,7 +17,9 @@ const createWhatsappLinkService = ({ audit }: { audit: Pick<AuditService, 'recor
     if (!event) throw new AppError(NOT_FOUND_MESSAGE, 404);
     if (event.kind === 'task') throw new AppError(TASK_MESSAGE, 409);
     const notice = await loadNotice(event);
-    if (!notice?.patient) throw new AppError(NO_PATIENT_MESSAGE, 409);
+    // No notice means the patient of the appointment no longer exists.
+    if (!notice) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    if (!notice.patient) throw new AppError(NO_PATIENT_MESSAGE, 409);
     const { waMessageTemplate, clinicName } = await getReminderSettings();
     const url = buildWhatsappLink({
       phone: notice.patient.phone,

@@ -11,6 +11,7 @@ import { createPdfRenderer } from '../../src/services/pdfRenderer';
 import { createPlanPdfService } from '../../src/services/planPdfService';
 import { createTrackingPdfService } from '../../src/services/trackingPdfService';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
+import { formatDay } from '../../src/utils/pdfFormat';
 import { TEST_ACTOR, buildPatientInput } from '../helpers/patientFixtures';
 import { createPlanServicesForTest, createTestPlan } from '../helpers/planFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
@@ -33,7 +34,7 @@ const setup = ({ render = vi.fn(renderPdf), logo = null as typeof LOGO | null } 
   const renderer = createPdfRenderer({ fetchLogo, logger, render });
   const shared = { renderer, measurements: measurementService, metrics: metricDefinitionService, audit, now: NOW };
   const patientService = createPatientService({
-    cipher: createFieldCipher('f'.repeat(48), 'clinical'),
+    cipher: createFieldCipher('fixture-key-0123456789-abcdefghij-0123456789-xyz', 'clinical'),
     audit,
     logger: tracking.logger,
     currentNoticeVersion: async () => null,
@@ -97,7 +98,8 @@ describe('planPdfService', () => {
 
   it('retries without the logo when the image breaks the render', async () => {
     const render = vi.fn(async (document: Rendered) => {
-      if (document.props.branding.logo) throw new Error('bad image');
+      // The probe carries the logo as a prop; the real documents carry it inside the branding.
+      if (document.props.logo ?? document.props.branding.logo) throw new Error('bad image');
       return Buffer.from('%PDF-ok');
     });
     const { planPdf, logger } = setup({ render: render as never, logo: LOGO });
@@ -105,8 +107,20 @@ describe('planPdfService', () => {
     const plan = await createTestPlan(patient.id);
     const file = await planPdf.generate(plan.id, TEST_ACTOR);
     expect(file.pdf.toString()).toBe('%PDF-ok');
-    expect(render).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledTimes(3);
     expect(logger.warn).toHaveBeenCalledWith({ errorName: 'Error' }, 'pdf rendered without logo');
+  });
+
+  it('does not render twice when the logo is fine and something else fails', async () => {
+    const render = vi.fn(async (document: Rendered) => {
+      if (document.props.logo) return Buffer.from('%PDF-probe');
+      throw new Error('boom');
+    });
+    const { planPdf } = setup({ render: render as never, logo: LOGO });
+    const patient = await createTestPatient();
+    const plan = await createTestPlan(patient.id);
+    await expect(planPdf.generate(plan.id, TEST_ACTOR)).rejects.toThrow('boom');
+    expect(render).toHaveBeenCalledTimes(2);
   });
 
   it('does not hide a failure that is not about the logo', async () => {
@@ -139,6 +153,22 @@ describe('patientRecordPdfService', () => {
 });
 
 describe('trackingPdfService', () => {
+  it('keeps only the latest 52 records and says so', async () => {
+    const render = vi.fn(async () => Buffer.from('%PDF-'));
+    const { trackingPdf, measurementService } = setup({ render });
+    const patient = await createTestPatient();
+    for (let index = 0; index < 53; index += 1) {
+      const date = new Date(Date.UTC(2025, 0, 1 + index)).toISOString().slice(0, 10);
+      await measurementService.create(patient.id, buildMeasurementInput({ date }) as never, TEST_ACTOR);
+    }
+    await trackingPdf.generate(patient.id, TEST_ACTOR);
+    const { tables, notice } = firstDocument(render).props;
+    expect(tables[0].rows).toHaveLength(52);
+    expect(tables[0].rows[0][0]).toBe(formatDay('2025-01-02'));
+    expect(notice).toBe('Últimas 52 mediciones. El historial completo está en el CSV.');
+    expect((await auditEntry('export.measurements_pdf'))?.after).toEqual({ count: 52 });
+  });
+
   it('renders the whole history and audits the count', async () => {
     const { trackingPdf, measurementService, render } = setup();
     const patient = await createTestPatient();

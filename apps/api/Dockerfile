@@ -13,6 +13,7 @@ RUN pnpm --filter @app/shared build && pnpm --filter @app/api build
 
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
+ENV APP_RUNTIME=container
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./

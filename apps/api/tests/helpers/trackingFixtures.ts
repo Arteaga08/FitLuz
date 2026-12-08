@@ -6,7 +6,7 @@ import { createTrackingReportService } from '../../src/services/trackingReportSe
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { buildPatientInput, createSilentLogger, createTestAudit } from './patientFixtures';
 
-const TRACKING_ENCRYPTION_KEY = 'f'.repeat(48);
+const TRACKING_ENCRYPTION_KEY = 'fixture-key-0123456789-abcdefghij-0123456789-xyz';
 
 // Valid input for creating a measurement (the server adds bmi and the height copy).
 const buildMeasurementInput = (overrides: Record<string, unknown> = {}) => ({

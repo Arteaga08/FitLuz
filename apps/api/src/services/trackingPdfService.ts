@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { TRACKING_PDF_MAX_RECORDS } from '../config/pdf';
 import { APP_TIMEZONE } from '../config/tracking';
 import { Patient } from '../models/Patient';
 import { TrackingHistoryDocument } from '../pdf/documents/TrackingHistoryDocument';
@@ -23,14 +24,20 @@ type TrackingPdfServiceDeps = {
 const createTrackingPdfService = ({ renderer, measurements, metrics, audit, now = () => new Date() }: TrackingPdfServiceDeps) => {
   const generate = async (patientId: string, actor: Actor): Promise<PdfFile> => {
     // Goes first: it answers 404 for unknown or malformed ids.
-    const history = await measurements.history(patientId);
+    // One extra record tells whether anything was left out.
+    const latest = await measurements.history(patientId, {}, TRACKING_PDF_MAX_RECORDS + 1);
+    const history = latest.slice(-TRACKING_PDF_MAX_RECORDS);
+    const notice =
+      latest.length > history.length
+        ? `Últimas ${TRACKING_PDF_MAX_RECORDS} mediciones. El historial completo está en el CSV.`
+        : undefined;
     const catalog = await metrics.catalog({ includeArchived: true });
     const patient = await Patient.findById(patientId).select('firstName lastName').lean();
     const patientName = patient ? `${patient.firstName} ${patient.lastName}` : '';
     const tables = buildTrackingTables(history, catalog);
     const today = todayInZone(now(), APP_TIMEZONE);
     const pdf = await renderer((branding) =>
-      createElement(TrackingHistoryDocument, { patientName, tables, branding, generatedOn: formatDay(today) }),
+      createElement(TrackingHistoryDocument, { patientName, tables, notice, branding, generatedOn: formatDay(today) }),
     );
     await audit.record({
       actorType: 'user',

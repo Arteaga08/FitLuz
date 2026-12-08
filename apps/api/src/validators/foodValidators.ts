@@ -32,7 +32,7 @@ const updateFoodSchema = Joi.object({ name, defaultPortion })
 const listFoodsQuerySchema = Joi.object({
   search: Joi.string().trim().max(LIBRARY_SEARCH_MAX).allow(''),
   // The service parses req.query itself and expects strings, so page and limit stay text.
-  page: Joi.string().pattern(/^\d+$/),
+  page: Joi.string().pattern(/^\d{1,6}$/),
   limit: Joi.string()
     .pattern(/^\d+$/)
     .custom((value: string, helpers) => (Number(value) > FOOD_LIST_MAX ? helpers.error('limit.max') : value)),
