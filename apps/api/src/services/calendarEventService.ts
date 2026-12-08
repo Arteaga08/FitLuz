@@ -13,7 +13,7 @@ import { addCalendarDays, zonedDayStartUtc } from '../utils/zonedTime';
 import type { AuditService } from './auditService';
 import type { CalendarEventCodec } from './calendarEventCodec';
 import { toCalendarEventDto } from './calendarEventMapper';
-import { buildAppointmentWindow, buildTaskTime } from './calendarEventTime';
+import { assertNotPastDay, buildAppointmentWindow, buildTaskTime } from './calendarEventTime';
 import type { CalendarLabelService } from './calendarLabelService';
 import { assertPatientExists, patientExists } from './measurementLookups';
 import type { PortalAccessClosure } from './portalAccessClosure';
@@ -104,6 +104,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     const isTask = input.kind === 'task';
     if (isTask && !input.title.trim()) throw new AppError(TASK_TITLE_MESSAGE, 400);
     const time = isTask ? buildTaskTime(input, now()) : { ...buildAppointmentWindow(input.startAt, input.endAt, now()), allDay: false };
+    assertNotPastDay(time.startAt, now());
     if (input.patientId) await assertPatientExists(input.patientId);
     await labels.assertActive(input.labelId);
     const feeFields = isTask
@@ -152,6 +153,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       const time = buildTaskTime(input, now());
       // Only a real move: sending the same time again must not repeat a notice.
       if (time.startAt.getTime() !== doc.startAt.getTime() || time.allDay !== doc.allDay) {
+        assertNotPastDay(time.startAt, now());
         doc.set('reminder', { ...EMPTY_REMINDERS });
         // Written even if it was loaded empty: the job may claim a mark before this save.
         doc.markModified('reminder');

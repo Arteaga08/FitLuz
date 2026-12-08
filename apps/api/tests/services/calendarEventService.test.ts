@@ -376,7 +376,7 @@ describe('calendarEventService.listRange', () => {
   });
 
   it('orders by start and filters by kind and patient', async () => {
-    const { calendarEventService } = setup();
+    const { calendarEventService } = createCalendarServicesForTest({ now: () => new Date('2026-12-01T12:00:00Z') });
     const [a, b] = [await createTestPatient(), await createTestPatient()];
     const label = await createTestLabel();
     await at(a.id, '2026-12-03T20:00:00.000Z', { title: 'tarde' });
@@ -407,7 +407,7 @@ describe('calendarEventService.listRange', () => {
 
 describe('calendarEventService.listForPatient', () => {
   it('lists appointments and tasks newest first, paginated, and 404s on an unknown patient', async () => {
-    const { calendarEventService } = setup();
+    const { calendarEventService } = createCalendarServicesForTest({ now: () => new Date('2026-12-01T12:00:00Z') });
     const patient = await createTestPatient();
     const label = await createTestLabel();
     for (const day of ['01', '02', '03']) await createTestAppointment(patient.id, { startAt: `2026-12-${day}T16:00:00.000Z`, title: day });

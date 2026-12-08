@@ -241,6 +241,9 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 - **Cascada:** borrar a un paciente inactivo borra todos sus eventos (citas y tareas ligadas a él); las tareas sin paciente no se tocan.
 - **Auditoría** (módulo `calendar`, solo ids, nombres de campo y estados; nunca títulos, notas ni montos): `calendar_event.created|updated|status_changed|rescheduled|payment_marked|deleted`, `calendar_label.created|updated|seeded`.
 
+- No se agenda en días pasados (hora de Ciudad de México): ni citas nuevas o reagendadas ni tareas nuevas o movidas.
+  Lo que ya pasó se puede ver y marcar (asistencia y cobro).
+
 ## Recordatorios (B7)
 
 Telegram es **solo para ella**: ahí le llegan los avisos de su agenda. A los pacientes se les escribe por WhatsApp desde su propio teléfono, con enlaces `wa.me` que abren el mensaje ya escrito (gratis, sin la API de Meta).

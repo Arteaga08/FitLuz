@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { createLogger } from '../../src/config/logger';
 import { AuditLog } from '../../src/models/AuditLog';
@@ -10,6 +10,9 @@ import { buildAppointmentInput, buildTaskInput, createTestAppointment, createTes
 import { accessCookie, buildPatientInput } from '../helpers/patientFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
 import { createTestEnv } from '../helpers/testEnv';
+
+// Fixed "today" before every date used here, so none of them becomes a past day later.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T12:00:00Z') });
 
 useTestDatabase('patient_event_routes_test');
 

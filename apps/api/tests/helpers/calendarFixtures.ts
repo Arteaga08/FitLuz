@@ -40,7 +40,8 @@ const createCalendarServicesForTest = ({ now, defaultFeeCents = 0 }: { now?: () 
   const logger = createSilentLogger();
   const codec = createCalendarEventCodec({ cipher: createFieldCipher(CALENDAR_ENCRYPTION_KEY, 'clinical'), logger });
   const getDefaultFeeCents = async (): Promise<number> => defaultFeeCents;
-  const clock = now ?? (() => new Date());
+  // Fixed by default: the fixture dates must never turn into past days as the real calendar moves on.
+  const clock = now ?? (() => new Date('2026-12-01T12:00:00Z'));
   const labelService = createCalendarLabelService({ audit });
   const calendarEventService = createCalendarEventService({ codec, audit, labels: labelService, getDefaultFeeCents, now: clock });
   const appointmentLifecycle = createAppointmentLifecycle({ events: calendarEventService, now: clock });

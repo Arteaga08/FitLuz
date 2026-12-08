@@ -5,7 +5,7 @@ import { CalendarEvent } from '../models/CalendarEvent';
 import { AppError } from '../utils/AppError';
 import { assertAppointmentTransition, assertTaskTransition, canReschedule } from '../utils/appointmentStatus';
 import type { Actor } from '../utils/requestActor';
-import { buildAppointmentWindow } from './calendarEventTime';
+import { assertNotPastDay, buildAppointmentWindow } from './calendarEventTime';
 import type { CalendarEventService } from './calendarEventService';
 
 type AppointmentLifecycleDeps = {
@@ -60,6 +60,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
     if (doc.kind === 'task') throw new AppError(NO_RESCHEDULE_TASK_MESSAGE, 400);
     if (!canReschedule(doc.status as never)) throw new AppError(NO_RESCHEDULE_ATTENDED_MESSAGE, 409);
     const { startAt, endAt } = buildAppointmentWindow(input.startAt, input.endAt, now());
+    assertNotPastDay(startAt, now());
     await events.sealPortalAccess(doc);
     const result = await applyIfUnchanged(
       id,
