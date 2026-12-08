@@ -306,6 +306,22 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 - **Dependencias nuevas:** `@react-pdf/renderer` y `react` (sin Chromium). Tipografías Barlow y Barlow Condensed (OFL) en `apps/api/assets/fonts`; el Dockerfile las copia a la imagen.
 - **Auditoría** (módulo `exports`, solo ids y conteos): `export.plan_pdf`, `export.patient_record_pdf`, `export.measurements_pdf`.
 
+## Acceso del paciente a la libreta (B10a)
+
+| Ruta (`/api/v1`) | Quién | Qué hace |
+|---|---|---|
+| `GET /patients/:id/portal-access` · `DELETE …` | sesión de ella | Estado y vencimiento · revoca |
+| `POST /patients/:id/portal-access/invitation` | sesión de ella | `{ url, expiresAt }`; anula PIN, celular y sesiones anteriores |
+| `POST /portal/invitations/:token/accept` | límite por IP | Con `{ pin }` crea el PIN, reconoce el celular y abre sesión |
+| `POST /portal/login` | celular reconocido | Con `{ pin }` abre sesión |
+| `POST /portal/refresh` · `POST /portal/logout` | cookie del portal | Renueva · cierra (el celular sigue reconocido) |
+| `GET /portal/me` · `GET /portal/week?week=` | sesión del paciente | Nombre y vencimiento · rutina del plan activo |
+
+- El acceso dura hasta el final del día de la siguiente cita, con tope de 60 días. Tras 7 días sin uso pide el PIN.
+- Respuestas del portal: `401` basta el PIN · `403` hace falta una invitación nueva · `423` bloqueado (5 PIN fallidos).
+- Cookies `portal_*` con `Path=/api/v1/portal`; las sesiones de un lado no sirven en el otro.
+- La web atiende el enlace en `/mi-libreta/invitacion/:token` y debe usar `Referrer-Policy: no-referrer`.
+
 ## Despliegue en Railway
 
 1. **Atlas:** cluster, usuario dedicado `readWrite` en su base, URI con el nombre de base y la contraseña codificada. El plan gratuito **no tiene respaldos**: decidir antes de cargar pacientes reales (ver `docs/TODO.md`).

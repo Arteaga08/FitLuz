@@ -20,10 +20,11 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B7 — Recordatorios | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–19, 1282 tests) | `feat/b7-reminders` | Plan: `docs/superpowers/plans/2026-12-06-b7-reminders.md` |
 | B8 — PDF e Inicio | A | ✅ Hecho, revisado y mergeado a `main` (Tasks 0–16, 1376 tests) | `feat/b8-pdf-overview` | Plan: `docs/superpowers/plans/2026-12-07-b8-pdf-overview.md` |
 | B9 — Revisión de seguridad del backend | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b9-security-review` | Plan: `docs/superpowers/plans/2026-12-07-b9-security-review.md` |
-| B10 — Libreta de entrenamiento (API) | A | 📝 Diseño por aprobar | — | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md`. Va después de B9 |
+| B10a — Acceso del paciente a la libreta (API) | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b10a-portal-access` | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md` |
+| B10b — Libreta de entrenamiento (API) | A | ⏳ Pendiente | — | `WorkoutLog`, comentarios, control de versión y cascada |
 | D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
-| F7 — Libreta de entrenamiento (web) | C | 📝 Diseño por aprobar | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
+| F7 — Libreta de entrenamiento (web) | C | ⏳ Pendiente | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 
 ---
@@ -263,3 +264,11 @@ Plan con los hallazgos: `docs/superpowers/plans/2026-12-07-b9-security-review.md
 - Revisión de código: sin hallazgos críticos ni altos. Corregidos: los restos de un paciente borrado respondían 404 también al borrarlos; sus cobros seguían contando; el enlace de WhatsApp daba 409 en lugar de 404; un índice que fallara al arrancar no decía cuál.
 - Verificación: typecheck, build, 1405 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido contra `node dist/server.js` en modo producción con una base desechable (arranques inválidos abortan, índices creados, `RPE >8` y `<70 kg` intactos, token de Telegram anulado, 404 en restos, 429 en el 6.º login); los logs no contienen datos del paciente.
 - PDF del historial con 365 mediciones y 20 métricas: de 8.7 s a 0.4 s en la máquina de desarrollo.
+
+## B10a — Acceso del paciente a la libreta
+
+Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md`. Rama `feat/b10a-portal-access`.
+
+**Cierre (2026-12-07)**
+- Revisión de seguridad: sin hallazgos graves. Corregidos: un bloqueo que quedara a medias ahora se completa; una renovación en curso ya no sobrevive al cierre de sesión. Queda por decidir si reagendar una cita pasada debe revivir un acceso vencido (ver `TODO.md`).
+- Verificación: typecheck, build, 1467 tests y `pnpm audit --prod` sin vulnerabilidades; recorrido contra `node dist/server.js` en modo producción con una base desechable (invitación, PIN, bloqueo, 429, aislamiento, vencimiento por agenda y cascada); los logs no contienen datos del paciente.
