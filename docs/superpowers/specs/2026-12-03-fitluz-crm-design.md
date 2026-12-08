@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Una nutrióloga que arma dietas y rutinas a distancia (no entrena en persona) necesita un CRM web para llevar el expediente y el progreso de sus pacientes, armar planes de rutina y dieta, agendar consultas y tareas, anotar cobros y mandar recordatorios. Hay una sola usuaria y los pacientes no entran al sistema. La interfaz es en español (México), con zona horaria America/Mexico_City y moneda MXN. Se manejan datos de salud, que la LFPDPPP clasifica como datos personales sensibles. El repo está vacío (solo README). Es una tarea **grande/crítica**, así que aplica el flujo completo de los estándares.
+Una nutrióloga que arma dietas y rutinas a distancia (no entrena en persona) necesita un CRM web para llevar el expediente y el progreso de sus pacientes, armar planes de rutina y dieta, agendar consultas y tareas, anotar cobros y mandar recordatorios. Hay una sola usuaria y los pacientes no entran al sistema (cambio en estudio: `2026-12-07-workout-log-design.md`). La interfaz es en español (México), con zona horaria America/Mexico_City y moneda MXN. Se manejan datos de salud, que la LFPDPPP clasifica como datos personales sensibles. El repo está vacío (solo README). Es una tarea **grande/crítica**, así que aplica el flujo completo de los estándares.
 
 ## Decisiones tomadas con el usuario
 

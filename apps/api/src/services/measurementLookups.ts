@@ -15,17 +15,27 @@ const findPatientHeight = async (patientId: string): Promise<number> => {
   return patient.heightCm;
 };
 
+const patientExists = async (patientId: string): Promise<boolean> =>
+  Types.ObjectId.isValid(patientId) && (await Patient.exists({ _id: patientId })) !== null;
+
 const assertPatientExists = async (patientId: string): Promise<void> => {
-  if (!Types.ObjectId.isValid(patientId) || !(await Patient.exists({ _id: patientId }))) {
+  if (!(await patientExists(patientId))) {
     throw new AppError(PATIENT_NOT_FOUND, 404);
   }
 };
 
 // Every query filters by { _id, patientId }: another patient's record is a 404.
-const findOwnedMeasurement = async (patientId: string, measurementId: string) => {
+const findStoredMeasurement = async (patientId: string, measurementId: string) => {
   const valid = Types.ObjectId.isValid(patientId) && Types.ObjectId.isValid(measurementId);
   const doc = valid ? await Measurement.findOne({ _id: measurementId, patientId }) : null;
   if (!doc) throw new AppError(NOT_FOUND_MESSAGE, 404);
+  return doc;
+};
+
+// A record left behind by a failed deletion cascade is as gone as its patient: it can only be erased.
+const findOwnedMeasurement = async (patientId: string, measurementId: string) => {
+  const doc = await findStoredMeasurement(patientId, measurementId);
+  if (!(await patientExists(patientId))) throw new AppError(NOT_FOUND_MESSAGE, 404);
   return doc;
 };
 
@@ -35,4 +45,4 @@ const parseDay = (input: string): Date => {
   return date;
 };
 
-export { assertPatientExists, findOwnedMeasurement, findPatientHeight, parseDay };
+export { assertPatientExists, findOwnedMeasurement, findPatientHeight, findStoredMeasurement, parseDay, patientExists };

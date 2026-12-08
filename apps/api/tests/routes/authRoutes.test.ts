@@ -18,8 +18,9 @@ const env = createTestEnv();
 const logger = createLogger(env);
 const BASE = '/api/v1/auth';
 
-const buildAuthApp = (options: { rateLimit?: boolean } = {}) => {
-  const appEnv = options.rateLimit ? createTestEnv({ RATE_LIMIT_ENABLED: 'true' }) : env;
+const buildAuthApp = (options: { rateLimit?: boolean; trustProxy?: boolean } = {}) => {
+  const proxy: Record<string, string> = options.trustProxy ? { TRUST_PROXY_HOPS: '1' } : {};
+  const appEnv = options.rateLimit ? createTestEnv({ RATE_LIMIT_ENABLED: 'true', ...proxy }) : env;
   const services = createAuthServices({ env: appEnv, logger });
   const apiRouter = Router();
   apiRouter.use('/auth', createAuthRouter({ authService: services.authService, env: appEnv }));
@@ -338,5 +339,19 @@ describe('after an operator reset', () => {
     expect(newPassword.status).toBe(200);
     expect(newPassword.body.data).toEqual({ next: 'verify' });
     expect(readCookies(newPassword).challenge_token).not.toBe('');
+  });
+});
+
+describe('login attempts per account', () => {
+  const attempt = (app: ReturnType<typeof buildAuthApp>['app'], email: string, ip: string) =>
+    request(app).post(`${BASE}/login`).set('X-Forwarded-For', ip).send({ email, password: 'wrong-password-123' });
+
+  it('stops after 10 failures for the same email, whatever the IP', async () => {
+    const { app } = buildAuthApp({ rateLimit: true, trustProxy: true });
+    for (let index = 0; index < 10; index += 1) {
+      expect((await attempt(app, TEST_EMAIL, `10.0.0.${index}`)).status).toBe(401);
+    }
+    expect((await attempt(app, TEST_EMAIL.toUpperCase(), '10.0.1.1')).status).toBe(429);
+    expect((await attempt(app, 'otra@example.com', '10.0.1.2')).status).toBe(401);
   });
 });

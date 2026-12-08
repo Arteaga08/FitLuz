@@ -74,12 +74,18 @@ describe('telegramLinkService.consume', () => {
     expect(await TelegramLink.countDocuments()).toBe(0);
   });
 
-  it('replaces the linked chat', async () => {
+  it('never replaces a linked chat: it has to be unlinked first', async () => {
     const services = createReminderServicesForTest();
     await services.telegramLinkService.consume(await newToken(services), '111');
-    await services.telegramLinkService.consume(await newToken(services), '222');
-    expect(await services.telegramLinkService.getChatId()).toBe('222');
+    expect(await services.telegramLinkService.consume(await newToken(services), '222')).toBe(false);
+    expect(await services.telegramLinkService.getChatId()).toBe('111');
     expect(await TelegramLink.countDocuments()).toBe(1);
+  });
+
+  it('lets the linked chat link again', async () => {
+    const services = createReminderServicesForTest();
+    await services.telegramLinkService.consume(await newToken(services), '111');
+    expect(await services.telegramLinkService.consume(await newToken(services), '111')).toBe(true);
   });
 });
 
@@ -104,6 +110,22 @@ describe('telegramLinkService status, unlink and audit', () => {
     await services.telegramLinkService.unlink('user', { actor: TEST_ACTOR });
     expect(await TelegramLink.countDocuments()).toBe(0);
     expect(await AuditLog.countDocuments({ action: 'telegram.unlinked' })).toBe(1);
+  });
+
+  it.each(['user', 'chat'] as const)('kills the pending link when unlinked by %s', async (by) => {
+    const services = createReminderServicesForTest();
+    const token = await newToken(services);
+    await services.telegramLinkService.unlink(by);
+    expect(await services.telegramLinkService.consume(token, TEST_CHAT_ID)).toBe(false);
+  });
+
+  // The old chat blocking the bot must not cancel the QR she just generated for a new one.
+  it('keeps the pending link when the old chat blocked the bot', async () => {
+    const services = createReminderServicesForTest();
+    await services.telegramLinkService.consume(await newToken(services), '111');
+    const token = await newToken(services);
+    await services.telegramLinkService.unlink('blocked', { chatId: '111' });
+    expect(await services.telegramLinkService.consume(token, '222')).toBe(true);
   });
 
   it('audits without the chat id or the token', async () => {

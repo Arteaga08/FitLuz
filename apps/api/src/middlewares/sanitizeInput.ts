@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { filterXSS } from 'xss';
+import { hasMarkup } from '../validators/plainText';
 
 // Credentials must reach the service byte-for-byte, so they are never escaped.
 const CREDENTIAL_KEYS = new Set([
@@ -17,7 +18,8 @@ const CREDENTIAL_KEYS = new Set([
 const PLAIN_TEXT_KEYS = new Set(['injuries', 'allergies', 'conditions', 'notes', 'text']);
 
 const sanitizeValue = (value: unknown): unknown => {
-  if (typeof value === 'string') return filterXSS(value);
+  // The library also escapes a lone "<" or ">" ("RPE >8", "<70 kg"), so it only runs on what could open a tag.
+  if (typeof value === 'string') return hasMarkup(value) ? filterXSS(value) : value;
   if (Array.isArray(value)) return value.map(sanitizeValue);
   if (value !== null && typeof value === 'object') {
     const sanitized: Record<string, unknown> = {};

@@ -23,6 +23,8 @@ type Env = Readonly<{
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'production', 'test'];
 const MIN_SECRET_LENGTH = 48;
+// A random hex or base64 secret of this length always has more; "aaaa…" or "abcabc…" do not.
+const MIN_SECRET_DISTINCT_CHARS = 10;
 const DB_NAME_PATTERN = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)/;
 
 const STORAGE_VARIABLES = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
@@ -90,12 +92,19 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     const value = required(name);
     if (value && value.length < MIN_SECRET_LENGTH) {
       errors.push(`${name} must be at least ${MIN_SECRET_LENGTH} characters`);
+    } else if (value && new Set(value).size < MIN_SECRET_DISTINCT_CHARS) {
+      errors.push(`${name} is too repetitive: generate it randomly`);
     }
     return value;
   };
 
   const nodeEnv = NODE_ENVS.find((candidate) => candidate === source.NODE_ENV);
   if (!nodeEnv) errors.push(`NODE_ENV must be one of: ${NODE_ENVS.join(', ')}`);
+
+  // The image sets APP_RUNTIME: a platform variable cannot silently turn a deploy into development.
+  if (source.APP_RUNTIME === 'container' && nodeEnv !== 'production') {
+    errors.push('NODE_ENV must be production inside the container image');
+  }
 
   const mongodbUri = required('MONGODB_URI');
   if (mongodbUri && !DB_NAME_PATTERN.test(mongodbUri)) {
@@ -104,6 +113,7 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
 
   const jwtSecret = requiredSecret('JWT_SECRET');
   const encryptionKey = requiredSecret('ENCRYPTION_KEY');
+  if (jwtSecret && jwtSecret === encryptionKey) errors.push('ENCRYPTION_KEY must differ from JWT_SECRET');
   const appName = required('APP_NAME');
 
   let clientUrl = required('CLIENT_URL');
@@ -130,6 +140,13 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     { min: 0, max: 10 },
     errors,
   );
+
+  if (nodeEnv === 'production') {
+    if (!cookieSecure) errors.push('COOKIE_SECURE cannot be false in production');
+    if (!rateLimitEnabled) errors.push('RATE_LIMIT_ENABLED cannot be false in production');
+    // No default: too low and every client shares one IP; too high and X-Forwarded-For can be forged.
+    if (!source.TRUST_PROXY_HOPS?.trim()) errors.push('TRUST_PROXY_HOPS is required in production');
+  }
 
   // All or none. Production needs them: stub URLs would break the interface and the PDFs.
   const [cloudName, apiKey, apiSecret] = STORAGE_VARIABLES.map((name) => source[name]?.trim() ?? '');

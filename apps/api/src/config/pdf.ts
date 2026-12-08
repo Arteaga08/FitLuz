@@ -23,7 +23,11 @@ const OVERVIEW_CHARGES_LIMIT = 10;
 const PLAN_RENEWAL_WINDOW_DAYS = 7;
 const PLANS_TO_RENEW_MAX = 50;
 
+// Rendering blocks the server: about a year of weekly records. The CSV export keeps everything.
+const TRACKING_PDF_MAX_RECORDS = 52;
+
 export {
+  TRACKING_PDF_MAX_RECORDS,
   DEFAULT_ACCENT_COLOR,
   LOGO_FETCH_TIMEOUT_MS,
   LOGO_HOST,

@@ -11,7 +11,7 @@ import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { createLibraryServicesForTest, createTestExercise } from './libraryFixtures';
 import { createSilentLogger } from './patientFixtures';
 
-const PLAN_ENCRYPTION_KEY = 'f'.repeat(48);
+const PLAN_ENCRYPTION_KEY = 'fixture-key-0123456789-abcdefghij-0123456789-xyz';
 
 // Client-side shapes: only the exercise id travels, the server adds the three name snapshots.
 const buildExerciseInput = (exerciseId: string, overrides: Record<string, unknown> = {}) => ({

@@ -38,7 +38,7 @@ const listExercisesQuerySchema = Joi.object({
   categoryId: idField('Revisa los filtros de la búsqueda.'),
   equipmentId: idField('Revisa los filtros de la búsqueda.'),
   includeArchived: Joi.string().valid('true', 'false'),
-  page: Joi.string().pattern(/^\d+$/),
+  page: Joi.string().pattern(/^\d{1,6}$/),
   limit: Joi.string().pattern(/^\d+$/),
 }).messages({ '*': 'Revisa los filtros de la búsqueda.' });
 

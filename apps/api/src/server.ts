@@ -8,7 +8,7 @@ import { createLogger } from './config/logger';
 import type { Logger } from './config/logger';
 import { SCHEDULER_INTERVAL_MS } from './config/reminders';
 import { startScheduler } from './jobs/scheduler';
-import { ensureReminderIndexes } from './services/reminderIndexes';
+import { ensureIndexes } from './services/ensureIndexes';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -37,6 +37,8 @@ const start = async (): Promise<void> => {
 
   const logger = createLogger(env);
   await connectDb(env, logger);
+  // Before listening: if an index cannot be built, the API does not serve without that guarantee.
+  await ensureIndexes(logger);
 
   const app = buildApp({ env, logger });
   const server = app.listen(env.port, (error?: Error) => {
@@ -49,9 +51,6 @@ const start = async (): Promise<void> => {
     }
     logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'API listening');
   });
-
-  // The claims rely on unique indexes, and production connects with autoIndex off.
-  if (env.telegram) await ensureReminderIndexes();
 
   // Notices only run in the real process (never in tests or scripts) and only with Telegram configured.
   const scheduler = env.telegram ? startReminderScheduler(env, logger) : null;

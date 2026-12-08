@@ -26,7 +26,7 @@ const connectWithRetry = async (connect: () => Promise<unknown>, options: RetryO
   }
 };
 
-// autoIndex is off in production: indexes are synced as a deploy step instead.
+// autoIndex is off in production: server.ts creates the indexes before listening.
 // Connection errors are not logged verbatim because they can include the URI.
 const connectDb = async (env: Pick<Env, 'mongodbUri' | 'nodeEnv'>, logger: Pick<Logger, 'warn' | 'info'>): Promise<void> => {
   mongoose.set('strictQuery', true);

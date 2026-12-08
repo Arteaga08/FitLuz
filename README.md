@@ -43,18 +43,18 @@ El servidor se niega a arrancar si falta alguna requerida o si es inválida. Los
 | `PORT` | no | Puerto (default 4000) |
 | `APP_NAME` | sí | Nombre de la marca/consultorio para logs y mensajes |
 | `MONGODB_URI` | sí | Cadena de conexión **con nombre de base explícito** antes del `?` |
-| `JWT_SECRET` | sí | Mínimo 48 caracteres, distinto por entorno |
+| `JWT_SECRET` | sí | Mínimo 48 caracteres generados al azar, distinto por entorno y distinto de `ENCRYPTION_KEY` |
 | `ENCRYPTION_KEY` | sí | Mínimo 48 caracteres; cifra campos clínicos. **Si se pierde, esos datos no se recuperan** |
 | `CLIENT_URL` | sí | Origen del frontend; `https` obligatorio en producción |
-| `COOKIE_SECURE` | no | Default `true` fuera de desarrollo |
-| `RATE_LIMIT_ENABLED` | no | Default `true` fuera de desarrollo |
-| `TRUST_PROXY_HOPS` | no | Saltos de proxy delante de la API (default 0) |
+| `COOKIE_SECURE` | no | Default `true` fuera de desarrollo; en producción no puede ser `false` |
+| `RATE_LIMIT_ENABLED` | no | Default `true` fuera de desarrollo; en producción no puede ser `false` |
+| `TRUST_PROXY_HOPS` | en producción | Saltos de proxy delante de la API (default 0 fuera de producción) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | **sí en producción** | Fotos de ejercicios y logo. Van las tres o ninguna: con dos de tres el servidor no arranca. En desarrollo y test, vacías = almacenamiento en memoria (URLs falsas, sin subidas reales). Solo en el servidor, nunca en `NEXT_PUBLIC_*` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | no | Avisos por Telegram. Van las tres o ninguna. Usuario del bot sin `@`; secreto de 32 a 256 caracteres `A-Z a-z 0-9 _ -`. Sin ellas no se envía nada |
 
 ## Seguridad (B0)
 
-Cadena de middleware: helmet → CORS con lista blanca → health → verificación de origen (CSRF) → rate limit global → JSON (10 KB; 64 KB en `/privacy-notices`, planes, plantillas y el webhook de Telegram) → cookies → sanitización anti NoSQL → sanitización XSS → rutas → 404 → manejador de errores. El origen y el límite global solo miran headers e IP, por eso van antes de leer el body.
+Cadena de middleware: helmet → CORS con lista blanca → health → verificación de origen (CSRF) → rate limit global → JSON (10 KB; 64 KB en `/privacy-notices`, planes, plantillas y el webhook de Telegram) → cookies → sanitización anti NoSQL → sanitización XSS (solo en textos que podrían abrir una etiqueta: `RPE >8` se guarda tal cual) → rutas → 404 → manejador de errores. El origen y el límite global solo miran headers e IP, por eso van antes de leer el body.
 
 - Errores en producción sin stack ni detalles internos; logs sin datos personales ni secretos.
 - Cifrado AES-256-GCM de campos (`utils/fieldCipher.ts`) y bitácora de auditoría append-only.
@@ -75,7 +75,7 @@ Una sola usuaria, sin registro público. Login en dos pasos con TOTP obligatorio
 | `GET /api/v1/auth/me` | sesión | `{ id, email, twoFactorEnabled }` |
 
 - **Cookies:** `HttpOnly`, `SameSite=Strict`, `Secure` según `COOKIE_SECURE`. Access de 15 min (se renueva solo con el refresh); refresh de 7 días sin usar, con tope de 30 días desde el inicio de sesión; reto de 5 min. Refresh y reto solo viajan a `/api/v1/auth`.
-- **Bloqueo:** 5 intentos fallidos cada 15 minutos por IP, compartidos entre login, código y alta del 2FA. Los intentos correctos no cuentan. **Requiere `TRUST_PROXY_HOPS` bien configurado en Railway**: si no, todas las visitas se verían con la IP del proxy y un atacante bloquearía a la usuaria.
+- **Bloqueo:** 5 intentos fallidos cada 15 minutos por IP, compartidos entre login, código y alta del 2FA. Los intentos correctos no cuentan. Además, 10 fallos por hora para un mismo correo desde cualquier IP (quien conozca el correo puede retrasarle la entrada hasta una hora). **Requiere `TRUST_PROXY_HOPS` bien configurado en Railway**: si no, todas las visitas se verían con la IP del proxy y un atacante bloquearía a la usuaria.
 - **Códigos TOTP de un solo uso** y tolerancia de ±30 s de reloj.
 - **Auditoría** (sin correo, contraseña, código ni tokens): `auth.login_succeeded`, `auth.login_failed`, `auth.2fa_failed`, `auth.2fa_enabled`, `auth.refresh_reuse_detected`, `auth.admin_created`, `auth.password_reset`, `auth.2fa_reset`.
 - **Sin códigos de recuperación:** si pierde el celular se corre `reset-2fa`.
@@ -249,8 +249,8 @@ Telegram es **solo para ella**: ahí le llegan los avisos de su agenda. A los pa
 |---|---|---|
 | `GET /telegram` | sesión | `{ configured, linked, linkedAt }` |
 | `POST /telegram/link` | sesión | `{ url, expiresAt }`: enlace `t.me` de un solo uso, 10 min (409 sin configuración) |
-| `DELETE /telegram/link` | sesión | Desvincula (idempotente) |
-| `POST /telegram/webhook` | header secreto, 60/min por IP | Lo llama Telegram: `/start <token>` vincula, `/stop` desvincula. Secreto malo → 401; sin configuración → 404 |
+| `DELETE /telegram/link` | sesión | Desvincula y anula el enlace pendiente (idempotente) |
+| `POST /telegram/webhook` | header secreto, 60/min por IP | Lo llama Telegram: `/start <token>` vincula (nunca reemplaza un chat ya vinculado: primero hay que desvincular), `/stop` desvincula. Secreto malo → 401; sin configuración → 404 |
 | `GET /calendar-events/:id/whatsapp-link` | sesión | `{ url }` con el recordatorio de esa cita (409 en tareas) |
 | `PATCH /settings` | sesión | Además: `dailyDigestHour` (0–23, 7) y `appointmentLeadMinutes` (5–120, 30) |
 
@@ -313,6 +313,9 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 3. **Servicio `api`:** Root Directory `/` (vacío), variable `RAILWAY_DOCKERFILE_PATH=apps/api/Dockerfile`, Custom Start Command **vacío**, healthcheck `/api/v1/health/ready`, una sola réplica.
 4. Hacer **push** de todo lo que el build necesita antes de desplegar: Railway construye lo que hay en GitHub, no tu copia local.
 5. Tras el primer despliegue, confirmar `TRUST_PROXY_HOPS` mirando `x-forwarded-for` en logs reales.
+
+- Los índices de todos los modelos se crean al arrancar; si uno no se puede crear (p. ej. datos duplicados), la API no levanta.
+- La imagen fija `APP_RUNTIME=container`: dentro del contenedor solo arranca con `NODE_ENV=production`.
 
 ## Pruebas
 

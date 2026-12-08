@@ -39,8 +39,8 @@
 - [ ] Probar con un bot real antes del despliegue (`telegram-webhook set`, vincular, ver los avisos y abrir el botón de WhatsApp en el teléfono).
 - [ ] El scheduler vive en memoria: correr una sola réplica. Si el proceso está caído más de 1 h, los avisos de ese lapso se omiten.
 - [ ] Si el proceso muere entre reclamar un aviso y enviarlo, ese aviso se pierde (se prefiere a duplicarlo).
-- [ ] Desvincular desde el CRM no invalida el enlace pendiente: quien ya tenga el QR puede vincular otro chat durante sus 10 minutos. Propuesta: borrar `TelegramLinkToken` al desvincular (por decidir).
-- [ ] `sync-indexes` (P1): al arrancar solo se crean los índices de los avisos (`DigestRun`, `TelegramLink`, `TelegramLinkToken`); los demás modelos siguen sin índices en producción hasta ese script.
+- [x] Desvincular anula el enlace pendiente y un enlace nunca reemplaza un chat vinculado (B9).
+- [x] Los índices de todos los modelos se crean al arrancar (B9); `sync-indexes` ya no hace falta para la integridad.
 - [ ] F6 pinta el QR de vinculación, los botones de WhatsApp y el formulario de horarios.
 
 
@@ -48,8 +48,25 @@
 - [ ] Las tipografías del PDF no dibujan emojis (salen en blanco o como un signo raro). Si ella los usa en notas o nombres de comida, decidir en la interfaz: avisar al escribirlos o quitarlos al generar.
 - [ ] La rutina no tiene una nota general al pie (la dieta sí, "Indicaciones"). Es un campo nuevo del plan; por decidir.
 - [ ] Al copiar o buscar texto dentro del PDF se pierde la "i" de la ligadura "fi" ("Zafiro" sale como "Zafro"). A la vista y al imprimir está bien.
-- [ ] El historial en PDF no tiene tope de mediciones y el servidor se queda ocupado mientras lo arma: con 365 registros y 20 métricas propias son unos 27 s. Con uso normal tarda menos de 1 s. Por decidir: limitar a las últimas N (el CSV conserva todo).
+- [x] El historial en PDF toma las últimas 52 mediciones y lo dice; el CSV conserva todo (B9).
 - [ ] Inicio muestra hasta 50 planes por renovar, los más antiguos primero: con 50 o más vencidos de pacientes activos, los de esta semana no aparecerían. Por decidir el orden.
 - [ ] El expediente muestra solo el consentimiento vigente, no el historial de aceptaciones que mencionaba el plan de B8. Por decidir.
-- [ ] Revisar en B9: `<` y `>` en campos fuera de la lista de texto libre (p. ej. la carga "RPE >8" o el objetivo "<70 kg") se guardan como `&lt;`/`&gt;` y así salen en el PDF.
+- [x] `<` y `>` se guardan tal cual cuando no pueden abrir una etiqueta (B9). Lo guardado antes con `&lt;`/`&gt;` no se migra: reiniciar los datos de desarrollo.
 - [ ] Ver el PDF con el logo real de Cloudinary (en pruebas no hay logo descargable).
+
+## Seguridad (revisión B9, sin cambio de código)
+- [ ] El aviso de privacidad debe nombrar a Telegram como encargado: recibe nombre, teléfono y horario del paciente.
+- [ ] `goal` y los nombres de etiquetas van en claro (permitido por la spec); una etiqueta como "Diabetes" es dato sensible. Lo decide ella o su asesor.
+- [ ] Un enlace de consentimiento filtrado permite aceptar durante 7 días; solo se anula generando otro.
+- [ ] Si falla un paso del borrado en cascada no se reintenta: los restos ya no se pueden leer (404) ni cuentan como cobros, pero siguen en la base hasta borrarlos. Ver `patient.cascade_failed` en la bitácora.
+- [ ] No se audita la lectura de datos clínicos (sí exportaciones y PDF).
+- [ ] `AuditLog` guarda IPs sin plazo de conservación.
+- [ ] La edición de pacientes tiene la misma carrera de lectura-escritura que planes y mediciones.
+- [ ] F1: las páginas de consentimiento necesitan `Referrer-Policy: no-referrer` (el token va en la URL).
+- [ ] P1: fijar la versión de la imagen base `node:22-slim`.
+- [ ] P1: poner `TRUST_PROXY_HOPS` en Railway (ahora es obligatorio) y confirmarlo con los logs.
+
+## Libreta de entrenamiento (B10 / F7)
+- [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
+- [ ] Decidir si el paciente ve lo que hizo la vez anterior.
+- [ ] Etapa 2: videos en Cloudflare R2; revisar precios antes de construir.

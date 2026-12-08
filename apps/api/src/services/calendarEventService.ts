@@ -15,7 +15,7 @@ import type { CalendarEventCodec } from './calendarEventCodec';
 import { toCalendarEventDto } from './calendarEventMapper';
 import { buildAppointmentWindow, buildTaskTime } from './calendarEventTime';
 import type { CalendarLabelService } from './calendarLabelService';
-import { assertPatientExists } from './measurementLookups';
+import { assertPatientExists, patientExists } from './measurementLookups';
 
 type CalendarEventServiceDeps = {
   codec: CalendarEventCodec;
@@ -72,9 +72,16 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     audit.record({ actorType: 'user', actorId: actor.actorId, action: `calendar_event.${action}`, module: 'calendar', targetId, ip: actor.ip, after });
 
   // Malformed ids are the same as missing ones: 404.
-  const findEvent = async (id: string) => {
+  const findStored = async (id: string) => {
     const doc = Types.ObjectId.isValid(id) ? await CalendarEvent.findById(id) : null;
     if (!doc) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    return doc;
+  };
+
+  // An event left behind by a failed deletion cascade is as gone as its patient: it can only be erased.
+  const findEvent = async (id: string) => {
+    const doc = await findStored(id);
+    if (doc.patientId && !(await patientExists(doc.patientId.toString()))) throw new AppError(NOT_FOUND_MESSAGE, 404);
     return doc;
   };
 
@@ -158,9 +165,17 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
   };
 
   const remove = async (id: string, actor: Actor): Promise<void> => {
-    const doc = await findEvent(id);
+    const doc = await findStored(id);
     await doc.deleteOne();
     await record(actor, 'deleted', doc.id, ownerFields(doc));
+  };
+
+  // Same rule as findEvent, with one query for the whole range.
+  const withoutOrphans = async <T extends { patientId?: Types.ObjectId | null }>(docs: T[]): Promise<T[]> => {
+    const ids = docs.flatMap((doc) => (doc.patientId ? [doc.patientId] : []));
+    const found = await Patient.find({ _id: { $in: ids } }).select('_id').lean();
+    const alive = new Set(found.map((patient) => patient._id.toString()));
+    return docs.filter((doc) => !doc.patientId || alive.has(doc.patientId.toString()));
   };
 
   // Both days included, in calendar days of the app time zone.
@@ -177,7 +192,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       filter.patientId = patientId;
     }
     const docs = await CalendarEvent.find(filter).sort({ startAt: 1, _id: 1 }).limit(RANGE_MAX_EVENTS);
-    return docs.map(toDto);
+    return (await withoutOrphans(docs)).map(toDto);
   };
 
   const listForPatient = async (

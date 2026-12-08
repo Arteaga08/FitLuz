@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { MemoryStore, rateLimit } from 'express-rate-limit';
 
 type RateLimiterOptions = {
@@ -8,6 +8,8 @@ type RateLimiterOptions = {
   message?: string;
   // Count only failed responses (status >= 400). Used by login so a correct password never uses up attempts.
   skipSuccessfulRequests?: boolean;
+  // What is counted. By default the client IP.
+  keyGenerator?: (req: Request) => string;
 };
 
 const DEFAULT_MESSAGE = 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
@@ -19,6 +21,7 @@ const createRateLimiter = ({
   enabled,
   message = DEFAULT_MESSAGE,
   skipSuccessfulRequests = false,
+  keyGenerator,
 }: RateLimiterOptions): RequestHandler => {
   if (!enabled) return (_req, _res, next) => next();
   return rateLimit({
@@ -29,6 +32,7 @@ const createRateLimiter = ({
     store: new MemoryStore(),
     skipSuccessfulRequests,
     message: { status: 'error', message },
+    ...(keyGenerator ? { keyGenerator } : {}),
   });
 };
 

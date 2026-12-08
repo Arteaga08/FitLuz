@@ -50,8 +50,10 @@ const createChargeService = () => {
     const empty: ChargeList = { items: [], meta: buildMeta(0, page, limit), pendingCents: 0 };
     if (patientId !== undefined && !Types.ObjectId.isValid(patientId)) return empty;
 
+    // Only patients that still exist: leftovers of a failed deletion cascade cannot be opened or paid.
+    const patientIds = await Patient.distinct('_id', patientId !== undefined ? { _id: patientId } : {});
     const scope: Record<string, unknown> = {
-      ...(patientId !== undefined ? { patientId: new Types.ObjectId(patientId) } : {}),
+      patientId: { $in: patientIds },
       ...(from !== undefined || to !== undefined ? { startAt: range } : {}),
     };
     // Owed money (attended, unpaid) and collected money (paid, in any status, advance payments included).

@@ -5,7 +5,7 @@ import { createPlanCodec } from '../../src/services/planCodec';
 import { AppError } from '../../src/utils/AppError';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 
-const cipher = createFieldCipher('f'.repeat(48), 'clinical');
+const cipher = createFieldCipher('fixture-key-0123456789-abcdefghij-0123456789-xyz', 'clinical');
 const build = () => {
   const logger = { error: vi.fn() };
   return { codec: createPlanCodec({ cipher, logger }), logger };

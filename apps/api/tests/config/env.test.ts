@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../src/config/env';
 import { getAllowedOrigins } from '../../src/config/origins';
 
-const SECRET_A = 'a'.repeat(48);
-const SECRET_B = 'b'.repeat(48);
+const SECRET_A = 'abcdefghij012345'.repeat(3);
+const SECRET_B = 'klmnopqrst678901'.repeat(3);
 
 const validSource = (overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv => ({
   NODE_ENV: 'development',
@@ -44,7 +44,7 @@ describe('loadEnv', () => {
 
   it('rejects secrets shorter than 48 characters', () => {
     expect(() => loadEnv(validSource({ JWT_SECRET: 'a'.repeat(47) }))).toThrow(/JWT_SECRET must be at least 48/);
-    expect(() => loadEnv(validSource({ JWT_SECRET: 'a'.repeat(48) }))).not.toThrow();
+    expect(() => loadEnv(validSource({ JWT_SECRET: SECRET_A }))).not.toThrow();
     expect(() => loadEnv(validSource({ JWT_SECRET: 'short' }))).toThrow(/JWT_SECRET must be at least 48/);
     expect(() => loadEnv(validSource({ ENCRYPTION_KEY: 'short' }))).toThrow(/ENCRYPTION_KEY must be at least 48/);
   });
@@ -68,7 +68,7 @@ describe('loadEnv', () => {
   });
 
   it('requires an https CLIENT_URL in production', () => {
-    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', ...CLOUDINARY };
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
     expect(() => loadEnv(validSource(production))).toThrow(/CLIENT_URL must use https/);
     expect(() => loadEnv(validSource({ ...production, CLIENT_URL: 'https://app.example.com' }))).not.toThrow();
   });
@@ -78,7 +78,7 @@ describe('loadEnv', () => {
     expect(dev.cookieSecure).toBe(false);
     expect(dev.rateLimitEnabled).toBe(false);
 
-    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', ...CLOUDINARY }));
+    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY }));
     expect(prod.cookieSecure).toBe(true);
     expect(prod.rateLimitEnabled).toBe(true);
 
@@ -128,7 +128,7 @@ describe('loadEnv', () => {
     });
 
     it('requires all three in production', () => {
-      const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com' };
+      const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1' };
       expect(() => loadEnv(validSource(production))).toThrow(
         /CLOUDINARY_CLOUD_NAME is required[\s\S]*CLOUDINARY_API_KEY is required[\s\S]*CLOUDINARY_API_SECRET is required/,
       );
@@ -191,5 +191,34 @@ describe('loadEnv telegram', () => {
     expect(message).toContain('TELEGRAM_WEBHOOK_SECRET');
     expect(message).not.toContain('short-secret');
     expect(message).not.toContain(TELEGRAM.TELEGRAM_BOT_TOKEN);
+  });
+});
+
+describe('loadEnv hardening', () => {
+  const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
+
+  it('accepts a complete production configuration', () => {
+    expect(loadEnv(validSource(production))).toMatchObject({ cookieSecure: true, rateLimitEnabled: true, trustProxyHops: 1 });
+  });
+
+  it.each(['COOKIE_SECURE', 'RATE_LIMIT_ENABLED'])('refuses %s=false in production', (name) => {
+    expect(() => loadEnv(validSource({ ...production, [name]: 'false' }))).toThrow(`${name} cannot be false in production`);
+  });
+
+  it('requires TRUST_PROXY_HOPS in production', () => {
+    expect(() => loadEnv(validSource({ ...production, TRUST_PROXY_HOPS: undefined }))).toThrow(/TRUST_PROXY_HOPS is required/);
+  });
+
+  it('only runs in production inside the container image', () => {
+    expect(() => loadEnv(validSource({ APP_RUNTIME: 'container' }))).toThrow(/NODE_ENV must be production/);
+    expect(() => loadEnv(validSource({ ...production, APP_RUNTIME: 'container' }))).not.toThrow();
+  });
+
+  it('refuses the same value for both secrets', () => {
+    expect(() => loadEnv(validSource({ ENCRYPTION_KEY: SECRET_A }))).toThrow(/ENCRYPTION_KEY must differ from JWT_SECRET/);
+  });
+
+  it('refuses a secret made of a few repeated characters', () => {
+    expect(() => loadEnv(validSource({ JWT_SECRET: 'abc'.repeat(16) }))).toThrow(/JWT_SECRET is too repetitive/);
   });
 });
