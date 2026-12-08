@@ -102,7 +102,7 @@ describe('appointmentLifecycle.changeStatus', () => {
   it('toggles a task open → done → open, and answers 409 for the same status', async () => {
     const { appointmentLifecycle, calendarEventService } = setup();
     const label = await createTestLabel();
-    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id }) as never, TEST_ACTOR);
+    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id, date: '2026-12-20' }) as never, TEST_ACTOR);
     expect((await appointmentLifecycle.changeStatus(task.id, 'done', TEST_ACTOR)).status).toBe('done');
     expect((await appointmentLifecycle.changeStatus(task.id, 'open', TEST_ACTOR)).status).toBe('open');
     await expect(appointmentLifecycle.changeStatus(task.id, 'open', TEST_ACTOR)).rejects.toMatchObject({ statusCode: 409 });
@@ -111,7 +111,7 @@ describe('appointmentLifecycle.changeStatus', () => {
   it('answers 400 for a status that does not belong to the kind of event', async () => {
     const { appointmentLifecycle, calendarEventService } = setup();
     const label = await createTestLabel();
-    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id }) as never, TEST_ACTOR);
+    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id, date: '2026-12-20' }) as never, TEST_ACTOR);
     await expect(appointmentLifecycle.changeStatus(task.id, 'attended', TEST_ACTOR)).rejects.toMatchObject({ statusCode: 400 });
     const patient = await createTestPatient();
     const appointment = await createTestAppointment(patient.id);
@@ -181,7 +181,7 @@ describe('appointmentLifecycle.reschedule', () => {
   it('answers 400 for a task and 409 when the status changed during the write', async () => {
     const services = setup();
     const label = await createTestLabel();
-    const task = await services.calendarEventService.create(buildTaskInput({ labelId: label.id }) as never, TEST_ACTOR);
+    const task = await services.calendarEventService.create(buildTaskInput({ labelId: label.id, date: '2026-12-20' }) as never, TEST_ACTOR);
     await expect(services.appointmentLifecycle.reschedule(task.id, NEW_TIMES, TEST_ACTOR)).rejects.toMatchObject({ statusCode: 400 });
 
     const patient = await createTestPatient();
@@ -237,7 +237,7 @@ describe('appointmentLifecycle.markPayment', () => {
   it('answers 400 for a task', async () => {
     const { appointmentLifecycle, calendarEventService } = setup();
     const label = await createTestLabel();
-    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id }) as never, TEST_ACTOR);
+    const task = await calendarEventService.create(buildTaskInput({ labelId: label.id, date: '2026-12-20' }) as never, TEST_ACTOR);
     await expect(appointmentLifecycle.markPayment(task.id, 'paid', TEST_ACTOR)).rejects.toMatchObject({
       statusCode: 400,
       message: 'Las tareas no llevan cobro.',

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { createLogger } from '../../src/config/logger';
 import { AuditLog } from '../../src/models/AuditLog';
@@ -11,13 +11,16 @@ import { accessCookie, buildPatientInput } from '../helpers/patientFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
 import { createTestEnv } from '../helpers/testEnv';
 
+// Fixed "today" before every date used here, so none of them becomes a past day later.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T12:00:00Z') });
+
 useTestDatabase('calendar_event_routes_test');
 
 const env = createTestEnv();
 const BASE = '/api/v1';
 const MISSING = '64b7f0c2a1b2c3d4e5f60718';
 const app = buildApp({ env, logger: createLogger(env), isDbReady: () => true });
-const PAST = { startAt: '2026-01-10T16:00:00.000Z', endAt: '2026-01-10T17:00:00.000Z' };
+const PAST = { startAt: new Date('2025-12-10T16:00:00.000Z'), endAt: new Date('2025-12-10T17:00:00.000Z') };
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
 
@@ -34,7 +37,13 @@ const setup = async () => {
   const appointment = (overrides: Record<string, unknown> = {}) =>
     call('post', '/calendar-events', buildAppointmentInput({ patientId: patient.id, labelId: label.id, ...overrides }));
   const task = (overrides: Record<string, unknown> = {}) => call('post', '/calendar-events', buildTaskInput({ labelId: label.id, ...overrides }));
-  return { call, patient, label, appointment, task, inFuture };
+  // A visit that already happened cannot be booked: it is booked ahead and then time passes.
+  const pastAppointment = async (): Promise<string> => {
+    const { id } = (await appointment()).body.data;
+    await CalendarEvent.updateOne({ _id: id }, { $set: PAST });
+    return id;
+  };
+  return { call, patient, label, appointment, task, inFuture, pastAppointment };
 };
 
 describe('authentication and caching', () => {
@@ -213,8 +222,8 @@ describe('POST /calendar-events/:id/status', () => {
   });
 
   it('marks a past appointment as attended and corrects it back to confirmed', async () => {
-    const { call, appointment } = await setup();
-    const { id } = (await appointment(PAST)).body.data;
+    const { call, pastAppointment } = await setup();
+    const id = await pastAppointment();
     expect((await call('post', `/calendar-events/${id}/status`, { status: 'attended' })).body.data.status).toBe('attended');
     expect((await call('post', `/calendar-events/${id}/status`, { status: 'confirmed' })).body.data.status).toBe('confirmed');
   });
@@ -248,8 +257,8 @@ describe('POST /calendar-events/:id/reschedule', () => {
   });
 
   it('refuses an attended appointment, a time without zone and a bad duration', async () => {
-    const { call, appointment, inFuture } = await setup();
-    const { id } = (await appointment(PAST)).body.data;
+    const { call, appointment, inFuture, pastAppointment } = await setup();
+    const id = await pastAppointment();
     await call('post', `/calendar-events/${id}/status`, { status: 'attended' });
     const refused = await call('post', `/calendar-events/${id}/reschedule`, inFuture(3));
     expect(refused.status).toBe(409);
@@ -324,5 +333,43 @@ describe('GET /calendar-events/:id/whatsapp-link', () => {
     expect((await call('get', `/calendar-events/${MISSING}/whatsapp-link`)).status).toBe(404);
     const created = await task();
     expect((await call('get', `/calendar-events/${created.body.data.id}/whatsapp-link`)).status).toBe(409);
+  });
+});
+
+describe('past days are blocked for scheduling', () => {
+  const MESSAGE = 'No puedes agendar en una fecha que ya pasó.';
+  const yesterday = { startAt: '2025-12-31T16:00:00.000Z', endAt: '2025-12-31T17:00:00.000Z' };
+  // Today in Mexico City, a few hours before the fixed "now" (06:00 local).
+  const earlierToday = { startAt: '2026-01-01T07:00:00.000Z', endAt: '2026-01-01T08:00:00.000Z' };
+
+  it('refuses a new appointment or task on a past day, but takes earlier today', async () => {
+    const { appointment, task } = await setup();
+    for (const res of [await appointment(yesterday), await task({ date: '2025-12-31' })]) {
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe(MESSAGE);
+    }
+    expect((await appointment(earlierToday)).status).toBe(201);
+    expect((await task({ date: '2026-01-01' })).status).toBe(201);
+  });
+
+  it('refuses to move an appointment or a task into a past day', async () => {
+    const { call, appointment, task } = await setup();
+    const { id } = (await appointment()).body.data;
+    expect((await call('post', `/calendar-events/${id}/reschedule`, yesterday)).body.message).toBe(MESSAGE);
+    const taskId = (await task()).body.data.id;
+    expect((await call('patch', `/calendar-events/${taskId}`, { date: '2025-12-31' })).body.message).toBe(MESSAGE);
+  });
+
+  it('still lets her work on what already happened', async () => {
+    const { call, task, pastAppointment, inFuture } = await setup();
+    const id = await pastAppointment();
+    expect((await call('post', `/calendar-events/${id}/payment`, { status: 'paid' })).status).toBe(200);
+    expect((await call('post', `/calendar-events/${id}/status`, { status: 'no_show' })).status).toBe(200);
+    expect((await call('post', `/calendar-events/${id}/reschedule`, inFuture(3))).status).toBe(200);
+    // An overdue task keeps its date while she edits the rest.
+    const taskId = (await task()).body.data.id;
+    const overdue = new Date('2025-12-20T06:00:00.000Z');
+    await CalendarEvent.updateOne({ _id: taskId }, { $set: { startAt: overdue } });
+    expect((await call('patch', `/calendar-events/${taskId}`, { date: '2025-12-20', title: 'Otra' })).status).toBe(200);
   });
 });
