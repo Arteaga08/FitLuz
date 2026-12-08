@@ -73,4 +73,5 @@
 - [ ] F7: probar en iPhone que el celular siga reconocido: Safari y la app instalada no comparten cookies, así que el enlace se abre en uno y no sirve en el otro.
 - [ ] F7: mostrarle a ella el acceso `ended` con su motivo (`endReason`) y el botón para invitar de nuevo.
 - [ ] F7: ante un `409` de la libreta, recargar el registro sin perder lo que se estaba escribiendo.
-- [ ] Libreta: los comentarios se cruzan por posición de la serie; si el paciente borra una serie intermedia, los datos se recorren y el comentario no. Revisar con la retroalimentación de la prueba.
+- [ ] F7: al corregir un registro, devolver el `id` de cada ejercicio y serie; sin él, uno ya comentado responde `400`.
+- [ ] F7: mostrar `note` y `coachComment` como texto, nunca como HTML.

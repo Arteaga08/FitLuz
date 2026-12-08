@@ -18,10 +18,11 @@ const isWorkoutContent = (value: unknown): value is WorkoutContent =>
   value.exercises.every(
     (exercise) =>
       isRecord(exercise) &&
+      typeof exercise.id === 'string' &&
       typeof exercise.exerciseId === 'string' &&
       typeof exercise.nameSnapshot === 'string' &&
       Array.isArray(exercise.sets) &&
-      exercise.sets.every(isRecord),
+      exercise.sets.every((set) => isRecord(set) && typeof set.id === 'string'),
   );
 
 // Binds the ciphertext to its log, so it cannot be copied to another record.

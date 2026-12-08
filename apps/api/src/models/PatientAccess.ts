@@ -12,6 +12,8 @@ const patientAccessSchema = new Schema(
     invitationExpiresAt: { type: Date },
     // When the invitation was issued: the anchor of the agenda rule and of the 60-day cap.
     issuedAt: { type: Date, required: true },
+    // Privacy notice in force when invited. A newer one ends this access, accepted or not.
+    noticeVersion: { type: Number, default: 0 },
     pinHash: { type: String },
     // sha256 of the token kept in the recognized phone.
     deviceHash: { type: String },

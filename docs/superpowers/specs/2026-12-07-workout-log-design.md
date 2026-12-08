@@ -65,8 +65,9 @@ Reglas:
 - La rutina sale de `resolveWeek` sobre el plan activo. El paciente elige la sesión de su semana (por defecto la
   de hoy) y puede corregir registros de los últimos 7 días.
 - Cambiar o archivar el plan no toca lo ya registrado, y ese registro se puede seguir corrigiendo.
-- Al guardar, los comentarios de ella se conservan (por ejercicio y posición de la serie). El paciente no puede
-  quitar una serie o un ejercicio ya comentado.
+- Al guardar, los comentarios de ella se conservan. Cada ejercicio registrado y cada serie llevan un `id` fijo y el
+  comentario sigue a ese `id`, no a la posición (corregido tras la revisión de seguridad de B10b). El paciente no
+  puede quitar una serie o un ejercicio ya comentado.
 - La bitácora registra que ella comentó (fecha y cantidad), nunca el texto. Lo que anota el paciente no se registra.
 
 ## Cronómetro

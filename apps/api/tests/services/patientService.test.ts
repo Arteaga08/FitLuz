@@ -64,6 +64,28 @@ describe('patientService.create', () => {
   });
 });
 
+describe('patientService.setStatus and the patient access', () => {
+  it('does not reactivate while the old access cannot be closed, and closes it on retry', async () => {
+    const close = vi.fn().mockRejectedValue(new Error('db down'));
+    const s = createPatientService({
+      cipher: createFieldCipher(ENCRYPTION_KEY, 'clinical'),
+      audit: createTestAudit(),
+      logger: createSilentLogger(),
+      currentNoticeVersion: async () => null,
+      cascades: [],
+      portalAccess: { close },
+    });
+    const { id } = await s.create(buildPatientInput(), TEST_ACTOR);
+    await expect(s.setStatus(id, 'inactive', TEST_ACTOR)).rejects.toThrow('db down');
+    await expect(s.setStatus(id, 'active', TEST_ACTOR)).rejects.toThrow('db down');
+    expect((await Patient.findById(id))?.status).toBe('inactive');
+    close.mockResolvedValue(undefined);
+    await s.setStatus(id, 'active', TEST_ACTOR);
+    expect(close).toHaveBeenCalledTimes(3);
+    expect((await Patient.findById(id))?.status).toBe('active');
+  });
+});
+
 describe('patientService.get', () => {
   it('returns the detail with decrypted clinical fields and a consent status', async () => {
     const s = build(1);

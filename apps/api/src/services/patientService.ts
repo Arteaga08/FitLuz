@@ -123,11 +123,13 @@ const createPatientService = ({ cipher, audit, logger, currentNoticeVersion, cas
   };
 
   const setStatus = async (id: string, status: PatientStatus, actor: Actor): Promise<PatientDetail> => {
-    // The document comes back as it was before the change.
-    const doc = Types.ObjectId.isValid(id) ? await Patient.findByIdAndUpdate(id, { status }) : null;
-    if (!doc) throw new AppError(NOT_FOUND_MESSAGE, 404);
-    // Also on the way back: reactivating never returns an old access, even if closing it failed back then.
-    if (status === 'inactive' || doc.status === 'inactive') await portalAccess?.close(id, 'patient_inactive');
+    if (!Types.ObjectId.isValid(id)) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    // Reactivating never returns an old access: it is closed first, so a failure leaves the patient inactive.
+    if (status === 'active' && (await Patient.exists({ _id: id, status: 'inactive' }))) {
+      await portalAccess?.close(id, 'patient_inactive');
+    }
+    if (!(await Patient.findByIdAndUpdate(id, { status }))) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    if (status === 'inactive') await portalAccess?.close(id, 'patient_inactive');
     await record(actor, 'patient.status_changed', id, { status });
     return toDetail(await findDetailDoc(id));
   };

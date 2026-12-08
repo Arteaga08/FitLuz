@@ -72,6 +72,19 @@ const comment = (ctx: Context, patientId: string, logId: string, version: number
   request(ctx.app).put(`${ownerBase(patientId)}/${logId}/comments`).set('Cookie', ctx.owner).send({ version, comments });
 const onSet = (text: string) => [{ exerciseIndex: 0, setIndex: 1, coachComment: text }];
 
+type SavedSet = { id: string; reps?: number; weightKg?: number; note?: string; coachComment?: string };
+type SavedExercise = { id: string; exerciseId: string; note?: string; coachComment?: string; sets: SavedSet[] };
+
+// What a client sends to correct a log: the same entries and sets, each with its id.
+const resend = ({ id, exerciseId, note, sets }: SavedExercise) => ({
+  id,
+  exerciseId,
+  ...(note ? { note } : {}),
+  sets: sets.map(({ coachComment: _hers, ...set }) => set),
+});
+const savedExercises = async (ctx: Context, cookie: string): Promise<SavedExercise[]> =>
+  (await read(ctx, cookie)).body.data.log.exercises;
+
 describe('the patient writes their log', () => {
   it('creates and corrects it, taking the names from the plan', async () => {
     const ctx = await buildTestApp();
@@ -81,7 +94,7 @@ describe('the patient writes their log', () => {
     expect(created.status).toBe(200);
     expect(created.body.data).toMatchObject({ date: TODAY, version: 1, sessionTitle: 'Pierna A' });
     expect(created.body.data.exercises[0]).toMatchObject({ nameSnapshot: 'Sentadilla', note: MARKER });
-    expect(created.body.data.exercises[0].sets[0]).toEqual({ reps: 10, weightKg: 42.5, note: 'RPE >8' });
+    expect(created.body.data.exercises[0].sets[0]).toEqual({ id: expect.any(String), reps: 10, weightKg: 42.5, note: 'RPE >8' });
     const corrected = await save(ctx, access, body({ version: 1 }));
     expect(corrected.body.data.version).toBe(2);
     expect((await read(ctx, access)).body.data.log.version).toBe(2);
@@ -240,7 +253,8 @@ describe('her comments', () => {
 
   it('reach the patient and survive their corrections', async () => {
     const { ctx, access } = await commented();
-    const corrected = await save(ctx, access, body({ version: 2 }));
+    const exercises = (await savedExercises(ctx, access)).map(resend);
+    const corrected = await save(ctx, access, body({ version: 2, exercises }));
     expect(corrected.status).toBe(200);
     expect(corrected.body.data.exercises[0].coachComment).toBe('Cuida la rodilla');
     expect(corrected.body.data.exercises[0].sets[1].coachComment).toBe('Sube 2.5 kg');
@@ -252,6 +266,47 @@ describe('her comments', () => {
     expect((await save(ctx, access, fewer)).status).toBe(400);
     const other = body({ version: 2, exercises: [{ exerciseId: PRESS, sets: [{ reps: 10 }, { reps: 9 }] }] });
     expect((await save(ctx, access, other)).status).toBe(400);
+  });
+
+  it('follow their set when the patient reorders or adds sets', async () => {
+    const { ctx, access } = await commented();
+    const [squat] = (await savedExercises(ctx, access)).map(resend);
+    const [first, second] = squat!.sets;
+    const exercises = [{ ...squat, sets: [second, first, { reps: 6 }] }];
+    const res = await save(ctx, access, body({ version: 2, exercises }));
+    expect(res.status).toBe(200);
+    expect(res.body.data.exercises[0].sets.map((set: SavedSet) => set.coachComment)).toEqual(['Sube 2.5 kg', undefined, undefined]);
+  });
+
+  it('cannot move to another set by dropping the commented one', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const logId = (await save(ctx, access)).body.data.id;
+    await comment(ctx, patient.id, logId, 1, [{ exerciseIndex: 0, setIndex: 0, coachComment: 'Mala técnica' }]);
+    const [squat] = (await savedExercises(ctx, access)).map(resend);
+    const exercises = [{ ...squat, sets: [squat!.sets[1]] }];
+    expect((await save(ctx, access, body({ version: 2, exercises }))).status).toBe(400);
+  });
+
+  it('cannot move to the other entry of a repeated exercise', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const twice = [{ exerciseId: SQUAT, sets: [{ reps: 1 }] }, { exerciseId: SQUAT, sets: [{ reps: 2 }] }];
+    const logId = (await save(ctx, access, body({ exercises: twice }))).body.data.id;
+    await comment(ctx, patient.id, logId, 1, [{ exerciseIndex: 0, setIndex: null, coachComment: 'La primera' }]);
+    const [, second] = (await savedExercises(ctx, access)).map(resend);
+    expect((await save(ctx, access, body({ version: 2, exercises: [second] }))).status).toBe(400);
+  });
+
+  it.each([
+    ['an unknown set id', (squat: ReturnType<typeof resend>) => [{ ...squat, sets: [...squat.sets, { id: 'f'.repeat(16) }] }]],
+    ['a repeated set id', (squat: ReturnType<typeof resend>) => [{ ...squat, sets: [...squat.sets, squat.sets[1]] }]],
+    ['a repeated entry id', (squat: ReturnType<typeof resend>) => [squat, squat]],
+    ['an entry id under another exercise', (squat: ReturnType<typeof resend>) => [{ ...squat, exerciseId: PRESS }]],
+  ])('reject %s', async (_name, change) => {
+    const { ctx, access } = await commented();
+    const [squat] = (await savedExercises(ctx, access)).map(resend);
+    expect((await save(ctx, access, body({ version: 2, exercises: change(squat!) }))).status).toBe(400);
   });
 
   it('are removed with an empty text, and audited without the text', async () => {
@@ -277,6 +332,29 @@ describe('her comments', () => {
     expect(list.body.data[0].id).toBe(logId);
     const wide = await request(ctx.app).get(`${ownerBase(patient.id)}?from=${daysAgo(200)}`).set('Cookie', ctx.owner);
     expect(wide.status).toBe(400);
+  });
+});
+
+describe('body size', () => {
+  const long = (length: number) => 'á'.repeat(length);
+
+  it('takes the longest log and comments the validators allow', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const sets = Array.from({ length: 20 }, () => ({ reps: 1000, weightKg: 999.99, note: long(500) }));
+    const exercises = Array.from({ length: 30 }, () => ({ exerciseId: SQUAT, note: long(500), sets }));
+    const saved = await save(ctx, access, body({ exercises }));
+    expect(saved.status).toBe(200);
+    const resent = (saved.body.data.exercises as SavedExercise[]).map(resend);
+    expect((await save(ctx, access, body({ version: 1, exercises: resent }))).status).toBe(200);
+    const comments = Array.from({ length: 100 }, (_, index) => ({ exerciseIndex: index % 30, setIndex: 0, coachComment: long(1000) }));
+    expect((await comment(ctx, patient.id, saved.body.data.id, 2, comments)).status).toBe(200);
+  });
+
+  it('keeps the global limit everywhere else', async () => {
+    const ctx = await buildTestApp();
+    const res = await request(ctx.app).post(`${PORTAL}/login`).send({ pin: 'x'.repeat(20_000) });
+    expect(res.status).toBe(413);
   });
 });
 

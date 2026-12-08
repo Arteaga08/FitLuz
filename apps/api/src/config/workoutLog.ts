@@ -12,9 +12,19 @@ const WORKOUT_NOTE_MAX = 500;
 const WORKOUT_COMMENT_MAX = 1000;
 const WORKOUT_MAX_COMMENTS = 100;
 
+// Random id of each logged entry and set, so her comments stay where she wrote them.
+const WORKOUT_ENTRY_ID_BYTES = 8;
+const WORKOUT_ENTRY_ID_PATTERN = /^[a-f0-9]{16}$/;
+
+// Room for the longest log the validators accept (630 notes of 500 accented characters).
+const WORKOUT_BODY_LIMIT = '768kb';
+
 export {
+  WORKOUT_BODY_LIMIT,
   WORKOUT_COMMENT_MAX,
   WORKOUT_EDITABLE_DAYS,
+  WORKOUT_ENTRY_ID_BYTES,
+  WORKOUT_ENTRY_ID_PATTERN,
   WORKOUT_MAX_COMMENTS,
   WORKOUT_MAX_EXERCISES,
   WORKOUT_MAX_REPS,
