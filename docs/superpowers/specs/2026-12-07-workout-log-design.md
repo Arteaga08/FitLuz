@@ -31,6 +31,8 @@ paciente.
 - El paciente crea un PIN de 6 dígitos (guardado con bcrypt) y su celular queda reconocido. Al vencer la sesión
   pide el PIN; en un celular nuevo se necesita otra invitación.
 - Bloqueo por acceso tras 5 PIN fallidos, además del límite por IP: un PIN corto no aguanta solo el límite por IP.
+- **Dos pantallas de entrada distintas** (decidido el 2026-12-07): la de ella (correo, contraseña y TOTP) y la de
+  los pacientes (PIN). No comparten formulario ni dirección.
 - Rutas (`/api/v1/portal`), cookies y tokens separados de los de ella. Una sesión nunca sirve en el otro lado.
 - El paciente sale de su sesión, nunca de un id en la URL.
 - El paciente solo ve su rutina y sus registros. Nada de expediente, notas clínicas, dieta ni cobros.
