@@ -7,6 +7,10 @@ type ChallengePurpose = '2fa_challenge' | '2fa_enroll';
 type TokenPurpose = 'access' | ChallengePurpose;
 type VerifiedToken = { userId: string; sessionVersion: number };
 
+// The patient side has its own purpose and its own claims, so neither verify accepts the other's token.
+const PORTAL_PURPOSE = 'portal_access';
+type VerifiedPortalToken = { patientId: string; generation: number };
+
 type JwtServiceDeps = { env: Pick<Env, 'jwtSecret'> };
 
 // Pinned on every verify call: safety must not depend on the library's defaults (algorithm confusion).
@@ -30,7 +34,28 @@ const createJwtService = ({ env }: JwtServiceDeps) => {
     return { userId: decoded.sub, sessionVersion: decoded.sv };
   };
 
+  const signPortalAccess = (patientId: string, generation: number): string =>
+    jwt.sign({ sub: patientId, gen: generation, purpose: PORTAL_PURPOSE }, env.jwtSecret, {
+      algorithm: ALGORITHM,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    });
+
+  const verifyPortalAccess = (token: string): VerifiedPortalToken => {
+    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: [ALGORITHM] });
+    if (
+      typeof decoded === 'string' ||
+      decoded.purpose !== PORTAL_PURPOSE ||
+      typeof decoded.sub !== 'string' ||
+      typeof decoded.gen !== 'number'
+    ) {
+      throw new AppError('Tu sesión ya no es válida. Entra de nuevo con tu PIN.', 401);
+    }
+    return { patientId: decoded.sub, generation: decoded.gen };
+  };
+
   return {
+    signPortalAccess,
+    verifyPortalAccess,
     signAccess: (userId: string, sessionVersion: number): string =>
       sign('access', userId, sessionVersion, ACCESS_TOKEN_TTL_SECONDS),
     signChallenge: (purpose: ChallengePurpose, userId: string, sessionVersion: number): string =>
@@ -43,4 +68,4 @@ const createJwtService = ({ env }: JwtServiceDeps) => {
 type JwtService = ReturnType<typeof createJwtService>;
 
 export { createJwtService };
-export type { ChallengePurpose, JwtService, VerifiedToken };
+export type { ChallengePurpose, JwtService, VerifiedPortalToken, VerifiedToken };

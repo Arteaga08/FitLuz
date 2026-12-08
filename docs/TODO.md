@@ -70,3 +70,7 @@
 - [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
 - [ ] Decidir si el paciente ve lo que hizo la vez anterior.
 - [ ] Etapa 2: videos en Cloudflare R2; revisar precios antes de construir.
+- [ ] F7: la página de invitación necesita `Referrer-Policy: no-referrer` (el token va en la URL).
+- [ ] F7: probar en iPhone que el celular siga reconocido: Safari y la app instalada no comparten cookies, así que el enlace se abre en uno y no sirve en el otro.
+- [ ] F7: reactivar a un paciente o regularizar su consentimiento devuelve el acceso que tenía; si no se quiere, ella debe revocar.
+- [ ] Decidir: si ella reagenda o cancela una cita que **ya pasó**, el acceso vencido revive (hasta el tope de 60 días) sin invitación nueva.

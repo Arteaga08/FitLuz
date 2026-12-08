@@ -1,4 +1,4 @@
-# FitLuz — Libreta de entrenamiento · Diseño (borrador por aprobar)
+# FitLuz — Libreta de entrenamiento · Diseño (aprobado el 2026-12-07)
 
 ## Contexto
 
@@ -26,17 +26,25 @@ paciente.
 
 ## Acceso y seguridad
 
-- Ella activa el acceso paciente por paciente. Requiere paciente activo y consentimiento vigente.
-- Invitación: token CSPRNG, solo se guarda su hash, un solo uso, 7 días (mismo patrón que el consentimiento).
-- El paciente crea un PIN de 6 dígitos (guardado con bcrypt) y su celular queda reconocido. Al vencer la sesión
-  pide el PIN; en un celular nuevo se necesita otra invitación.
-- Bloqueo por acceso tras 5 PIN fallidos, además del límite por IP: un PIN corto no aguanta solo el límite por IP.
-- **Dos pantallas de entrada distintas** (decidido el 2026-12-07): la de ella (correo, contraseña y TOTP) y la de
-  los pacientes (PIN). No comparten formulario ni dirección.
+Aprobado el 2026-12-07. Se descartó una cuenta con correo y contraseña: cambia dos llaves (celular y PIN) por una
+y suma proveedor de correo y recuperación de contraseña.
+
+- Ella da el acceso paciente por paciente. Requiere paciente activo y consentimiento vigente.
+- **Un acceso por consulta:** en cada consulta ella manda una invitación (token CSPRNG, solo su hash, un uso,
+  7 días). El paciente crea ahí su PIN de 6 dígitos (bcrypt) y su celular queda reconocido. Una invitación nueva
+  anula la anterior, su PIN, su celular y sus sesiones. Un celular a la vez.
+- **Vence con la agenda:** sirve hasta el final del día (hora de Ciudad de México) de la primera cita no cancelada
+  posterior al día de la invitación, con tope de 60 días. Se calcula en cada petición: mover o cancelar la cita
+  mueve el vencimiento.
+- Sesión: token de 15 minutos con renovación; tras 7 días sin uso vuelve a pedir el PIN.
+- 5 PIN fallidos seguidos bloquean el acceso hasta una invitación nueva, además del límite por IP.
+- **Dos pantallas de entrada distintas:** la de ella (correo, contraseña y TOTP) y la de los pacientes (PIN). No
+  comparten formulario ni dirección.
 - Rutas (`/api/v1/portal`), cookies y tokens separados de los de ella. Una sesión nunca sirve en el otro lado.
 - El paciente sale de su sesión, nunca de un id en la URL.
 - El paciente solo ve su rutina y sus registros. Nada de expediente, notas clínicas, dieta ni cobros.
-- Ella puede revocar el acceso. Desactivar al paciente lo corta de inmediato.
+- Cortan de inmediato: revocar, desactivar o borrar al paciente y un consentimiento que ya no está vigente.
+- Los eventos de acceso no van a la bitácora.
 
 ## Datos
 
@@ -74,8 +82,11 @@ a los 7 o 14 días. El comentario de ella se conserva. Volver a revisar los prec
 
 ## Hitos
 
-- **B10 Libreta (API):** acceso del paciente, `WorkoutLog`, comentarios y cascada. TDD obligatorio en invitación,
-  PIN, sesiones, aislamiento entre pacientes y control de versión. Revisión de seguridad al cerrar.
+- **B10a Acceso del paciente (API):** invitación, PIN, sesiones, bloqueo, revocación, aislamiento, cascada de acceso
+  y rutina de la semana.
+- **B10b Libreta (API):** `WorkoutLog`, comentarios, control de versión y su cascada.
+- TDD obligatorio en invitación, PIN, sesiones, aislamiento entre pacientes y control de versión. Revisión de
+  seguridad al cerrar cada uno.
 - **F7 Libreta (web):** pantallas del paciente pensadas para celular, con cronómetro, y la vista de ella.
 
 **Antes de dar acceso a los 3 pacientes:** aviso de privacidad publicado con este registro incluido, respaldos
