@@ -308,6 +308,61 @@ type PortalAccessDto = {
 };
 type PortalInvitationDto = { url: string; expiresAt: string };
 type PortalMeDto = { firstName: string; accessExpiresAt: string };
+
+// "Mi plan": the active plan, read only. Nothing of the owner's bookkeeping (ids, status, templates).
+type PortalPlanDto = {
+  title: string;
+  // Calendar days, YYYY-MM-DD.
+  startDate: string;
+  endDate: string;
+  diet: DietContent;
+  routine: RoutineContent;
+};
+
+// "Mi resumen". An appointment never carries its title, notes or fee.
+type PortalAppointment = {
+  startAt: string;
+  endAt: string | null;
+  allDay: boolean;
+  labelName: string | null;
+  status: AppointmentStatus;
+};
+type PortalSummaryMetricKey = Extract<
+  BuiltinMetricKey,
+  | 'weightKg'
+  | 'bodyFatPct'
+  | 'visceralFat'
+  | 'bmi'
+  | 'musclePct'
+  | 'basalMetabolismKcal'
+  | 'waistCm'
+  | 'abdomenCm'
+  | 'hipCm'
+>;
+// value = the most recent one; change = against the first one, null with a single record.
+type PortalMetric = { value: number; change: number | null };
+type PortalMeasurements = {
+  firstDate: string | null;
+  latestDate: string | null;
+  metrics: Record<PortalSummaryMetricKey, PortalMetric | null>;
+};
+// The last 30 calendar days. exercisesProgressed is out of exercisesCompared.
+type PortalTraining = {
+  from: string;
+  to: string;
+  workouts: number;
+  exercisesProgressed: number;
+  exercisesCompared: number;
+  volumeKg: number;
+};
+type PortalSummaryDto = {
+  firstName: string;
+  goal: string;
+  nextAppointment: PortalAppointment | null;
+  lastAppointment: PortalAppointment | null;
+  measurements: PortalMeasurements;
+  training: PortalTraining;
+};
 type PortalWeekDto = { today: string; weekCount: number; week: ResolvedWeekDto };
 
 // What is stored (encrypted) for one day of the workout log. The patient writes reps, weight, RER (rir, 0 to 5) and
@@ -442,7 +497,14 @@ export type {
   PortalAccessStatus,
   PortalEndReason,
   PortalInvitationDto,
+  PortalAppointment,
+  PortalMeasurements,
   PortalMeDto,
+  PortalMetric,
+  PortalPlanDto,
+  PortalSummaryDto,
+  PortalSummaryMetricKey,
+  PortalTraining,
   PortalWeekDto,
   PreviousSet,
   PrivacyNoticeDto,

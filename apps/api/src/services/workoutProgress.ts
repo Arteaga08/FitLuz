@@ -96,9 +96,8 @@ const workoutTimes = (content: StoredWorkoutContent): WorkoutTimes => {
 const minutesBetween = ({ startedAt, finishedAt }: WorkoutTimes): number | null =>
   startedAt === null || finishedAt === null ? null : Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / MS_PER_MINUTE);
 
-// previous and comparable are the volumes that "volumeDiffKg" is the difference of: for a patient, the whole previous log
-// against the whole of today; for the owner, only the exercises that had a previous entry, on both sides. previous is
-// null when there is nothing to compare with.
+// previous and comparable are the volumes that "volumeDiffKg" is the difference of: only the exercises that had a
+// previous entry, on both sides. previous is null when there is nothing to compare with.
 type Volumes = { previous: number | null; comparable: number | null };
 
 // previousEntries has one item per exercise of today's log, in the same order: the entry of that exercise to compare it
@@ -124,27 +123,16 @@ const summarizeAgainst = (
   };
 };
 
-// A patient's log is compared with the log right before it.
+// Each exercise is compared with the last time that same exercise was done, wherever it was, so previousEntries (one per
+// exercise of today, in order) can come from several logs. The volume difference only counts the exercises that were
+// compared, on both sides.
 const summarizeWorkout = (
   current: StoredWorkoutContent,
-  previous: StoredWorkoutContent | null,
-): WorkoutTimes & { summary: WorkoutSummary } =>
-  summarizeAgainst(
-    current,
-    current.exercises.map((_, index) => (previous ? pairedEntry(previous.exercises, current.exercises, index) : undefined)),
-    { previous: previous ? volumeOf(previous) : null, comparable: volumeOf(current) },
-  );
-
-// The owner's session: each exercise is compared with the last time she did that same exercise, wherever it was, so
-// previousEntries (one per exercise of today, in order) comes from several logs. An extra exercise has no previous time:
-// it is not compared, and it is left out of the volume difference, which only counts the exercises that were compared.
-const summarizeOwnerWorkout = (
-  current: StoredOwnerContent,
   previousEntries: readonly (StoredWorkoutExercise | undefined)[],
 ): WorkoutTimes & { summary: WorkoutSummary } => {
-  // An entry with no set done is not a time she did the exercise (it can happen when it is twice in a session).
-  const entries = current.exercises.map((exercise, index) => {
-    const previous = exercise.extra ? undefined : previousEntries[index];
+  // An entry with no set done is not a time the exercise was done (it can happen when it is twice in a session).
+  const entries = current.exercises.map((_, index) => {
+    const previous = previousEntries[index];
     return previous?.sets.some((set) => set.done) ? previous : undefined;
   });
   const compared = current.exercises.filter((_, index) => entries[index] !== undefined);
@@ -155,5 +143,43 @@ const summarizeOwnerWorkout = (
   });
 };
 
-export { compareSet, pairedEntry, summarizeAgainst, summarizeOwnerWorkout, summarizeWorkout, volumeOf, workoutTimes };
+// The owner's session adds one rule: an extra exercise has no previous time, so it is not compared.
+const summarizeOwnerWorkout = (
+  current: StoredOwnerContent,
+  previousEntries: readonly (StoredWorkoutExercise | undefined)[],
+): WorkoutTimes & { summary: WorkoutSummary } =>
+  summarizeWorkout(
+    current,
+    current.exercises.map((exercise, index) => (exercise.extra ? undefined : previousEntries[index])),
+  );
+
+type TrainingSession = { content: StoredWorkoutContent; summary: WorkoutSummary };
+
+// "Mi resumen". Sessions come oldest first. Each exercise counts once, by its last comparison among them: one without a
+// result (nothing to compare with) leaves the one before standing.
+const summarizeTraining = (sessions: readonly TrainingSession[]) => {
+  const results = new Map<string, ExerciseProgress['result']>();
+  for (const { content, summary } of sessions) {
+    summary.exercises.forEach(({ result }, index) => {
+      if (result !== null) results.set((content.exercises[index] as StoredWorkoutExercise).exerciseId, result);
+    });
+  }
+  return {
+    workouts: sessions.filter(({ summary }) => summary.setCount > 0).length,
+    exercisesProgressed: [...results.values()].filter((result) => result === 'progressed').length,
+    exercisesCompared: results.size,
+    volumeKg: round2(sessions.reduce((total, { summary }) => total + summary.volumeKg, 0)),
+  };
+};
+
+export {
+  compareSet,
+  pairedEntry,
+  summarizeAgainst,
+  summarizeOwnerWorkout,
+  summarizeTraining,
+  summarizeWorkout,
+  volumeOf,
+  workoutTimes,
+};
 export type { Volumes, WorkoutTimes };

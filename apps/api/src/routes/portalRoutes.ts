@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import type { Env } from '../config/env';
+import { PDF_RATE_LIMIT } from '../config/pdf';
 import { PORTAL_RATE_LIMIT } from '../config/portal';
 import { createPortalController } from '../controllers/portalController';
+import { createPortalPlanController } from '../controllers/portalPlanController';
+import { createPortalSummaryController } from '../controllers/portalSummaryController';
 import { createPortalWorkoutController } from '../controllers/portalWorkoutController';
 import { createPortalProtect } from '../middlewares/portalGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
 import { validate } from '../middlewares/validate';
+import type { PlanPdfService } from '../services/planPdfService';
 import type { PortalAuthService } from '../services/portalAuthService';
+import type { PortalPlanService } from '../services/portalPlanService';
 import type { PortalRoutineService } from '../services/portalRoutineService';
+import type { PortalSummaryService } from '../services/portalSummaryService';
 import type { WorkoutLogService } from '../services/workoutLogService';
 import { portalPinSchema, portalWeekSchema } from '../validators/portalValidators';
 import { saveWorkoutLogSchema, workoutRangeQuerySchema } from '../validators/workoutLogValidators';
@@ -16,15 +22,34 @@ import { noStore } from './noStore';
 type PortalRoutesDeps = {
   portalAuthService: PortalAuthService;
   portalRoutineService: PortalRoutineService;
+  portalPlanService: PortalPlanService;
+  planPdfService: PlanPdfService;
+  portalSummaryService: PortalSummaryService;
   workoutLogService: WorkoutLogService;
   env: Pick<Env, 'cookieSecure' | 'rateLimitEnabled'>;
 };
 
 // The patient side. No route takes a patient id: it always comes from the patient's own session.
-const createPortalRouter = ({ portalAuthService, portalRoutineService, workoutLogService, env }: PortalRoutesDeps): Router => {
+const createPortalRouter = ({
+  portalAuthService,
+  portalRoutineService,
+  portalPlanService,
+  planPdfService,
+  portalSummaryService,
+  workoutLogService,
+  env,
+}: PortalRoutesDeps): Router => {
   const router = Router();
   const controller = createPortalController({ portalAuthService, portalRoutineService, env });
   const workout = createPortalWorkoutController({ workoutLogService });
+  const plan = createPortalPlanController({ portalPlanService, planPdfService });
+  const summary = createPortalSummaryController({ portalSummaryService });
+  // Same budget as the owner's PDF downloads, counted apart: a patient never uses up hers.
+  const pdfLimiter = createRateLimiter({
+    ...PDF_RATE_LIMIT,
+    enabled: env.rateLimitEnabled,
+    message: 'Generaste varios PDF seguidos. Espera unos minutos e intenta de nuevo.',
+  });
   const portalProtect = createPortalProtect({ portalAuthService });
   // Shared by invitation and PIN: the same failed-attempt counter per IP, besides the lock per access.
   const attemptsLimiter = createRateLimiter({
@@ -41,6 +66,9 @@ const createPortalRouter = ({ portalAuthService, portalRoutineService, workoutLo
   router.post('/logout', controller.logout);
   router.get('/me', portalProtect, controller.me);
   router.get('/week', portalProtect, validate(portalWeekSchema, 'query'), controller.week);
+  router.get('/plan', portalProtect, plan.get);
+  router.get('/plan/pdf', portalProtect, pdfLimiter, plan.pdf);
+  router.get('/summary', portalProtect, summary.get);
   router.get('/workout-logs', portalProtect, validate(workoutRangeQuerySchema, 'query'), workout.list);
   router.get('/workout-logs/:date', portalProtect, workout.get);
   router.put('/workout-logs/:date', portalProtect, validate(saveWorkoutLogSchema), workout.save);

@@ -97,13 +97,15 @@ type TestPlanOverrides = {
   status?: 'draft' | 'active' | 'archived';
   copiedFromPlanId?: string | null;
   content?: Partial<PlanContent>;
+  // For tests that read it back through the app: pass env.encryptionKey.
+  encryptionKey?: string;
 };
 
 // A plan straight from the model with its content encrypted by the same codec the services use.
 const createTestPlan = async (patientId: string, overrides: TestPlanOverrides = {}) => {
-  const codec = createPlanCodec({ cipher: createFieldCipher(PLAN_ENCRYPTION_KEY, 'clinical'), logger: createSilentLogger() });
+  const { startDate = '2026-12-07', endDate = '2026-12-20', content, encryptionKey = PLAN_ENCRYPTION_KEY, ...rest } = overrides;
+  const codec = createPlanCodec({ cipher: createFieldCipher(encryptionKey, 'clinical'), logger: createSilentLogger() });
   const _id = new Types.ObjectId();
-  const { startDate = '2026-12-07', endDate = '2026-12-20', content, ...rest } = overrides;
   return Plan.create({
     _id,
     patientId,

@@ -6,12 +6,14 @@ import { AppError } from '../utils/AppError';
 import { formatCalendarDay, todayInZone } from '../utils/calendarDay';
 import type { Actor } from '../utils/requestActor';
 import type { PdfFile } from '../utils/sendPdf';
-import type { AuditService } from './auditService';
+import type { AuditEntry, AuditService } from './auditService';
 import type { MeasurementService } from './measurementService';
 import type { MetricDefinitionService } from './metricDefinitionService';
 import { buildPatientPlanView } from './pdfViewModels/patientPlanView';
 import type { PdfRenderer } from './pdfRenderer';
 import type { PlanService } from './planService';
+
+const NOT_FOUND_MESSAGE = 'No encontramos ese plan.';
 
 type PlanPdfServiceDeps = {
   renderer: PdfRenderer;
@@ -23,12 +25,14 @@ type PlanPdfServiceDeps = {
 };
 
 const createPlanPdfService = ({ renderer, plans, measurements, metrics, audit, now = () => new Date() }: PlanPdfServiceDeps) => {
+  type PlanDoc = Awaited<ReturnType<PlanService['findOwned']>>;
+  type Requester = Pick<AuditEntry, 'actorType' | 'actorId' | 'ip'>;
+
   // The file the patient receives: no clinical fields are even read from the database.
-  const generate = async (planId: string, actor: Actor): Promise<PdfFile> => {
-    const doc = await plans.findOwned(planId);
+  const build = async (doc: PlanDoc, requester: Requester): Promise<PdfFile> => {
     const patientId = doc.patientId.toString();
     const patient = await Patient.findById(patientId).select('firstName lastName birthDate heightCm').lean();
-    if (!patient) throw new AppError('No encontramos ese plan.', 404);
+    if (!patient) throw new AppError(NOT_FOUND_MESSAGE, 404);
     const today = todayInZone(now(), APP_TIMEZONE);
     const view = buildPatientPlanView({
       plan: plans.toDetail(doc),
@@ -44,19 +48,21 @@ const createPlanPdfService = ({ renderer, plans, measurements, metrics, audit, n
       today,
     });
     const pdf = await renderer((branding) => createElement(PatientPlanDocument, { view, branding }));
-    await audit.record({
-      actorType: 'user',
-      actorId: actor.actorId,
-      action: 'export.plan_pdf',
-      module: 'exports',
-      targetId: doc.id,
-      ip: actor.ip,
-      after: { patientId },
-    });
+    await audit.record({ ...requester, action: 'export.plan_pdf', module: 'exports', targetId: doc.id, after: { patientId } });
     return { pdf, filename: `plan-${today}.pdf` };
   };
 
-  return { generate };
+  const generate = async (planId: string, actor: Actor): Promise<PdfFile> =>
+    build(await plans.findOwned(planId), { actorType: 'user', actorId: actor.actorId, ip: actor.ip });
+
+  // From the portal. The caller resolves which plan; here it still has to be that patient's.
+  const generateForPatient = async (planId: string, { patientId, ip }: { patientId: string; ip?: string | undefined }): Promise<PdfFile> => {
+    const doc = await plans.findOwned(planId);
+    if (doc.patientId.toString() !== patientId) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    return build(doc, { actorType: 'patient', actorId: patientId, ip });
+  };
+
+  return { generate, generateForPatient };
 };
 
 type PlanPdfService = ReturnType<typeof createPlanPdfService>;
