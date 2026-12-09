@@ -222,7 +222,8 @@ describe('who can reach her routines', () => {
     const { ctx, press } = await setup();
     const patient = await enroll(ctx);
     const id = (await create(ctx.app, ctx.owner, input(press.id))).body.data.id as string;
-    expect((await request(ctx.app).get(`${BASE}/portal/routines`).set('Cookie', patient.access)).status).toBe(404);
+    const week = await request(ctx.app).get(`${BASE}/portal/week`).set('Cookie', patient.access);
+    expect(JSON.stringify(week.body)).not.toContain('Empuje');
     expect((await request(ctx.app).get(`${BASE}/patients/${id}`).set('Cookie', ctx.owner)).status).toBe(404);
     expect(JSON.stringify((await request(ctx.app).get(`${BASE}/portal/me`).set('Cookie', patient.access)).body)).not.toContain('Empuje');
   });

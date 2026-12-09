@@ -2,13 +2,19 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { APP_TIMEZONE } from '../../src/config/tracking';
+import { OwnerRoutine } from '../../src/models/OwnerRoutine';
 import { OwnerWorkoutLog } from '../../src/models/OwnerWorkoutLog';
+import { Patient } from '../../src/models/Patient';
+import { Plan } from '../../src/models/Plan';
+import { WorkoutLog } from '../../src/models/WorkoutLog';
+import { createPlanCodec } from '../../src/services/planCodec';
+import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { todayInZone } from '../../src/utils/calendarDay';
 import { addCalendarDays } from '../../src/utils/zonedTime';
 import { createTestUser } from '../helpers/authFixtures';
 import { createTestExercise } from '../helpers/libraryFixtures';
 import { accessCookie } from '../helpers/patientFixtures';
-import { BASE, buildTestApp } from '../helpers/portalHttp';
+import { BASE, PORTAL, buildTestApp, enroll } from '../helpers/portalHttp';
 import { useTestDatabase } from '../helpers/testDatabase';
 
 useTestDatabase('me_workout_log_routes_test');
@@ -431,4 +437,176 @@ describe('who can reach her logs', () => {
     expect((await getDay(app, owner, routine, daysAgo(2))).body.data.log.exercises[0].sets[0].weightKg).toBe(40);
   });
 
+});
+
+// A patient with an active plan whose every day has the given exercise, so their log and hers can share an exercise.
+const patientWithExercise = async (setupResult: Setup, exerciseId: string) => {
+  const { ctx } = setupResult;
+  const session = await enroll(ctx);
+  const _id = new Types.ObjectId();
+  const codec = createPlanCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: { error: () => undefined } });
+  const exercise = {
+    exerciseId,
+    nameSnapshot: 'Press inclinado',
+    categoryNameSnapshot: 'Pecho',
+    equipmentNameSnapshot: 'Barra',
+    series: [{ type: 'working' as const, reps: '10', load: '' }],
+    rest: 90,
+    notes: '',
+  };
+  const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+  await Plan.create({
+    _id,
+    patientId: session.patient.id,
+    title: 'Plan',
+    startDate: new Date(daysAgo(6)),
+    endDate: new Date(addCalendarDays(TODAY, 20)),
+    status: 'active',
+    content: codec.encrypt(_id.toString(), {
+      routine: { baseWeek: weekdays.map((weekday) => ({ weekday, title: 'Pecho', exercises: [exercise] })), overrides: [] },
+      diet: { days: [], notes: '' },
+    }),
+  });
+  return session;
+};
+
+const patientSave = (app: App, access: string, day: string, exerciseId: string, weightKg: number) =>
+  request(app)
+    .put(`${PORTAL}/workout-logs/${day}`)
+    .set('Cookie', access)
+    .send({ version: 0, sessionDay: day, exercises: [{ exerciseId, sets: [{ reps: 10, weightKg, done: true }] }] });
+
+describe('her notebook never mixes with the patients', () => {
+  it('is closed to a patient session, and the portal never shows it', async () => {
+    const s = await setup();
+    const { app, owner, press } = s;
+    const routine = await makeRoutine({ app }, owner, 'Empuje secreto', [{ exerciseId: press.id, types: ['working'] }]);
+    const mine = await put(app, owner, routine, daysAgo(2), body([entry(press.id, [done(10, 99)])]));
+    const patient = await patientWithExercise(s, press.id);
+
+    expect((await list(app, patient.access)).status).toBe(401);
+    expect((await request(app).get(`${ME}/routines`).set('Cookie', patient.access)).status).toBe(401);
+    expect((await request(app).get(`${ME}/workout-logs/${mine.body.data.id}`).set('Cookie', patient.access)).status).toBe(401);
+    expect((await put(app, patient.access, routine, daysAgo(2), body([entry(press.id, [done(1, 1)])]))).status).toBe(401);
+
+    const portalList = await request(app).get(`${PORTAL}/workout-logs`).set('Cookie', patient.access);
+    expect(portalList.body.data).toEqual([]);
+    const week = await request(app).get(`${PORTAL}/week`).set('Cookie', patient.access);
+    expect(week.status).toBe(200);
+    expect(JSON.stringify(week.body)).toContain('Pecho');
+    expect(JSON.stringify(week.body)).not.toContain('Empuje secreto');
+  });
+
+  it("never takes her log as a patient's previous time, nor a patient's as hers", async () => {
+    const s = await setup();
+    const { app, owner, press } = s;
+    const patient = await patientWithExercise(s, press.id);
+    const routine = await makeRoutine({ app }, owner, 'Empuje', [{ exerciseId: press.id, types: ['working'] }]);
+    await put(app, owner, routine, daysAgo(4), body([entry(press.id, [done(10, 99)])]));
+
+    const theirs = await patientSave(app, patient.access, daysAgo(2), press.id, 20);
+    expect(theirs.status).toBe(200);
+    expect(theirs.body.data.summary.previousVolumeKg).toBeNull();
+    expect(theirs.body.data.summary.exercises[0].result).toBeNull();
+
+    const mine = await put(app, owner, routine, daysAgo(1), body([entry(press.id, [done(10, 100)])]));
+    expect(mine.body.data.summary.exercises[0].sets[0].previous).toEqual({ reps: 10, weightKg: 99 });
+  });
+
+  it('is not reachable through /patients, and the patient lists only carry theirs', async () => {
+    const s = await setup();
+    const { app, owner, press } = s;
+    const patient = await patientWithExercise(s, press.id);
+    const routine = await makeRoutine({ app }, owner, 'Empuje', [{ exerciseId: press.id, types: ['working'] }]);
+    const mine = await put(app, owner, routine, daysAgo(2), body([entry(press.id, [done(10, 99)])]));
+    await patientSave(app, patient.access, daysAgo(1), press.id, 20);
+    const userId = (await OwnerWorkoutLog.findById(mine.body.data.id).lean())!.userId.toString();
+
+    for (const id of [userId, routine, mine.body.data.id]) {
+      expect((await request(app).get(`${BASE}/patients/${id}/workout-logs`).set('Cookie', owner)).status).toBe(404);
+    }
+    const logs = await request(app).get(`${BASE}/patients/${patient.patient.id}/workout-logs`).set('Cookie', owner);
+    expect(logs.body.data).toHaveLength(1);
+    expect(logs.body.data[0].exercises[0].sets[0].weightKg).toBe(20);
+    expect((await request(app).get(`${BASE}/patients/${patient.patient.id}/workout-logs/${mine.body.data.id}`).set('Cookie', owner)).status).toBe(404);
+    expect(await WorkoutLog.countDocuments()).toBe(1);
+  });
+
+  it('is left alone when a patient is deleted', async () => {
+    const s = await setup();
+    const { app, owner, press } = s;
+    const patient = await patientWithExercise(s, press.id);
+    const routine = await makeRoutine({ app }, owner, 'Empuje', [{ exerciseId: press.id, types: ['working'] }]);
+    await put(app, owner, routine, daysAgo(2), body([entry(press.id, [done(10, 99)])]));
+    await patientSave(app, patient.access, daysAgo(1), press.id, 20);
+
+    await Patient.updateOne({ _id: patient.patient._id }, { $set: { status: 'inactive' } });
+    expect((await request(app).delete(`${BASE}/patients/${patient.patient.id}`).set('Cookie', owner)).status).toBe(200);
+    expect(await WorkoutLog.countDocuments()).toBe(0);
+    expect(await OwnerWorkoutLog.countDocuments()).toBe(1);
+    expect(await OwnerRoutine.countDocuments()).toBe(1);
+  });
+
+  it('keeps what she did encrypted at rest', async () => {
+    const { app, owner, press } = await setup();
+    const routine = await makeRoutine({ app }, owner, 'Empuje', [{ exerciseId: press.id, types: ['working'] }]);
+    await put(app, owner, routine, TODAY, body([entry(press.id, [done(10, 97, { note: 'hombro-izquierdo' })])]));
+    const raw = JSON.stringify(await OwnerWorkoutLog.collection.find().toArray());
+    expect(raw).not.toContain('hombro-izquierdo');
+    expect(raw).not.toContain('Empuje');
+    expect(raw).toContain('v1:');
+  });
+});
+
+describe('what leaves /me, field by field', () => {
+  it('sends exactly the fields of a log, of an exercise, of a set and of the summary', async () => {
+    const { app, owner, press, row } = await setup();
+    const routine = await makeRoutine({ app }, owner, 'Empuje', [{ exerciseId: press.id, types: ['working'] }]);
+    await put(app, owner, routine, daysAgo(2), body([entry(press.id, [done(10, 40, { rir: 1 })])]));
+    const saved = await put(
+      app,
+      owner,
+      routine,
+      TODAY,
+      body([entry(press.id, [done(10, 45, { rir: 2, note: 'bien' })], { note: 'banco' }), entry(row.id, [done(10, 20)])]),
+    );
+    const responses = [
+      saved.body.data,
+      (await getDay(app, owner, routine, TODAY)).body.data.log,
+      (await request(app).get(`${ME}/workout-logs/${saved.body.data.id}`).set('Cookie', owner)).body.data,
+      (await list(app, owner)).body.data[0],
+    ];
+    for (const log of responses) {
+      expect(Object.keys(log).sort()).toEqual([
+        'date',
+        'exercises',
+        'finishedAt',
+        'id',
+        'routineId',
+        'sessionTitle',
+        'startedAt',
+        'summary',
+        'updatedAt',
+        'version',
+      ]);
+      expect(Object.keys(log.exercises[0]).sort()).toEqual(['exerciseId', 'extra', 'id', 'nameSnapshot', 'note', 'sets']);
+      expect(Object.keys(log.exercises[1]).sort()).toEqual(['exerciseId', 'extra', 'id', 'nameSnapshot', 'sets']);
+      expect(Object.keys(log.exercises[0].sets[0]).sort()).toEqual(['done', 'extra', 'id', 'note', 'reps', 'rir', 'type', 'weightKg']);
+      expect(Object.keys(log.summary).sort()).toEqual([
+        'durationMinutes',
+        'exercises',
+        'previousVolumeKg',
+        'progressedCount',
+        'setCount',
+        'volumeDiffKg',
+        'volumeKg',
+      ]);
+      expect(Object.keys(log.summary.exercises[0]).sort()).toEqual(['entryId', 'result', 'sets']);
+      expect(Object.keys(log.summary.exercises[0].sets[0]).sort()).toEqual(['change', 'previous', 'setId']);
+      const text = JSON.stringify(log);
+      for (const leaked of ['userId', 'exerciseIds', 'doneAt', 'coachComment', '"data"', '__v', 'createdAt']) {
+        expect(text).not.toContain(leaked);
+      }
+    }
+  });
 });
