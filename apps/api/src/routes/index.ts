@@ -120,7 +120,10 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const router = Router();
   router.use('/auth', createAuthRouter({ authService, env }));
   router.use('/public', createPublicRouter({ consentService, env }));
-  router.use('/portal', createPortalRouter({ portalAuthService, portalRoutineService, portalPlanService, workoutLogService, env }));
+  router.use(
+    '/portal',
+    createPortalRouter({ portalAuthService, portalRoutineService, portalPlanService, planPdfService, workoutLogService, env }),
+  );
   router.use('/me', createMeRouter({ ownerRoutineService, ownerWorkoutLogService, protect }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
   router.use(

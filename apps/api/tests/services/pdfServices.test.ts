@@ -56,6 +56,31 @@ const firstDocument = (render: { mock: { calls: unknown[][] } }): Rendered => re
 const auditEntry = (action: string) => AuditLog.findOne({ action }).lean();
 
 describe('planPdfService', () => {
+  it('gives the patient the same file and audits it as theirs, with only ids', async () => {
+    const { planPdf, render } = setup();
+    const patient = await createTestPatient();
+    const plan = await createTestPlan(patient.id);
+
+    const file = await planPdf.generateForPatient(plan.id, { patientId: patient.id, ip: '10.0.0.1' });
+
+    expect(file.filename).toBe('plan-2026-12-07.pdf');
+    expect(firstDocument(render).props.view.patientName).toBe('María Pérez López');
+    const entry = await auditEntry('export.plan_pdf');
+    expect(entry).toMatchObject({ actorType: 'patient', module: 'exports', targetId: plan.id, ip: '10.0.0.1' });
+    expect(String(entry!.actorId)).toBe(patient.id);
+    expect(entry!.after).toEqual({ patientId: patient.id });
+  });
+
+  it("never renders another patient's plan for a patient", async () => {
+    const { planPdf, render } = setup();
+    const patient = await createTestPatient();
+    const other = await createTestPatient({ email: 'otra@example.com' });
+    const plan = await createTestPlan(other.id);
+
+    await expect(planPdf.generateForPatient(plan.id, { patientId: patient.id })).rejects.toMatchObject({ statusCode: 404 });
+    expect(render).not.toHaveBeenCalled();
+  });
+
   it('builds the plan of that patient with her branding and audits only ids', async () => {
     const { planPdf, render, fetchLogo, measurementService } = setup();
     await Settings.create({ key: 'main', clinicName: 'Consultorio Sol', primaryColor: '#0F6B4F', logo: 'https://res.cloudinary.com/x/upload/a.png' });

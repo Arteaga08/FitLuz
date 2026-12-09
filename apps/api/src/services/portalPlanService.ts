@@ -21,7 +21,9 @@ const createPortalPlanService = ({ plans }: PortalPlanDeps) => {
     return toPortalPlan(plan, plans.readContent(plan));
   };
 
-  return { getPlan };
+  const activePlanId = async (patientId: string): Promise<string> => (await findActive(patientId)).id;
+
+  return { getPlan, activePlanId };
 };
 
 type PortalPlanService = ReturnType<typeof createPortalPlanService>;

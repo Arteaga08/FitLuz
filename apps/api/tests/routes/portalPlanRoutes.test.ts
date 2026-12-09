@@ -1,6 +1,8 @@
 import type { PlanContent } from '@app/shared';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { PDF_RATE_LIMIT } from '../../src/config/pdf';
+import { AuditLog } from '../../src/models/AuditLog';
 import { createTestPlan } from '../helpers/planFixtures';
 import { PORTAL, buildTestApp, enroll } from '../helpers/portalHttp';
 import type { Context } from '../helpers/portalHttp';
@@ -111,5 +113,59 @@ describe('GET /portal/plan', () => {
     const ctx = await buildTestApp();
     expect((await request(ctx.app).get(`${PORTAL}/plan`)).status).toBe(401);
     expect((await request(ctx.app).get(`${PORTAL}/plan`).set('Cookie', ctx.owner)).status).toBe(401);
+  });
+});
+
+describe('GET /portal/plan/pdf', () => {
+  const download = (ctx: Context, cookie: string, query = '') =>
+    request(ctx.app)
+      .get(`${PORTAL}/plan/pdf${query}`)
+      .set('Cookie', cookie)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+
+  it('downloads the active plan, never cached, and audits it as the patient', async () => {
+    const ctx = await buildTestApp();
+    const ana = await enroll(ctx, { firstName: 'Ana' });
+    const eva = await enroll(ctx, { firstName: 'Eva', email: 'eva@example.com' });
+    const plan = await seed(ctx, ana.patient.id, 'Ana');
+    await seed(ctx, eva.patient.id, 'Eva');
+
+    const res = await download(ctx, ana.access, `?patientId=${eva.patient.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('application/pdf');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="plan-\d{4}-\d{2}-\d{2}\.pdf"$/);
+    expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    const entries = await AuditLog.find({ action: 'export.plan_pdf' }).lean();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ actorType: 'patient', targetId: plan.id, after: { patientId: ana.patient.id } });
+  });
+
+  it('answers 404 without an active plan and 401 without the patient session', async () => {
+    const ctx = await buildTestApp();
+    const { patient, access } = await enroll(ctx);
+    await seed(ctx, patient.id, 'Ana', { status: 'draft' });
+    const res = await request(ctx.app).get(`${PORTAL}/plan/pdf`).set('Cookie', access);
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe(NO_PLAN);
+    expect((await request(ctx.app).get(`${PORTAL}/plan/pdf`)).status).toBe(401);
+    expect((await request(ctx.app).get(`${PORTAL}/plan/pdf`).set('Cookie', ctx.owner)).status).toBe(401);
+    expect(await AuditLog.countDocuments({ module: 'exports' })).toBe(0);
+  });
+
+  it('is rate limited like the other PDF downloads', async () => {
+    const ctx = await buildTestApp({ RATE_LIMIT_ENABLED: 'true' });
+    const { access } = await enroll(ctx);
+    // Without a plan nothing is rendered, but the request counts.
+    for (let i = 0; i < PDF_RATE_LIMIT.limit; i += 1) {
+      expect((await request(ctx.app).get(`${PORTAL}/plan/pdf`).set('Cookie', access)).status).toBe(404);
+    }
+    expect((await request(ctx.app).get(`${PORTAL}/plan/pdf`).set('Cookie', access)).status).toBe(429);
   });
 });
