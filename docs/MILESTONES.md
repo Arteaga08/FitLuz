@@ -22,7 +22,10 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B9 — Revisión de seguridad del backend | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b9-security-review` | Plan: `docs/superpowers/plans/2026-12-07-b9-security-review.md` |
 | B10a — Acceso del paciente a la libreta (API) | A | ✅ Hecho, revisado y mergeado a `main` | `feat/b10a-portal-access` | Spec: `docs/superpowers/specs/2026-12-07-workout-log-design.md` |
 | B10b — Libreta de entrenamiento (API) | A | ✅ Hecho, revisado y mergeado a `main` (con correcciones de la revisión de seguridad, 1517 tests) | `feat/b10b-workout-log`, `fix/b10b-security-review` | `WorkoutLog`, comentarios por `id` de serie, control de versión y cascada |
-| D1 — Dirección visual | B | ⏳ Pendiente | — | Sección por sección, shell primero, iconos Phosphor |
+| D1 — Dirección visual | B | ✅ Hecho: dirección visual, shell B "Dock compacto" y contenido de todas las secciones aprobados (2026-12-08) | — | Ruta oscura "Ultravioleta" (Sora + DM Sans, violeta); la dueña aún puede cambiarla entre las oscuras del tablero. `PRODUCT.md`, `DESIGN.md`, `docs/design/tokens.css`, maqueta en `docs/design/mockups/`. Spec: `docs/superpowers/specs/2026-12-08-d1-section-content-design.md`. Iconos Phosphor |
+| B10c — RER, tipos de serie, serie extra y progreso (API) | A | ⏳ Pendiente | — | Sale de D1, spec sección 11. Plan por escribir |
+| B11 — Libreta privada de la dueña (API) | A | ⏳ Pendiente | — | Sale de D1, spec sección 11. Varias rutinas por día y ejercicio extra en la sesión |
+| B12 — Mi plan y Mi resumen del paciente (API) | A | ⏳ Pendiente | — | Sale de D1, spec sección 11. Solo lectura en `/portal` |
 | F0–F6 — Frontend | C | ⏳ Pendiente | — | |
 | F7 — Libreta de entrenamiento (web) | C | ⏳ Pendiente | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |

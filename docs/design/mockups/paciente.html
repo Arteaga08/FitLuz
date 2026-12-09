@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="log.css">
+<title>Maqueta · Libreta del paciente</title>
+</head>
+<body>
+<header class="top" style="max-width:460px;padding-inline:16px">
+  <img src="../logo-placeholder.svg" alt="Tu logo" style="display:block">
+  <span class="spacer"></span>
+  <label class="small muted">Ver estado
+    <select class="input" id="state" style="min-height:44px">
+      <option value="routine">Con rutina</option><option value="rest">Descanso</option><option value="none">Sin rutina</option>
+    </select>
+  </label>
+</header>
+<main id="view" style="padding-inline:16px"></main>
+<div class="dockbar"><nav class="dock" id="dock" aria-label="Secciones"></nav></div>
+<script type="module" src="js/patient.js"></script>
+</body>
+</html>
