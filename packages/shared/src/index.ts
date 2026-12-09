@@ -308,13 +308,51 @@ type PortalInvitationDto = { url: string; expiresAt: string };
 type PortalMeDto = { firstName: string; accessExpiresAt: string };
 type PortalWeekDto = { today: string; weekCount: number; week: ResolvedWeekDto };
 
-// What is stored (encrypted) for one day of the workout log. The patient writes reps, weight and notes; only she
-// writes coachComment. Send each id back when correcting: it is what keeps a comment on its set.
-type WorkoutSet = { id: string; reps?: number; weightKg?: number; note?: string; coachComment?: string };
+// What is stored (encrypted) for one day of the workout log. The patient writes reps, weight, RER (rir, 0 to 5) and
+// notes, and ticks a set (done); only she writes coachComment. The server sets type (from the plan) and extra (a set
+// that is not in the plan). Send each id back when correcting: it is what keeps a comment on its set.
+type WorkoutSet = {
+  id: string;
+  type: SetType;
+  extra: boolean;
+  done: boolean;
+  reps?: number;
+  weightKg?: number;
+  rir?: number;
+  note?: string;
+  coachComment?: string;
+};
 type WorkoutExercise = { id: string; exerciseId: string; nameSnapshot: string; sets: WorkoutSet[]; note?: string; coachComment?: string };
 type WorkoutContent = { sessionTitle: string; exercises: WorkoutExercise[] };
+
+// Computed on every read, never stored. A set is compared with the one of the same number in the previous log.
+type SetChange = 'up' | 'same' | 'down' | 'extra';
+type ExerciseResult = 'progressed' | 'same' | 'regressed';
+type PreviousSet = { reps?: number; weightKg?: number; rir?: number };
+type SetProgress = { setId: string; change: SetChange | null; previous: PreviousSet | null };
+type ExerciseProgress = { entryId: string; result: ExerciseResult | null; sets: SetProgress[] };
+type WorkoutSummary = {
+  setCount: number;
+  volumeKg: number;
+  previousVolumeKg: number | null;
+  volumeDiffKg: number | null;
+  progressedCount: number;
+  durationMinutes: number | null;
+  exercises: ExerciseProgress[];
+};
+
 // date and sessionDay are calendar days, YYYY-MM-DD. Send version back when saving: an old one gets a 409.
-type WorkoutLogDto = WorkoutContent & { id: string; date: string; sessionDay: string; version: number; updatedAt: string };
+// startedAt and finishedAt are the first and the last tick (ISO), set by the system; null while there is none.
+type WorkoutLogDto = WorkoutContent & {
+  id: string;
+  date: string;
+  sessionDay: string;
+  version: number;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  summary: WorkoutSummary;
+};
 
 export type {
   ApiResponse,
@@ -342,6 +380,8 @@ export type {
   DietTemplateDto,
   EventStatus,
   ExerciseDto,
+  ExerciseProgress,
+  ExerciseResult,
   FoodDto,
   LibraryTermDto,
   MeasurementDto,
@@ -367,6 +407,7 @@ export type {
   PortalInvitationDto,
   PortalMeDto,
   PortalWeekDto,
+  PreviousSet,
   PrivacyNoticeDto,
   PrivacyNoticeListItem,
   PublicNoticeView,
@@ -379,6 +420,8 @@ export type {
   RoutineOverride,
   RoutineSession,
   RoutineSet,
+  SetChange,
+  SetProgress,
   SetType,
   RoutineTemplateDto,
   SeriesDto,
@@ -393,5 +436,6 @@ export type {
   WorkoutExercise,
   WorkoutLogDto,
   WorkoutSet,
+  WorkoutSummary,
   WhatsappLinkDto,
 };

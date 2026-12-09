@@ -5,6 +5,7 @@ import {
   WORKOUT_MAX_COMMENTS,
   WORKOUT_MAX_EXERCISES,
   WORKOUT_MAX_REPS,
+  WORKOUT_MAX_RIR,
   WORKOUT_MAX_SETS,
   WORKOUT_MAX_WEIGHT_KG,
   WORKOUT_NOTE_MAX,
@@ -29,6 +30,9 @@ const set = Joi.object({
   id: entryId,
   reps: Joi.number().integer().min(0).max(WORKOUT_MAX_REPS).messages({ '*': 'Revisa las repeticiones.' }),
   weightKg: Joi.number().min(0).max(WORKOUT_MAX_WEIGHT_KG).precision(2).messages({ '*': 'Revisa el peso.' }),
+  rir: Joi.number().integer().min(0).max(WORKOUT_MAX_RIR).messages({ '*': `El RER va de 0 a ${WORKOUT_MAX_RIR}.` }),
+  // The tick. The server alone decides type, extra and the time of the tick: stripUnknown drops what is sent for them.
+  done: Joi.boolean().strict().default(false).messages({ '*': BAD_DATA }),
   note,
 });
 

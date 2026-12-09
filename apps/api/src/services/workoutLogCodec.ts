@@ -1,4 +1,5 @@
-import type { WorkoutContent } from '@app/shared';
+import type { SetType, WorkoutExercise, WorkoutSet } from '@app/shared';
+import { WORKOUT_MAX_RIR } from '../config/workoutLog';
 import type { Logger } from '../config/logger';
 import { AppError } from '../utils/AppError';
 import type { FieldCipher } from '../utils/fieldCipher';
@@ -10,8 +11,32 @@ const DECRYPT_FAILED_MESSAGE = 'No pudimos abrir este registro. Intenta de nuevo
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const SET_TYPES: readonly SetType[] = ['warmup', 'working', 'failure', 'drop'];
+
+// What is encrypted: the public set plus the time of its tick. doneAt never leaves the API: the log exposes only the
+// first and the last one, as startedAt and finishedAt.
+type StoredWorkoutSet = WorkoutSet & { doneAt?: string };
+type StoredWorkoutExercise = Omit<WorkoutExercise, 'sets'> & { sets: StoredWorkoutSet[] };
+type StoredWorkoutContent = { sessionTitle: string; exercises: StoredWorkoutExercise[] };
+
+const isOptional = (value: unknown, check: (value: unknown) => boolean): boolean => value === undefined || check(value);
+const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
+const isTimestamp = (value: unknown): boolean => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+const isRir = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= WORKOUT_MAX_RIR;
+const isSetType = (value: unknown): boolean => SET_TYPES.includes(value as SetType);
+
+// A present field must be valid; an absent one is allowed, because logs saved before B10c-2 do not have it.
+const isStoredSet = (set: unknown): boolean =>
+  isRecord(set) &&
+  typeof set.id === 'string' &&
+  isOptional(set.type, isSetType) &&
+  isOptional(set.extra, isBoolean) &&
+  isOptional(set.done, isBoolean) &&
+  isOptional(set.rir, isRir) &&
+  isOptional(set.doneAt, isTimestamp);
+
 // Defends against a payload that decrypts fine but has the wrong shape (bad data, or a future bug).
-const isWorkoutContent = (value: unknown): value is WorkoutContent =>
+const hasWorkoutShape = (value: unknown): value is { sessionTitle: string; exercises: Record<string, unknown>[] } =>
   isRecord(value) &&
   typeof value.sessionTitle === 'string' &&
   Array.isArray(value.exercises) &&
@@ -22,19 +47,33 @@ const isWorkoutContent = (value: unknown): value is WorkoutContent =>
       typeof exercise.exerciseId === 'string' &&
       typeof exercise.nameSnapshot === 'string' &&
       Array.isArray(exercise.sets) &&
-      exercise.sets.every((set) => isRecord(set) && typeof set.id === 'string'),
+      exercise.sets.every(isStoredSet),
   );
+
+// Fills what a log saved before B10c-2 lacks. Before B10c-1 there were no types, so a stored set is a working one; and
+// a stored set was a set she did, so it is done. A missing doneAt stays missing: no time is made up.
+const normalizeSet = (set: Record<string, unknown>): StoredWorkoutSet =>
+  ({ ...set, type: set.type ?? 'working', extra: set.extra ?? false, done: set.done ?? true }) as StoredWorkoutSet;
+
+const normalize = (value: { sessionTitle: string; exercises: Record<string, unknown>[] }): StoredWorkoutContent =>
+  ({
+    ...value,
+    exercises: value.exercises.map((exercise) => ({
+      ...exercise,
+      sets: (exercise.sets as Record<string, unknown>[]).map(normalizeSet),
+    })),
+  }) as StoredWorkoutContent;
 
 // Binds the ciphertext to its log, so it cannot be copied to another record.
 const dataAad = (logId: string): string => `workout_log:${logId}:data`;
 
 const createWorkoutLogCodec = ({ cipher, logger }: WorkoutLogCodecDeps) => {
-  const encrypt = (logId: string, content: WorkoutContent): string => cipher.encrypt(JSON.stringify(content), dataAad(logId));
+  const encrypt = (logId: string, content: StoredWorkoutContent): string => cipher.encrypt(JSON.stringify(content), dataAad(logId));
 
-  const decrypt = (logId: string, payload: string): WorkoutContent => {
+  const decrypt = (logId: string, payload: string): StoredWorkoutContent => {
     try {
       const parsed: unknown = JSON.parse(cipher.decrypt(payload, dataAad(logId)));
-      if (isWorkoutContent(parsed)) return parsed;
+      if (hasWorkoutShape(parsed)) return normalize(parsed);
     } catch {
       // Falls through to the generic failure below.
     }
@@ -49,4 +88,4 @@ const createWorkoutLogCodec = ({ cipher, logger }: WorkoutLogCodecDeps) => {
 type WorkoutLogCodec = ReturnType<typeof createWorkoutLogCodec>;
 
 export { createWorkoutLogCodec };
-export type { WorkoutLogCodec };
+export type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet, WorkoutLogCodec };

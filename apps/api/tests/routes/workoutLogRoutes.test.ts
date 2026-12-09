@@ -1,3 +1,4 @@
+import type { SetType } from '@app/shared';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +28,7 @@ const exercise = (exerciseId: string, nameSnapshot: string) => ({
   nameSnapshot,
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  series: Array.from({ length: 3 }, () => ({ type: 'working' as const, reps: '10', load: '' })),
+  series: Array.from({ length: 3 }, () => ({ type: 'working' as SetType, reps: '10', load: '' })),
   rest: 90,
   notes: '',
 });
@@ -92,7 +93,15 @@ describe('the patient writes their log', () => {
     expect(created.status).toBe(200);
     expect(created.body.data).toMatchObject({ date: TODAY, version: 1, sessionTitle: 'Pierna A' });
     expect(created.body.data.exercises[0]).toMatchObject({ nameSnapshot: 'Sentadilla', note: MARKER });
-    expect(created.body.data.exercises[0].sets[0]).toEqual({ id: expect.any(String), reps: 10, weightKg: 42.5, note: 'RPE >8' });
+    expect(created.body.data.exercises[0].sets[0]).toEqual({
+      id: expect.any(String),
+      type: 'working',
+      extra: false,
+      done: false,
+      reps: 10,
+      weightKg: 42.5,
+      note: 'RPE >8',
+    });
     const corrected = await save(ctx, access, body({ version: 1 }));
     expect(corrected.body.data.version).toBe(2);
     expect((await read(ctx, access)).body.data.log.version).toBe(2);
@@ -169,6 +178,93 @@ describe('the patient writes their log', () => {
   });
 });
 
+// A plan whose squat asks for a warm-up, two normal sets and a drop.
+const MIXED = ['warmup', 'working', 'working', 'drop'] as const;
+const mixedSquat = () => ({ ...exercise(SQUAT, 'Sentadilla'), series: MIXED.map((type) => ({ type, reps: '10', load: '' })) });
+const patientWithMixedPlan = async (ctx: Context) => {
+  const session = await enroll(ctx, { email: 'mixto@example.com' });
+  await seedPlan(ctx, session.patient.id, [mixedSquat()]);
+  return session;
+};
+const squatSets = (sets: object[], id?: string) => ({ exercises: [{ ...(id ? { id } : {}), exerciseId: SQUAT, sets }] });
+const summaryOf = (res: { body: { data: { exercises: { sets: Record<string, unknown>[] }[] } } }) =>
+  res.body.data.exercises[0]!.sets.map((set) => [set.type, set.extra]);
+
+describe('type, extra, RER and the tick of a set', () => {
+  it('gives each set the type of the plan, and marks the ones beyond it as extra', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithMixedPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 8 }, { reps: 6 }])));
+    expect(res.status).toBe(200);
+    expect(summaryOf(res)).toEqual([
+      ['warmup', false],
+      ['working', false],
+      ['working', false],
+      ['drop', false],
+      ['working', true],
+      ['working', true],
+    ]);
+  });
+
+  it('ignores a type or an extra sent by the patient', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithMixedPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, type: 'drop', extra: true }])));
+    expect(summaryOf(res)).toEqual([['warmup', false]]);
+  });
+
+  it('keeps the type of a set after the plan changes', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithMixedPlan(ctx);
+    const first = await save(ctx, access, body(squatSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 5 }])));
+    await Plan.updateMany({ patientId: patient._id }, { $set: { status: 'archived' } });
+    await seedPlan(ctx, patient.id, [exercise(SQUAT, 'Sentadilla')]);
+    const again = await save(ctx, access, body({ version: 1, exercises: first.body.data.exercises.map(resend) }));
+    expect(again.status).toBe(200);
+    expect(summaryOf(again)).toEqual(summaryOf(first));
+  });
+
+  it('takes the RER, which goes from 0 to 5, and its absence', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, rir: 0 }, { reps: 9, rir: 5 }, { reps: 8 }])));
+    const sets = res.body.data.exercises[0].sets;
+    expect([sets[0].rir, sets[1].rir, 'rir' in sets[2]]).toEqual([0, 5, false]);
+    const bad = await save(ctx, access, body({ version: 1, ...squatSets([{ reps: 8, rir: 6 }]) }));
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toContain('El RER va de 0 a 5.');
+  });
+
+  it('saves which sets are ticked, and never shows the time of a tick', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, done: true }, { reps: 9 }])));
+    const sets = res.body.data.exercises[0].sets;
+    expect(sets.map((set: { done: boolean }) => set.done)).toEqual([true, false]);
+    expect(JSON.stringify(res.body.data)).not.toContain('doneAt');
+    expect(JSON.stringify((await read(ctx, access)).body.data)).not.toContain('doneAt');
+  });
+
+  it('reads a log saved before this change as working, not extra and done', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const _id = new Types.ObjectId();
+    const cipher = createFieldCipher(ctx.env.encryptionKey, 'clinical');
+    const legacy = { sessionTitle: 'Pierna A', exercises: [{ id: 'a'.repeat(16), exerciseId: SQUAT, nameSnapshot: 'Sentadilla', sets: [{ id: 'b'.repeat(16), reps: 10, weightKg: 40 }] }] };
+    await WorkoutLog.create({
+      _id,
+      patientId: patient._id,
+      planId: new Types.ObjectId(),
+      date: new Date(TODAY),
+      sessionDay: new Date(TODAY),
+      version: 1,
+      data: cipher.encrypt(JSON.stringify(legacy), `workout_log:${_id.toString()}:data`),
+    });
+    const set = (await read(ctx, access)).body.data.log.exercises[0].sets[0];
+    expect(set).toEqual({ id: 'b'.repeat(16), type: 'working', extra: false, done: true, reps: 10, weightKg: 40 });
+  });
+});
+
 describe('isolation between patients', () => {
   it('each one reads and writes only their own, even on the same day', async () => {
     const ctx = await buildTestApp();
@@ -201,6 +297,164 @@ describe('isolation between patients', () => {
     const { access, patient } = await patientWithPlan(ctx);
     const res = await request(ctx.app).get(ownerBase(patient.id)).set('Cookie', access);
     expect(res.status).toBe(401);
+  });
+});
+
+const PUBLIC_KEYS = {
+  log: ['date', 'exercises', 'finishedAt', 'id', 'sessionDay', 'sessionTitle', 'startedAt', 'summary', 'updatedAt', 'version'],
+  exercise: ['exerciseId', 'id', 'nameSnapshot', 'sets'],
+  set: ['done', 'extra', 'id', 'reps', 'type', 'weightKg'],
+  summary: ['durationMinutes', 'exercises', 'previousVolumeKg', 'progressedCount', 'setCount', 'volumeDiffKg', 'volumeKg'],
+  exerciseProgress: ['entryId', 'result', 'sets'],
+  setProgress: ['change', 'previous', 'setId'],
+};
+const keysOf = (value: object) => Object.keys(value).sort();
+// A log of one squat exercise with the given sets, all ticked.
+const lift = (...sets: [weightKg: number, reps: number][]) => squatSets(sets.map(([weightKg, reps]) => ({ weightKg, reps, done: true })));
+const saveOn = (ctx: Context, cookie: string, date: string, payload: object) => save(ctx, cookie, { version: 0, sessionDay: date, ...payload }, date);
+const ownerList = (ctx: Context, patientId: string, query = '') => request(ctx.app).get(`${ownerBase(patientId)}${query}`).set('Cookie', ctx.owner);
+
+describe('progress and totals on every read', () => {
+  it('stamps the first and the last tick when the log is saved on its own day, and shows the totals at once', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const before = Date.now();
+    const res = await saveOn(ctx, access, TODAY, lift([40, 10], [40, 8]));
+    const after = Date.now();
+    const { startedAt, finishedAt, summary } = res.body.data;
+    expect(Date.parse(startedAt)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(finishedAt)).toBeLessThanOrEqual(after);
+    expect(startedAt).toBe(finishedAt);
+    expect(summary).toMatchObject({ setCount: 2, volumeKg: 720, previousVolumeKg: null, volumeDiffKg: null, durationMinutes: 0 });
+  });
+
+  it('keeps the first tick when the patient saves again, and moves the last one with a new tick', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const first = await saveOn(ctx, access, TODAY, squatSets([{ reps: 10, weightKg: 40, done: true }, { reps: 8, weightKg: 40 }]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const sets = first.body.data.exercises[0].sets;
+    const second = await save(ctx, access, {
+      version: 1,
+      sessionDay: TODAY,
+      exercises: [{ ...resend(first.body.data.exercises[0]), sets: [sets[0], { ...sets[1], done: true }] }],
+    });
+    expect(second.body.data.startedAt).toBe(first.body.data.startedAt);
+    expect(Date.parse(second.body.data.finishedAt)).toBeGreaterThan(Date.parse(second.body.data.startedAt));
+    const undone = await save(ctx, access, { version: 2, sessionDay: TODAY, exercises: [{ ...resend(second.body.data.exercises[0]), sets: [sets[0], { ...sets[1], done: false }] }] });
+    expect(undone.body.data.finishedAt).toBe(first.body.data.startedAt);
+  });
+
+  it('has no times when it is saved on a later day', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const res = await saveOn(ctx, access, daysAgo(2), lift([40, 10]));
+    expect(res.body.data).toMatchObject({ startedAt: null, finishedAt: null });
+    expect(res.body.data.summary).toMatchObject({ setCount: 1, durationMinutes: null });
+  });
+
+  it('compares with the log before it and gives the result on the save itself', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    await saveOn(ctx, access, daysAgo(3), lift([40, 8], [40, 8]));
+    const res = await saveOn(ctx, access, daysAgo(1), lift([42.5, 8], [40, 8], [30, 12], [20, 10]));
+    const { summary } = res.body.data;
+    expect(summary).toMatchObject({ setCount: 4, volumeKg: 1220, previousVolumeKg: 640, volumeDiffKg: 580, progressedCount: 1 });
+    expect(summary.exercises[0].result).toBe('progressed');
+    expect(summary.exercises[0].sets.map((set: { change: string | null }) => set.change)).toEqual(['up', 'same', null, 'extra']);
+    expect(summary.exercises[0].sets[0].previous).toEqual({ weightKg: 40, reps: 8 });
+  });
+
+  it('answers the same on the day read, the list and her view of it', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await saveOn(ctx, access, daysAgo(2), lift([40, 8]));
+    const saved = await saveOn(ctx, access, daysAgo(1), lift([45, 8]));
+    const summary = saved.body.data.summary;
+    expect((await read(ctx, access, daysAgo(1))).body.data.log.summary).toEqual(summary);
+    const list = await request(ctx.app).get(`${PORTAL}/workout-logs`).set('Cookie', access);
+    expect(list.body.data[0].summary).toEqual(summary);
+    const owner = await ownerList(ctx, patient.id);
+    expect(owner.body.data[0].summary).toEqual(summary);
+    const one = await request(ctx.app).get(`${ownerBase(patient.id)}/${saved.body.data.id}`).set('Cookie', ctx.owner);
+    expect(one.body.data.summary).toEqual(summary);
+    const commented = await comment(ctx, patient.id, saved.body.data.id, saved.body.data.version, onSet('Bien').slice(0, 1).map((c) => ({ ...c, setIndex: 0 })));
+    expect(commented.body.data.summary).toEqual(summary);
+  });
+
+  it('compares each log in a list with the next older one, and the oldest with the one before the range', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await saveOn(ctx, access, daysAgo(5), lift([40, 10]));
+    await saveOn(ctx, access, daysAgo(4), lift([50, 10]));
+    await saveOn(ctx, access, daysAgo(2), lift([45, 10]));
+    const list = await ownerList(ctx, patient.id, `?from=${daysAgo(4)}&to=${TODAY}`);
+    expect(list.body.data.map((log: { date: string }) => log.date)).toEqual([daysAgo(2), daysAgo(4)]);
+    expect(list.body.data.map((log: { summary: { previousVolumeKg: number } }) => log.summary.previousVolumeKg)).toEqual([500, 400]);
+    expect(list.body.data.map((log: { summary: { exercises: { result: string }[] } }) => log.summary.exercises[0]!.result)).toEqual(['regressed', 'progressed']);
+  });
+
+  it('does not stop a read when the log before it cannot be opened', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const old = daysAgo(60);
+    await WorkoutLog.collection.insertOne({ _id: new Types.ObjectId(), patientId: patient._id, planId: new Types.ObjectId(), date: new Date(old), sessionDay: new Date(old), version: 1, data: 'x' });
+    // A corrupt older log must not stop her from reading today's.
+    const res = await saveOn(ctx, access, daysAgo(1), lift([40, 8]));
+    expect(res.status).toBe(200);
+    expect(res.body.data.summary.previousVolumeKg).toBeNull();
+  });
+
+  it('reads a log saved before this change like a log of ticked working sets', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const cipher = createFieldCipher(ctx.env.encryptionKey, 'clinical');
+    const _id = new Types.ObjectId();
+    const legacy = { sessionTitle: 'Pierna A', exercises: [{ id: 'a'.repeat(16), exerciseId: SQUAT, nameSnapshot: 'Sentadilla', sets: [{ id: 'b'.repeat(16), reps: 10, weightKg: 40 }] }] };
+    await WorkoutLog.create({ _id, patientId: patient._id, planId: new Types.ObjectId(), date: new Date(daysAgo(3)), sessionDay: new Date(daysAgo(3)), version: 1, data: cipher.encrypt(JSON.stringify(legacy), `workout_log:${_id.toString()}:data`) });
+    const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
+    expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50 });
+    expect(res.body.data.summary.exercises[0].result).toBe('progressed');
+  });
+});
+
+describe('what each route returns, and nothing more', () => {
+  const expectExactShape = (log: Record<string, any>) => {
+    expect(keysOf(log)).toEqual(PUBLIC_KEYS.log);
+    expect(keysOf(log.exercises[0])).toEqual(PUBLIC_KEYS.exercise);
+    expect(keysOf(log.exercises[0].sets[0])).toEqual(PUBLIC_KEYS.set);
+    expect(keysOf(log.summary)).toEqual(PUBLIC_KEYS.summary);
+    expect(keysOf(log.summary.exercises[0])).toEqual(PUBLIC_KEYS.exerciseProgress);
+    expect(keysOf(log.summary.exercises[0].sets[0])).toEqual(PUBLIC_KEYS.setProgress);
+    const text = JSON.stringify(log);
+    for (const hidden of ['doneAt', 'patientId', 'planId', '"data"', '__v', 'createdAt']) expect(text).not.toContain(hidden);
+  };
+
+  it('/portal and /patients return the same exact keys, with no stored field', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await saveOn(ctx, access, daysAgo(2), lift([40, 8]));
+    const saved = await saveOn(ctx, access, TODAY, lift([45, 8]));
+    expectExactShape(saved.body.data);
+    expectExactShape((await read(ctx, access)).body.data.log);
+    expectExactShape((await request(ctx.app).get(`${PORTAL}/workout-logs`).set('Cookie', access)).body.data[0]);
+    expectExactShape((await ownerList(ctx, patient.id)).body.data[0]);
+    expectExactShape((await request(ctx.app).get(`${ownerBase(patient.id)}/${saved.body.data.id}`).set('Cookie', ctx.owner)).body.data);
+  });
+
+  it('never takes the previous log from another patient, nor shows hers to them', async () => {
+    const ctx = await buildTestApp();
+    const one = await patientWithPlan(ctx, 'uno@example.com');
+    const two = await patientWithPlan(ctx, 'dos@example.com');
+    await saveOn(ctx, two.access, daysAgo(2), lift([200, 10]));
+    const mine = await saveOn(ctx, one.access, daysAgo(1), lift([40, 8]));
+    expect(mine.body.data.summary).toMatchObject({ previousVolumeKg: null, volumeDiffKg: null });
+    expect(mine.body.data.summary.exercises[0]).toMatchObject({ result: null });
+    expect(mine.body.data.summary.exercises[0].sets[0]).toEqual({ setId: expect.any(String), change: null, previous: null });
+    const theirs = await request(ctx.app).get(`${PORTAL}/workout-logs`).set('Cookie', one.access);
+    expect(JSON.stringify(theirs.body)).not.toContain('2000');
+    const owner = await ownerList(ctx, one.patient.id);
+    expect(JSON.stringify(owner.body)).not.toContain('2000');
   });
 });
 

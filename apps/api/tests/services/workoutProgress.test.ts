@@ -1,0 +1,220 @@
+import type { SetType } from '@app/shared';
+import { describe, expect, it } from 'vitest';
+import { compareSet, summarizeWorkout, workoutTimes } from '../../src/services/workoutProgress';
+import type { StoredWorkoutContent, StoredWorkoutSet } from '../../src/services/workoutLogCodec';
+
+const SQUAT = 'b'.repeat(24);
+const PRESS = 'c'.repeat(24);
+
+let counter = 0;
+const nextId = () => (counter++).toString(16).padStart(16, '0');
+const aSet = (overrides: Partial<StoredWorkoutSet> = {}): StoredWorkoutSet => ({
+  id: nextId(),
+  type: 'working',
+  extra: false,
+  done: true,
+  ...overrides,
+});
+const log = (exercises: { exerciseId?: string; sets: StoredWorkoutSet[] }[]): StoredWorkoutContent => ({
+  sessionTitle: 'Pierna A',
+  exercises: exercises.map((exercise) => ({
+    id: nextId(),
+    exerciseId: exercise.exerciseId ?? SQUAT,
+    nameSnapshot: 'Sentadilla',
+    sets: exercise.sets,
+  })),
+});
+const squat = (...sets: StoredWorkoutSet[]) => log([{ sets }]);
+const changes = (current: StoredWorkoutContent, previous: StoredWorkoutContent | null, exercise = 0) =>
+  summarizeWorkout(current, previous).summary.exercises[exercise]!.sets.map((set) => set.change);
+const resultOf = (current: StoredWorkoutContent, previous: StoredWorkoutContent | null, exercise = 0) =>
+  summarizeWorkout(current, previous).summary.exercises[exercise]!.result;
+
+describe('compareSet', () => {
+  it('lets the weight decide before the reps', () => {
+    expect(compareSet({ weightKg: 50, reps: 5 }, { weightKg: 40, reps: 12 })).toBe('up');
+    expect(compareSet({ weightKg: 30, reps: 20 }, { weightKg: 40, reps: 8 })).toBe('down');
+  });
+
+  it('lets the reps decide at the same weight, and the RER at the same reps', () => {
+    expect(compareSet({ weightKg: 40, reps: 9 }, { weightKg: 40, reps: 8 })).toBe('up');
+    expect(compareSet({ weightKg: 40, reps: 7 }, { weightKg: 40, reps: 8 })).toBe('down');
+    expect(compareSet({ weightKg: 40, reps: 8, rir: 3 }, { weightKg: 40, reps: 8, rir: 1 })).toBe('up');
+    expect(compareSet({ weightKg: 40, reps: 8, rir: 0 }, { weightKg: 40, reps: 8, rir: 2 })).toBe('down');
+  });
+
+  it('is the same when nothing differs', () => {
+    expect(compareSet({ weightKg: 40, reps: 8, rir: 2 }, { weightKg: 40, reps: 8, rir: 2 })).toBe('same');
+  });
+
+  it('moves to the next criterion when one side lacks a value', () => {
+    expect(compareSet({ reps: 10 }, { weightKg: 40, reps: 8 })).toBe('up');
+    expect(compareSet({ weightKg: 40, reps: 8 }, { weightKg: 40, reps: 8, rir: 2 })).toBe('same');
+    expect(compareSet({}, {})).toBe('same');
+  });
+
+  it('treats a RER of 0 as a value, not as a missing one', () => {
+    expect(compareSet({ weightKg: 40, reps: 8, rir: 0 }, { weightKg: 40, reps: 8 })).toBe('same');
+    expect(compareSet({ weightKg: 40, reps: 8, rir: 1 }, { weightKg: 40, reps: 8, rir: 0 })).toBe('up');
+  });
+});
+
+describe('summarizeWorkout: progress of an exercise', () => {
+  const before = squat(aSet({ weightKg: 40, reps: 8 }), aSet({ weightKg: 40, reps: 8 }));
+
+  it('compares each set with the one of the same number', () => {
+    const today = squat(aSet({ weightKg: 42.5, reps: 8 }), aSet({ weightKg: 40, reps: 8 }));
+    expect(changes(today, before)).toEqual(['up', 'same']);
+  });
+
+  it('progressed: some up and none down. regressed: some down and none up. same: the rest', () => {
+    expect(resultOf(squat(aSet({ weightKg: 45, reps: 8 }), aSet({ weightKg: 40, reps: 8 })), before)).toBe('progressed');
+    expect(resultOf(squat(aSet({ weightKg: 35, reps: 8 }), aSet({ weightKg: 40, reps: 8 })), before)).toBe('regressed');
+    expect(resultOf(squat(aSet({ weightKg: 40, reps: 8 }), aSet({ weightKg: 40, reps: 8 })), before)).toBe('same');
+    expect(resultOf(squat(aSet({ weightKg: 45, reps: 8 }), aSet({ weightKg: 35, reps: 8 })), before)).toBe('same');
+  });
+
+  it('has no result without a previous log', () => {
+    const summary = summarizeWorkout(before, null).summary;
+    expect(summary.exercises[0]!.result).toBeNull();
+    expect(summary.exercises[0]!.sets.every((set) => set.change === null && set.previous === null)).toBe(true);
+  });
+
+  it('has no result for an exercise that was not in the previous log', () => {
+    const today = log([{ exerciseId: PRESS, sets: [aSet({ weightKg: 20, reps: 10 })] }]);
+    expect(resultOf(today, before)).toBeNull();
+  });
+
+  it('has no result when nothing could be compared', () => {
+    const onlyWarmups = squat(aSet({ type: 'warmup', weightKg: 20, reps: 15 }));
+    expect(resultOf(squat(aSet({ weightKg: 40, reps: 8 })), onlyWarmups)).toBeNull();
+  });
+
+  it('leaves warm-up and drop sets out of the comparison, and numbers only the ones that count', () => {
+    const previous = squat(aSet({ type: 'warmup', weightKg: 20, reps: 15 }), aSet({ weightKg: 40, reps: 8 }), aSet({ type: 'drop', weightKg: 30, reps: 12 }));
+    const today = squat(aSet({ type: 'warmup', weightKg: 20, reps: 20 }), aSet({ weightKg: 45, reps: 8 }), aSet({ type: 'drop', weightKg: 10, reps: 5 }));
+    expect(changes(today, previous)).toEqual([null, 'up', null]);
+    expect(resultOf(today, previous)).toBe('progressed');
+  });
+
+  it('counts failure sets', () => {
+    const previous = squat(aSet({ type: 'failure', weightKg: 40, reps: 8 }));
+    expect(changes(squat(aSet({ type: 'failure', weightKg: 40, reps: 10 })), previous)).toEqual(['up']);
+  });
+
+  it('marks an extra set as extra and does not let it change the result', () => {
+    const today = squat(aSet({ weightKg: 40, reps: 8 }), aSet({ weightKg: 40, reps: 8 }), aSet({ extra: true, weightKg: 100, reps: 20 }));
+    expect(changes(today, before)).toEqual(['same', 'same', 'extra']);
+    expect(resultOf(today, before)).toBe('same');
+  });
+
+  it('does not number the extra sets of the previous log', () => {
+    const previous = squat(aSet({ weightKg: 40, reps: 8 }), aSet({ extra: true, weightKg: 90, reps: 10 }));
+    expect(changes(squat(aSet({ weightKg: 40, reps: 8 })), previous)).toEqual(['same']);
+  });
+
+  it('skips a set that is not done', () => {
+    const today = squat(aSet({ done: false, weightKg: 99, reps: 99 }), aSet({ weightKg: 40, reps: 8 }));
+    expect(changes(today, before)).toEqual([null, 'same']);
+  });
+
+  it('leaves a set without a pair unmarked when it has fewer sets before it', () => {
+    const today = squat(aSet({ weightKg: 40, reps: 8 }), aSet({ weightKg: 40, reps: 8 }), aSet({ weightKg: 40, reps: 8 }));
+    expect(changes(today, before)).toEqual(['same', 'same', null]);
+  });
+
+  it('gives the numbers of the paired set for the "before" column', () => {
+    const today = squat(aSet({ weightKg: 42.5, reps: 8 }));
+    const previous = squat(aSet({ weightKg: 40, reps: 7, rir: 2 }));
+    expect(summarizeWorkout(today, previous).summary.exercises[0]!.sets[0]!.previous).toEqual({ weightKg: 40, reps: 7, rir: 2 });
+  });
+
+  it('pairs the second entry of a repeated exercise with the second of the previous log', () => {
+    const previous = log([
+      { sets: [aSet({ weightKg: 40, reps: 8 })] },
+      { sets: [aSet({ weightKg: 60, reps: 8 })] },
+    ]);
+    const today = log([
+      { sets: [aSet({ weightKg: 40, reps: 8 })] },
+      { sets: [aSet({ weightKg: 65, reps: 8 })] },
+    ]);
+    expect([resultOf(today, previous, 0), resultOf(today, previous, 1)]).toEqual(['same', 'progressed']);
+  });
+
+  it('names each exercise by its entry id', () => {
+    const today = squat(aSet({ weightKg: 40, reps: 8 }));
+    const summary = summarizeWorkout(today, before).summary;
+    expect(summary.exercises[0]!.entryId).toBe(today.exercises[0]!.id);
+    expect(summary.exercises[0]!.sets[0]!.setId).toBe(today.exercises[0]!.sets[0]!.id);
+  });
+});
+
+describe('summarizeWorkout: totals', () => {
+  it('counts every done set of every type, extras included, and not the ones left undone', () => {
+    const types: SetType[] = ['warmup', 'working', 'failure', 'drop'];
+    const today = squat(...types.map((type) => aSet({ type, weightKg: 10, reps: 10 })), aSet({ extra: true, weightKg: 10, reps: 10 }), aSet({ done: false }));
+    expect(summarizeWorkout(today, null).summary.setCount).toBe(5);
+  });
+
+  it('adds reps times kilos of the done sets, treating a missing value as 0, rounded to 2 decimals', () => {
+    const today = squat(aSet({ weightKg: 42.5, reps: 8 }), aSet({ weightKg: 33.33, reps: 3 }), aSet({ reps: 10 }), aSet({ weightKg: 100 }), aSet({ done: false, weightKg: 500, reps: 5 }));
+    expect(summarizeWorkout(today, null).summary.volumeKg).toBe(439.99);
+  });
+
+  it('compares the volume with the previous log', () => {
+    const summary = summarizeWorkout(squat(aSet({ weightKg: 50, reps: 10 })), squat(aSet({ weightKg: 40, reps: 10 }))).summary;
+    expect([summary.volumeKg, summary.previousVolumeKg, summary.volumeDiffKg]).toEqual([500, 400, 100]);
+    expect(summarizeWorkout(squat(aSet({ weightKg: 30, reps: 10 })), squat(aSet({ weightKg: 40, reps: 10 }))).summary.volumeDiffKg).toBe(-100);
+  });
+
+  it('has no previous volume nor difference without a previous log', () => {
+    const summary = summarizeWorkout(squat(aSet({ weightKg: 50, reps: 10 })), null).summary;
+    expect([summary.previousVolumeKg, summary.volumeDiffKg]).toEqual([null, null]);
+  });
+
+  it('counts the exercises that progressed', () => {
+    const previous = log([
+      { exerciseId: SQUAT, sets: [aSet({ weightKg: 40, reps: 8 })] },
+      { exerciseId: PRESS, sets: [aSet({ weightKg: 20, reps: 8 })] },
+    ]);
+    const today = log([
+      { exerciseId: SQUAT, sets: [aSet({ weightKg: 45, reps: 8 })] },
+      { exerciseId: PRESS, sets: [aSet({ weightKg: 15, reps: 8 })] },
+    ]);
+    expect(summarizeWorkout(today, previous).summary.progressedCount).toBe(1);
+  });
+});
+
+describe('workoutTimes and the duration', () => {
+  const at = (iso: string, overrides: Partial<StoredWorkoutSet> = {}) => aSet({ doneAt: iso, ...overrides });
+
+  it('takes the first and the last tick, in whatever order the sets are', () => {
+    const today = log([
+      { sets: [at('2026-12-09T17:30:00.000Z'), at('2026-12-09T17:05:00.000Z')] },
+      { exerciseId: PRESS, sets: [at('2026-12-09T17:57:00.000Z')] },
+    ]);
+    expect(workoutTimes(today)).toEqual({ startedAt: '2026-12-09T17:05:00.000Z', finishedAt: '2026-12-09T17:57:00.000Z' });
+    expect(summarizeWorkout(today, null).summary.durationMinutes).toBe(52);
+    expect(summarizeWorkout(today, null)).toMatchObject({ startedAt: '2026-12-09T17:05:00.000Z', finishedAt: '2026-12-09T17:57:00.000Z' });
+  });
+
+  it('rounds the duration to whole minutes', () => {
+    const today = squat(at('2026-12-09T17:00:00.000Z'), at('2026-12-09T17:10:40.000Z'));
+    expect(summarizeWorkout(today, null).summary.durationMinutes).toBe(11);
+  });
+
+  it('is 0 minutes with a single tick', () => {
+    expect(summarizeWorkout(squat(at('2026-12-09T17:00:00.000Z')), null).summary.durationMinutes).toBe(0);
+  });
+
+  it('has no times and no duration when no set has a time of tick', () => {
+    const today = squat(aSet(), aSet({ done: false }));
+    expect(workoutTimes(today)).toEqual({ startedAt: null, finishedAt: null });
+    expect(summarizeWorkout(today, null).summary.durationMinutes).toBeNull();
+  });
+
+  it('ignores the time of a set that is not done', () => {
+    const today = squat(at('2026-12-09T17:00:00.000Z', { done: false }), at('2026-12-09T17:20:00.000Z'));
+    expect(workoutTimes(today).startedAt).toBe('2026-12-09T17:20:00.000Z');
+  });
+});
