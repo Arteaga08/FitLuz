@@ -30,6 +30,9 @@ describe('parseRestSeconds', () => {
     ['1 min', 60],
     ['1.5 min', 90],
     ['1,5 min', 90],
+    ['1.1 min', 66],
+    ['2.2 min', 132],
+    ['1.333 min', 80],
     ['2 minutos', 120],
     ['1 min 30 s', 90],
     ['1:30', 90],
@@ -43,7 +46,7 @@ describe('parseRestSeconds', () => {
   });
 
   // A bare 1 to 9 more likely means minutes, so it is not guessed.
-  it.each(['', '2', '60-90 s', 'lo necesario', '11 min', '601', '1:75', '1.333 min'])('does not guess "%s"', (text) => {
+  it.each(['', '2', '60-90 s', 'lo necesario', '11 min', '601', '1:75'])('does not guess "%s"', (text) => {
     expect(parseRestSeconds(text)).toBeNull();
   });
 });

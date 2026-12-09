@@ -44,7 +44,7 @@ const setSchema = Joi.object({
     .messages({ '*': 'Revisa el tipo de serie.' }),
   reps: text(REPS_MAX, 'las repeticiones'),
   load: text(LOAD_MAX, 'la carga'),
-});
+}).messages({ 'object.base': 'Revisa las series.' });
 
 const NO_SETS_MESSAGE = 'Agrega al menos una serie.';
 

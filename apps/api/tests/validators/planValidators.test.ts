@@ -92,6 +92,7 @@ describe('routine series and rest', () => {
     expect(message({ series: Array.from({ length: 21 }, () => set()) })).toBe('Un ejercicio puede tener hasta 20 series.');
     expect(message({ series: undefined })).toBe('Agrega al menos una serie.');
     expect(message({ series: 3 })).toBe('Revisa las series.');
+    expect(message({ series: [1] })).toBe('Revisa las series.');
   });
 
   it('keeps rest as whole seconds, with null for "not said"', () => {

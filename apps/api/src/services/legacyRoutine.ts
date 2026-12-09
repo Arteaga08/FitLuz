@@ -19,7 +19,7 @@ const readSeconds = (text: string): number | null => {
     return !seconds[2] && value > 0 && value < SMALLEST_BARE_SECONDS ? null : value;
   }
   const minutes = MINUTES_ONLY.exec(text);
-  if (minutes) return Number(minutes[1]!.replace(',', '.')) * 60;
+  if (minutes) return Math.round(Number(minutes[1]!.replace(',', '.')) * 60);
   const both = MINUTES_AND_SECONDS.exec(text);
   return both ? Number(both[1]) * 60 + Number(both[2]) : null;
 };
