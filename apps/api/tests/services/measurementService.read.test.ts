@@ -129,6 +129,18 @@ describe('trackingReportService.exportCsv', () => {
     expect(lines[1]).toContain('"170"');
   });
 
+  it('puts abdomen between waist and hip and leaves it empty when a record has none', async () => {
+    const { measurementService, trackingReportService } = createTrackingServicesForTest();
+    const patient = await createTestPatient({ heightCm: 170 });
+    await measurementService.create(patient.id, buildMeasurementInput({ date: '2026-11-01', waistCm: 85, abdomenCm: 91, hipCm: 100 }), TEST_ACTOR);
+    await measurementService.create(patient.id, buildMeasurementInput({ date: '2026-11-10', waistCm: 84 }), TEST_ACTOR);
+    const { csv } = await trackingReportService.exportCsv(patient.id, TEST_ACTOR);
+    const [header, first, second] = csv.slice(1).split('\r\n').filter(Boolean);
+    expect(header).toContain('"Cintura (cm)","Abdomen (cm)","Cadera (cm)"');
+    expect(first).toContain('"85","91","100"');
+    expect(second).toContain('"84","",""');
+  });
+
   it('audits the count but not the content, and 404s for a missing patient', async () => {
     const { trackingReportService, patient } = await seed();
     await trackingReportService.exportCsv(patient.id, TEST_ACTOR);

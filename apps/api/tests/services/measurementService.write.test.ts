@@ -121,6 +121,17 @@ describe('measurementService.update', () => {
     expect(updated.updatedAt >= created.updatedAt).toBe(true);
   });
 
+  it('saves, edits and clears abdomen like waist and hip', async () => {
+    const { measurementService } = createTrackingServicesForTest();
+    const patient = await createTestPatient();
+    const created = await measurementService.create(patient.id, buildMeasurementInput({ abdomenCm: 90 }), TEST_ACTOR);
+    expect(created.abdomenCm).toBe(90);
+    const edited = await measurementService.update(patient.id, created.id, { abdomenCm: 88.5 }, TEST_ACTOR);
+    expect(edited.abdomenCm).toBe(88.5);
+    const cleared = await measurementService.update(patient.id, created.id, { abdomenCm: null }, TEST_ACTOR);
+    expect(cleared.abdomenCm).toBeUndefined();
+  });
+
   it('can move the date, and rejects landing on a day that already has a record', async () => {
     const { measurementService } = createTrackingServicesForTest();
     const patient = await createTestPatient();

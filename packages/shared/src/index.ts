@@ -116,6 +116,7 @@ type BuiltinMetricKey =
   | 'basalMetabolismKcal'
   | 'dailyCaloriesKcal'
   | 'waistCm'
+  | 'abdomenCm'
   | 'hipCm'
   | 'chestCm'
   | 'armCm'
@@ -141,6 +142,7 @@ type MeasurementValues = {
   basalMetabolismKcal?: number;
   dailyCaloriesKcal?: number;
   waistCm?: number;
+  abdomenCm?: number;
   hipCm?: number;
   chestCm?: number;
   armCm?: number;

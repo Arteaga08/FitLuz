@@ -1,6 +1,6 @@
 import Joi from 'joi';
 import { HEX_COLOR_PATTERN } from '../config/patients';
-import { DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE } from '../config/reminders';
+import { DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE, WA_TEMPLATE_GREETING } from '../config/reminders';
 
 const text = (max: number, label: string) =>
   Joi.string()
@@ -29,7 +29,12 @@ const settingsPatchSchema = Joi.object({
     .min(0)
     .max(100_000_000)
     .messages({ 'number.base': 'Escribe la cuota en pesos.', 'number.integer': 'La cuota no puede tener fracciones de centavo.' }),
-  waMessageTemplate: text(500, 'El mensaje'),
+  // Empty means "use the default message"; anything else keeps the fixed greeting. The value is already trimmed.
+  waMessageTemplate: text(500, 'El mensaje')
+    .custom((value: string, helpers) =>
+      value === '' || value.startsWith(WA_TEMPLATE_GREETING) ? value : helpers.error('string.greeting', { greeting: WA_TEMPLATE_GREETING }),
+    )
+    .messages({ 'string.greeting': 'El mensaje tiene que empezar con "{#greeting}". Escribe lo demás después.' }),
   dailyDigestHour: integerIn(DIGEST_HOUR_RANGE, 'La hora debe ser un número entre 0 y 23.'),
   appointmentLeadMinutes: integerIn(LEAD_MINUTES_RANGE, 'El aviso debe ser de 5 a 120 minutos antes.'),
 })

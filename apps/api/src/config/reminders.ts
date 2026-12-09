@@ -33,6 +33,9 @@ const LEAD_MINUTES_RANGE = { min: 5, max: 120 } as const;
 const TELEGRAM_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const TELEGRAM_WEBHOOK_RATE_LIMIT = { windowMs: 60_000, limit: 60 } as const;
 
+// Fixed greeting of the WhatsApp message: Settings shows it locked, so a saved template must start with it.
+const WA_TEMPLATE_GREETING = 'Hola {nombre},';
+
 const TELEGRAM_BODY_LIMIT = '64kb';
 const TELEGRAM_MESSAGE_MAX = 4096;
 
@@ -54,5 +57,6 @@ export {
   TELEGRAM_MESSAGE_MAX,
   TELEGRAM_TOKEN_PATTERN,
   TELEGRAM_WEBHOOK_RATE_LIMIT,
+  WA_TEMPLATE_GREETING,
 };
 export type { ReminderField, ReminderRule, ReminderRuleKey };

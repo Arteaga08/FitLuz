@@ -19,6 +19,9 @@ describe('metricDefinitionService.catalog', () => {
     expect(catalog.builtin).toHaveLength(BUILTIN_METRICS.length);
     expect(catalog.builtin[0]).toEqual({ key: 'weightKg', label: 'Peso', unit: 'kg', computed: false });
     expect(catalog.builtin.find((metric) => metric.key === 'bmi')?.computed).toBe(true);
+    const keys = catalog.builtin.map((metric) => metric.key);
+    expect(keys.indexOf('abdomenCm')).toBe(keys.indexOf('waistCm') + 1);
+    expect(catalog.builtin.find((metric) => metric.key === 'abdomenCm')).toEqual({ key: 'abdomenCm', label: 'Abdomen', unit: 'cm', computed: false });
     expect(catalog.custom).toEqual([{ id: expect.any(String), label: 'Pliegue tríceps', unit: 'mm', active: true }]);
   });
 
