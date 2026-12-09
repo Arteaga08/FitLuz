@@ -125,4 +125,11 @@ describe('publicContent', () => {
     expect(set).toEqual({ id: 'c'.repeat(16), type: 'working', extra: false, done: true, reps: 8, rir: 1 });
     expect(Object.keys(set)).not.toContain('doneAt');
   });
+
+  it('lets through only the known fields, even if a stored blob carries others', () => {
+    const exercise = { ...stored([aSet({ reps: 8, secret: 'x' } as Partial<StoredWorkoutSet>)])[0]!, leaked: 'y' };
+    const out = publicContent({ sessionTitle: 'Pierna A', exercises: [exercise] });
+    expect(JSON.stringify(out)).not.toMatch(/secret|leaked/);
+    expect(Object.keys(out.exercises[0]!).sort()).toEqual(['exerciseId', 'id', 'nameSnapshot', 'sets']);
+  });
 });

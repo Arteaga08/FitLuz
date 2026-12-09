@@ -116,13 +116,30 @@ const applyComments = (content: StoredWorkoutContent, comments: CommentInput[]):
   return next;
 };
 
-// What leaves the API: the time of each tick stays inside. The log shows only the first and the last, as startedAt and
-// finishedAt.
+const optional = <K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> =>
+  value === undefined ? {} : ({ [key]: value } as Record<K, V>);
+
+// What leaves the API, field by field: the time of each tick stays inside (the log shows only the first and the last,
+// as startedAt and finishedAt) and so does anything else a stored blob might carry.
 const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
   sessionTitle: content.sessionTitle,
   exercises: content.exercises.map((exercise) => ({
-    ...exercise,
-    sets: exercise.sets.map(({ doneAt: _doneAt, ...set }) => set),
+    id: exercise.id,
+    exerciseId: exercise.exerciseId,
+    nameSnapshot: exercise.nameSnapshot,
+    sets: exercise.sets.map((set) => ({
+      id: set.id,
+      type: set.type,
+      extra: set.extra,
+      done: set.done,
+      ...optional('reps', set.reps),
+      ...optional('weightKg', set.weightKg),
+      ...optional('rir', set.rir),
+      ...optional('note', set.note),
+      ...optional('coachComment', set.coachComment),
+    })),
+    ...optional('note', exercise.note),
+    ...optional('coachComment', exercise.coachComment),
   })),
 });
 
