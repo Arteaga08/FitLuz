@@ -1,4 +1,4 @@
-import type { SetType, WorkoutLogDto } from '@app/shared';
+import type { PortalTraining, SetType, WorkoutLogDto } from '@app/shared';
 import { Types } from 'mongoose';
 import { APP_TIMEZONE } from '../config/tracking';
 import {
@@ -19,7 +19,9 @@ import { assertPatientExists } from './measurementLookups';
 import { applyComments, mergePatientExercises, publicContent } from './workoutContent';
 import type { CommentInput, PatientExerciseInput } from './workoutContent';
 import type { StoredWorkoutContent, WorkoutLogCodec } from './workoutLogCodec';
-import { summarizeWorkout } from './workoutProgress';
+import { createWorkoutHistory } from './workoutHistory';
+import type { OpenedLog } from './workoutHistory';
+import { summarizeTraining } from './workoutProgress';
 import type { WorkoutSessionLookup } from './workoutSessionLookup';
 
 type WorkoutLogServiceDeps = {
@@ -64,10 +66,11 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
 
   const decryptDoc = (doc: StoredLog): StoredWorkoutContent => codec.decrypt(doc._id.toString(), doc.data);
 
-  // Progress and totals are not stored: they are worked out here from the log and the one before it.
-  const buildDto = (doc: StoredLog, content: StoredWorkoutContent, previous: StoredWorkoutContent | null): WorkoutLogDto => {
-    const { startedAt, finishedAt, summary } = summarizeWorkout(content, previous);
-    return {
+  const history = createWorkoutHistory({ codec });
+
+  // Oldest first, as given. Progress and totals are not stored: they are worked out on every read.
+  const buildDtos = async (patientId: string, logs: readonly OpenedLog<StoredLog>[]): Promise<WorkoutLogDto[]> =>
+    (await history.summarize(patientId, logs)).map(({ doc, content, startedAt, finishedAt, summary }) => ({
       id: doc._id.toString(),
       date: formatCalendarDay(doc.date),
       sessionDay: formatCalendarDay(doc.sessionDay),
@@ -77,40 +80,23 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       startedAt,
       finishedAt,
       summary,
-    };
-  };
-
-  // The log of the same patient right before this day, whatever its routine, however old. The patient id is always in
-  // the filter: nobody else's log can be the previous one. One that cannot be read only costs the comparison.
-  const findPreviousContent = async (patientId: string, date: Date): Promise<StoredWorkoutContent | null> => {
-    const doc = await WorkoutLog.findOne({ patientId, date: { $lt: date } })
-      .sort({ date: -1 })
-      .select('+data')
-      .lean<StoredLog>();
-    if (!doc) return null;
-    try {
-      return decryptDoc(doc);
-    } catch (error) {
-      if (error instanceof AppError) return null;
-      throw error;
-    }
-  };
+    }));
 
   const toDto = async (patientId: string, doc: StoredLog): Promise<WorkoutLogDto> =>
-    buildDto(doc, decryptDoc(doc), await findPreviousContent(patientId, doc.date));
+    (await buildDtos(patientId, [{ doc, content: decryptDoc(doc) }]))[0] as WorkoutLogDto;
 
   const findByDay = (patientId: string, date: Date) => WorkoutLog.findOne({ patientId, date }).select('+data').lean<StoredLog>();
 
-  // Newest first. Each log is compared with the next one in the list, and the oldest with the one before the range.
-  const findRange = async (patientId: string, from: string, to: string): Promise<WorkoutLogDto[]> => {
-    const docs = await WorkoutLog.find({ patientId, date: { $gte: parseDay(from), $lte: parseDay(to) } })
-      .sort({ date: -1 })
+  const findDocs = (patientId: string, from: string, to: string) =>
+    WorkoutLog.find({ patientId, date: { $gte: parseDay(from), $lte: parseDay(to) } })
+      .sort({ date: 1 })
       .select('+data')
       .lean<StoredLog[]>();
-    const contents = docs.map(decryptDoc);
-    const oldest = docs.at(-1);
-    const beforeRange = oldest ? await findPreviousContent(patientId, oldest.date) : null;
-    return docs.map((doc, index) => buildDto(doc, contents[index] as StoredWorkoutContent, contents[index + 1] ?? beforeRange));
+
+  // Newest first.
+  const findRange = async (patientId: string, from: string, to: string): Promise<WorkoutLogDto[]> => {
+    const docs = await findDocs(patientId, from, to);
+    return (await buildDtos(patientId, docs.map((doc) => ({ doc, content: decryptDoc(doc) })))).reverse();
   };
 
   // The version in the filter is the lock: of two writers only the first one matches.
@@ -195,6 +181,17 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return toDto(patientId, (await findByDay(patientId, date)) as StoredLog);
   };
 
+  // "Mi resumen": the same days the patient can see. A log that cannot be opened is left out, not an error.
+  const trainingStatsForPatient = async (patientId: string): Promise<PortalTraining> => {
+    const from = firstOfLast(WORKOUT_PATIENT_VISIBLE_DAYS);
+    const to = today();
+    const logs = (await findDocs(patientId, from, to)).flatMap((doc) => {
+      const content = history.openIfReadable(doc);
+      return content ? [{ doc, content }] : [];
+    });
+    return { from, to, ...summarizeTraining(await history.summarize(patientId, logs)) };
+  };
+
   const listForOwner = async (patientId: string, { from, to }: RangeInput): Promise<WorkoutLogDto[]> => {
     await assertPatientExists(patientId);
     const last = to ?? today();
@@ -241,7 +238,16 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     await WorkoutLog.deleteMany({ patientId });
   };
 
-  return { getForPatient, listForPatient, saveByPatient, listForOwner, getForOwner, commentByOwner, purgeForPatient };
+  return {
+    getForPatient,
+    listForPatient,
+    saveByPatient,
+    trainingStatsForPatient,
+    listForOwner,
+    getForOwner,
+    commentByOwner,
+    purgeForPatient,
+  };
 };
 
 type WorkoutLogService = ReturnType<typeof createWorkoutLogService>;

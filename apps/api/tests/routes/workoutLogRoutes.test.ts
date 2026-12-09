@@ -9,6 +9,7 @@ import { Plan } from '../../src/models/Plan';
 import { WorkoutLog } from '../../src/models/WorkoutLog';
 import { createPlanCodec } from '../../src/services/planCodec';
 import { todayInZone } from '../../src/utils/calendarDay';
+import { createWorkoutLogCodec } from '../../src/services/workoutLogCodec';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { addCalendarDays } from '../../src/utils/zonedTime';
 import { BASE, PORTAL, buildTestApp, enroll } from '../helpers/portalHttp';
@@ -415,6 +416,41 @@ describe('progress and totals on every read', () => {
     const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
     expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50 });
     expect(res.body.data.summary.exercises[0].result).toBe('progressed');
+  });
+});
+
+describe('each exercise against the last time it was done', () => {
+  // Another day's routine in between: nothing to do with the squat.
+  const bench = (ctx: Context, patientId: string, date: string) => seedLog(ctx, patientId, date, 'e'.repeat(24), 60);
+  const seedLog = async (ctx: Context, patientId: string, date: string, exerciseId: string, weightKg: number, done = true) => {
+    const codec = createWorkoutLogCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: { error: () => undefined } });
+    const _id = new Types.ObjectId();
+    const sets = [{ id: 'b'.repeat(16), type: 'working' as const, extra: false, done, reps: 10, weightKg }];
+    const content = { sessionTitle: 'Otra', exercises: [{ id: 'a'.repeat(16), exerciseId, nameSnapshot: 'Ejercicio', sets }] };
+    const day = new Date(date);
+    await WorkoutLog.create({ _id, patientId, planId: new Types.ObjectId(), date: day, sessionDay: day, version: 1, data: codec.encrypt(_id.toString(), content) });
+  };
+
+  it('finds it behind the sessions of other routines, however the days were swapped', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await seedLog(ctx, patient.id, daysAgo(45), SQUAT, 40);
+    await bench(ctx, patient.id, daysAgo(9));
+    await bench(ctx, patient.id, daysAgo(2));
+    const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
+    expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50, progressedCount: 1 });
+    const list = await request(ctx.app).get(`${PORTAL}/workout-logs`).set('Cookie', access);
+    expect(list.body.data[0].summary).toEqual(res.body.data.summary);
+    expect((await ownerList(ctx, patient.id)).body.data[0].summary).toEqual(res.body.data.summary);
+  });
+
+  it('skips a day where the exercise was there but no set was done', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await seedLog(ctx, patient.id, daysAgo(10), SQUAT, 40);
+    await seedLog(ctx, patient.id, daysAgo(5), SQUAT, 90, false);
+    const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
+    expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50 });
   });
 });
 
