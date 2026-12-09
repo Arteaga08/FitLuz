@@ -4,7 +4,7 @@ import { Food } from '../../src/models/Food';
 import { assertPlanRange, collectFoods, createPlanContent, parsePlanDay } from '../../src/services/planContent';
 import { TEST_ACTOR } from '../helpers/patientFixtures';
 import { createLibraryServicesForTest } from '../helpers/libraryFixtures';
-import { buildDietInput, buildExerciseInput, buildRoutineInput, createTestExercises } from '../helpers/planFixtures';
+import { buildDietInput, buildExerciseInput, buildRoutineInput, createTestExercises, buildSeries } from '../helpers/planFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
 
 useTestDatabase('plan_content_test');
@@ -26,11 +26,33 @@ describe('planContent.buildRoutine', () => {
     expect(routine.baseWeek[0]?.exercises[0]).toMatchObject({
       exerciseId: squat!.id,
       nameSnapshot: 'Sentadilla',
-      sets: 4,
-      reps: '8-12',
+      series: buildSeries(4),
+      rest: 60,
     });
     expect(routine.baseWeek[0]?.exercises[0]?.categoryNameSnapshot).toMatch(/^Categoría/);
     expect(routine.baseWeek[0]?.exercises[0]?.equipmentNameSnapshot).toMatch(/^Equipo/);
+  });
+
+  it('keeps each set with its type, reps and load, and the rest in seconds', async () => {
+    const { content } = setup();
+    const [squat] = await createTestExercises();
+    const series = [
+      { type: 'warmup', reps: '15', load: '20 kg' },
+      { type: 'working', reps: '8-12', load: '40 kg' },
+      { type: 'failure', reps: '', load: '40 kg' },
+      { type: 'drop', reps: '12', load: '25 kg' },
+    ];
+    const baseWeek = [{ weekday: 'mon', exercises: [{ exerciseId: squat!.id, series, rest: 0 }] }];
+    const [day] = await content.buildBaseWeek(baseWeek as never);
+    expect(day?.exercises[0]).toMatchObject({ series, rest: 0, notes: '' });
+  });
+
+  it('fills the empty reps, load and rest of a set', async () => {
+    const { content } = setup();
+    const [squat] = await createTestExercises();
+    const baseWeek = [{ weekday: 'mon', exercises: [{ exerciseId: squat!.id, series: [{ type: 'working' }] }] }];
+    const [day] = await content.buildBaseWeek(baseWeek as never);
+    expect(day?.exercises[0]).toMatchObject({ series: [{ type: 'working', reps: '', load: '' }], rest: null });
   });
 
   it('accepts archived exercises', async () => {

@@ -1,6 +1,6 @@
-import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession, Weekday } from '@app/shared';
+import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession, RoutineSet, SetType, Weekday } from '@app/shared';
 import { formatCalendarDay, parseCalendarDay } from '../../utils/calendarDay';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatShortDay, printable } from '../../utils/pdfFormat';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatRest, formatShortDay, printable } from '../../utils/pdfFormat';
 import { weekRange, weekdayOf } from '../../utils/planWeeks';
 import { fitRows } from './dietFit';
 import { fitRoutine } from './routineFit';
@@ -21,13 +21,42 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const CHARS_PER_LINE = 18;
 const LINES_PER_ROW = 24;
 
-const volumeOf = ({ sets, reps }: RoutineExercise): string => (reps ? `${sets} × ${printable(reps)}` : `${sets} series`);
+const SET_LABELS: Record<SetType, string> = { warmup: 'aprox.', working: '', failure: 'al fallo', drop: 'drop' };
+
+type SetGroup = RoutineSet & { count: number };
+
+// Equal sets in a row are written once ("3 × 10").
+const groupSets = (series: readonly RoutineSet[]): SetGroup[] => {
+  const groups: SetGroup[] = [];
+  for (const set of series) {
+    const last = groups.at(-1);
+    if (last && last.type === set.type && last.reps === set.reps && last.load === set.load) last.count += 1;
+    else groups.push({ ...set, count: 1 });
+  }
+  return groups;
+};
+
+const groupVolume = ({ count, type, reps }: SetGroup): string => {
+  const label = SET_LABELS[type];
+  const head = label ? `${count} ${label}` : `${count}`;
+  if (reps) return `${head} × ${printable(reps)}`;
+  return label ? head : `${count} series`;
+};
+
+const volumeOf = ({ series }: RoutineExercise): string => groupSets(series).map(groupVolume).join(' · ');
+
+// One load for the whole exercise is written once; otherwise one per group, in the same order as the volume.
+const loadOf = ({ series }: RoutineExercise): string => {
+  const loads = groupSets(series).map((group) => group.load);
+  if (new Set(loads).size === 1) return loads[0] ?? '';
+  return loads.map((load) => load || '—').join(' · ');
+};
 
 const toExerciseView = (exercise: RoutineExercise): ExerciseView => ({
   name: printable(exercise.nameSnapshot),
   equipment: printable(exercise.equipmentNameSnapshot),
   volume: volumeOf(exercise),
-  detail: printable([exercise.load, exercise.rest && `desc. ${exercise.rest}`].filter(Boolean).join(' · ')),
+  detail: printable([loadOf(exercise), formatRest(exercise.rest)].filter(Boolean).join(' · ')),
   notes: printable(exercise.notes),
 });
 
@@ -46,7 +75,7 @@ const overrideDate = (plan: PlanDetail, weekNumber: number, weekday: Weekday): s
 const summarize = (session: RoutineSession | null): string => {
   if (!session) return 'Descanso';
   const exercises = session.exercises.map((exercise) =>
-    [`${exercise.nameSnapshot} ${volumeOf(exercise)}`, exercise.load, exercise.notes].filter(Boolean).join(', '),
+    [`${exercise.nameSnapshot} ${volumeOf(exercise)}`, loadOf(exercise), exercise.notes].filter(Boolean).join(', '),
   );
   return printable([session.title, exercises.join('; ')].filter(Boolean).join(': ') || 'Descanso');
 };

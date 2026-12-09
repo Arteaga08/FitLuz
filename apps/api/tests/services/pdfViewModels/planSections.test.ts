@@ -1,6 +1,10 @@
+import type { RoutineSet, SetType } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import { buildDietCalendar, buildRoutineCalendar } from '../../../src/services/pdfViewModels/planSections';
 import { exercise, plan } from './fixtures';
+
+const sets = (count: number, type: SetType, reps = '', load = ''): RoutineSet[] =>
+  Array.from({ length: count }, () => ({ type, reps, load }));
 
 const meal = (name: string, food = name, notes = '') => ({ name, items: [{ foodName: food, portion: '' }], notes });
 
@@ -14,7 +18,7 @@ describe('buildRoutineCalendar', () => {
       name: 'Sentadilla',
       equipment: 'Barra',
       volume: '4 × 10-12',
-      detail: '40 kg · desc. 90 s',
+      detail: '40 kg · desc. 1 min 30 s',
       notes: '',
     });
   });
@@ -24,7 +28,7 @@ describe('buildRoutineCalendar', () => {
       ...plan,
       routine: {
         baseWeek: [
-          { weekday: 'mon', title: 'Pierna', exercises: [{ ...exercise, reps: '', load: '', rest: '' }] },
+          { weekday: 'mon', title: 'Pierna', exercises: [{ ...exercise, series: sets(4, 'working'), rest: null }] },
           { weekday: 'tue', title: 'Caminar 30 min', exercises: [] },
         ],
         overrides: [],
@@ -32,6 +36,36 @@ describe('buildRoutineCalendar', () => {
     });
     expect(calendar?.days[0]?.exercises[0]).toMatchObject({ volume: '4 series', detail: '' });
     expect(calendar?.days[1]).toMatchObject({ title: 'Caminar 30 min', exercises: [] });
+  });
+
+  const viewOf = (series: RoutineSet[], rest: number | null = null) =>
+    buildRoutineCalendar({
+      ...plan,
+      routine: { baseWeek: [{ weekday: 'mon', title: '', exercises: [{ ...exercise, series, rest }] }], overrides: [] },
+    })?.days[0]?.exercises[0];
+
+  it('groups equal sets in a row and names the ones that are not working sets', () => {
+    const series = [...sets(1, 'warmup', '15'), ...sets(3, 'working', '10'), ...sets(1, 'failure'), ...sets(1, 'drop', '12')];
+    expect(viewOf(series)?.volume).toBe('1 aprox. × 15 · 3 × 10 · 1 al fallo · 1 drop × 12');
+    expect(viewOf([...sets(2, 'warmup'), ...sets(1, 'failure', '8'), ...sets(2, 'drop')])?.volume).toBe('2 aprox. · 1 al fallo × 8 · 2 drop');
+  });
+
+  it('writes a shared load once', () => {
+    expect(viewOf([...sets(1, 'warmup', '15', '20 kg'), ...sets(3, 'working', '10', '20 kg')])?.detail).toBe('20 kg');
+  });
+
+  it('writes the load of each group when they differ, in the order of the volume', () => {
+    const series = [...sets(1, 'warmup', '15'), ...sets(2, 'working', '10', '40 kg'), ...sets(1, 'working', '8', '45 kg')];
+    expect(viewOf(series)).toMatchObject({ volume: '1 aprox. × 15 · 2 × 10 · 1 × 8', detail: '— · 40 kg · 45 kg' });
+  });
+
+  it.each([
+    [0, 'sin descanso'],
+    [45, 'desc. 45 s'],
+    [120, 'desc. 2 min'],
+    [150, 'desc. 2 min 30 s'],
+  ])('writes a rest of %i seconds as "%s"', (rest, detail) => {
+    expect(viewOf(sets(3, 'working', '10'), rest)?.detail).toBe(detail);
   });
 
   it('lists the exceptions by week with their real date', () => {

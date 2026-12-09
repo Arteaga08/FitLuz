@@ -24,10 +24,11 @@ const content = (): PlanContent => ({
             nameSnapshot: 'Sentadilla',
             categoryNameSnapshot: 'Cuádriceps',
             equipmentNameSnapshot: 'Barra',
-            sets: 4,
-            reps: '8-12',
-            load: '40 kg',
-            rest: '90 s',
+            series: [
+              { type: 'warmup', reps: '15', load: '' },
+              { type: 'working', reps: '8-12', load: '40 kg' },
+            ],
+            rest: 90,
             notes: 'Espalda recta',
           },
         ],
@@ -69,6 +70,32 @@ describe('planCodec', () => {
     expect(thrown).toBeInstanceOf(AppError);
     expect(thrown).toMatchObject({ statusCode: 500, message: expect.stringContaining('No pudimos abrir este plan') });
     expect(logger.error).toHaveBeenCalledWith({ planId: otherId }, expect.any(String));
+  });
+
+  it('rejects an exercise with the old shape, an unknown set type or a text rest', () => {
+    const { codec } = build();
+    const exercise = content().routine.baseWeek[0]!.exercises[0]!;
+    const { series: _series, ...withoutSeries } = exercise;
+    const broken = [
+      { ...withoutSeries, sets: 4, reps: '8-12', load: '40 kg', rest: '90 s' },
+      { ...exercise, series: [{ type: 'superset', reps: '8', load: '' }] },
+      { ...exercise, series: [{ type: 'working', reps: 8, load: '' }] },
+      { ...exercise, rest: '90 s' },
+    ];
+    for (const entry of broken) {
+      const planId = id();
+      const value = { ...content(), routine: { baseWeek: [{ weekday: 'mon', title: '', exercises: [entry] }], overrides: [] } };
+      const payload = cipher.encrypt(JSON.stringify(value), `plan:${planId}:content`);
+      expect(() => codec.decrypt(planId, payload)).toThrow(AppError);
+    }
+  });
+
+  it('accepts a rest that was not said', () => {
+    const { codec } = build();
+    const planId = id();
+    const input = content();
+    input.routine.baseWeek[0]!.exercises[0]!.rest = null;
+    expect(codec.decrypt(planId, codec.encrypt(planId, input))).toEqual(input);
   });
 
   it('rejects a payload that decrypts but has the wrong shape', () => {

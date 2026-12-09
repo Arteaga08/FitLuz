@@ -11,7 +11,8 @@ import {
 const run = (schema: Joi.ObjectSchema, value: unknown) => schema.validate(value, { abortEarly: false, stripUnknown: true, convert: true });
 const messageOf = (schema: Joi.ObjectSchema, value: unknown) => run(schema, value).error?.details.map((d) => d.message).join(' ');
 const ID = 'a'.repeat(24);
-const exercise = (overrides: Record<string, unknown> = {}) => ({ exerciseId: ID, sets: 3, ...overrides });
+const set = (overrides: Record<string, unknown> = {}) => ({ type: 'working', reps: '10', load: '40 kg', ...overrides });
+const exercise = (overrides: Record<string, unknown> = {}) => ({ exerciseId: ID, series: [set()], ...overrides });
 const routine = (exercises: unknown[] = [exercise()]) => ({ baseWeek: [{ weekday: 'mon', title: 'Pierna', exercises }], overrides: [] });
 const meal = (overrides: Record<string, unknown> = {}) => ({ name: 'Desayuno', items: [{ foodName: 'Avena', portion: '1 taza' }], ...overrides });
 const PLAN = { title: 'Plan', startDate: '2026-12-07', endDate: '2026-12-20' };
@@ -44,11 +45,10 @@ describe('updatePlanSchema', () => {
 
   it('strips the snapshots sent by the client', () => {
     const { value } = run(updatePlanSchema, { routine: routine([exercise({ nameSnapshot: 'Falso', categoryNameSnapshot: 'x', equipmentNameSnapshot: 'y' })]) });
-    expect(value.routine.baseWeek[0].exercises[0]).toEqual({ exerciseId: ID, sets: 3 });
+    expect(value.routine.baseWeek[0].exercises[0]).toEqual({ exerciseId: ID, series: [set()], rest: null });
   });
 
-  it('caps sets, exercises per session and day names', () => {
-    expect(messageOf(updatePlanSchema, { routine: routine([exercise({ sets: 21 })]) })).toContain('entre 1 y 20');
+  it('caps exercises per session and day names', () => {
     expect(messageOf(updatePlanSchema, { routine: routine(Array.from({ length: 31 }, () => exercise())) })).toBe('Una sesión puede tener hasta 30 ejercicios.');
     expect(messageOf(updatePlanSchema, { routine: { baseWeek: [{ weekday: 'xyz', exercises: [] }], overrides: [] } })).toBe('Revisa el día de la semana.');
   });
@@ -67,8 +67,51 @@ describe('updatePlanSchema', () => {
   });
 
   it('allows empty reps, load and notes, but not an empty food name', () => {
-    expect(run(updatePlanSchema, { routine: routine([exercise({ reps: '', load: '', rest: '', notes: '' })]) }).error).toBeUndefined();
+    expect(run(updatePlanSchema, { routine: routine([exercise({ series: [set({ reps: '', load: '' })], rest: null, notes: '' })]) }).error).toBeUndefined();
     expect(messageOf(updatePlanSchema, { diet: { days: [{ weekday: 'mon', meals: [meal({ items: [{ foodName: ' ' }] })] }] } })).toBe('Escribe el nombre del alimento.');
+  });
+});
+
+describe('routine series and rest', () => {
+  const check = (overrides: Record<string, unknown>) => run(updatePlanSchema, { routine: routine([exercise(overrides)]) });
+  const message = (overrides: Record<string, unknown>) => messageOf(updatePlanSchema, { routine: routine([exercise(overrides)]) });
+  const saved = (overrides: Record<string, unknown>) => check(overrides).value.routine.baseWeek[0].exercises[0];
+
+  it('accepts the four set types and defaults a missing one to working', () => {
+    const series = ['warmup', 'working', 'failure', 'drop'].map((type) => set({ type }));
+    expect(check({ series }).error).toBeUndefined();
+    expect(saved({ series: [{ reps: '8' }] }).series).toEqual([{ type: 'working', reps: '8' }]);
+  });
+
+  it('rejects an unknown set type', () => {
+    expect(message({ series: [set({ type: 'superset' })] })).toBe('Revisa el tipo de serie.');
+  });
+
+  it('needs between 1 and 20 sets', () => {
+    expect(message({ series: [] })).toBe('Agrega al menos una serie.');
+    expect(message({ series: Array.from({ length: 21 }, () => set()) })).toBe('Un ejercicio puede tener hasta 20 series.');
+    expect(message({ series: undefined })).toBe('Agrega al menos una serie.');
+    expect(message({ series: 3 })).toBe('Revisa las series.');
+  });
+
+  it('keeps rest as whole seconds, with null for "not said"', () => {
+    expect(saved({ rest: 0 }).rest).toBe(0);
+    expect(saved({ rest: 600 }).rest).toBe(600);
+    expect(saved({ rest: null }).rest).toBeNull();
+    expect(saved({}).rest).toBeNull();
+    for (const rest of [-1, 601, 90.5, '60 s']) {
+      expect(message({ rest })).toBe('El descanso debe ser un número de segundos entre 0 y 600.');
+    }
+  });
+
+  it('drops the old sets, reps and load fields of the exercise', () => {
+    expect(saved({ sets: 4, reps: '10', load: '5 kg' })).toEqual({ exerciseId: ID, series: [set()], rest: null });
+  });
+
+  it('caps and cleans reps and load of each set', () => {
+    expect(message({ series: [set({ reps: 'x'.repeat(21) })] })).toContain('máximo 20 caracteres');
+    expect(message({ series: [set({ load: 'x'.repeat(31) })] })).toContain('máximo 30 caracteres');
+    expect(message({ series: [set({ load: '<b>40</b>' })] })).toBe('No uses etiquetas ni código HTML en este campo.');
   });
 });
 

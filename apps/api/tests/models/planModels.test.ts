@@ -16,6 +16,32 @@ const buildPlan = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const templateWith = (exercise: Record<string, unknown>) => ({
+  name: `Plantilla ${new Types.ObjectId().toString()}`,
+  baseWeek: [
+    {
+      weekday: 'mon',
+      exercises: [
+        { exerciseId: new Types.ObjectId(), nameSnapshot: 'Sentadilla', categoryNameSnapshot: 'Pierna', equipmentNameSnapshot: 'Barra', ...exercise },
+      ],
+    },
+  ],
+});
+
+describe('routine exercise of a template', () => {
+  it('keeps its sets and leaves the rest unsaid by default', async () => {
+    const template = await RoutineTemplate.create(templateWith({ series: [{ type: 'drop', reps: '12', load: '20 kg' }] }));
+    const stored = template.toObject().baseWeek[0]!.exercises[0]!;
+    expect(stored.series).toEqual([{ type: 'drop', reps: '12', load: '20 kg' }]);
+    expect(stored.rest).toBeNull();
+  });
+
+  it('rejects an unknown set type and a rest out of range', async () => {
+    await expect(RoutineTemplate.create(templateWith({ series: [{ type: 'superset' }] }))).rejects.toThrow();
+    await expect(RoutineTemplate.create(templateWith({ series: [{ type: 'working' }], rest: 601 }))).rejects.toThrow();
+  });
+});
+
 describe('Plan model', () => {
   it('defaults to a draft with no references', async () => {
     const plan = await Plan.create(buildPlan());

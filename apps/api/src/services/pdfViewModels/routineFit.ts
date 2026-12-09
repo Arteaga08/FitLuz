@@ -40,7 +40,9 @@ const exerciseHeight = (exercise: Exercise, width: number, { scale, padding, com
     const size = px * PT_PER_PX * scale;
     return linesOf(text, size, width) * size * LINE_HEIGHT;
   };
-  const volume = VOLUME_PX * PT_PER_PX * scale * DISPLAY_LINE_HEIGHT;
+  // Mixed sets can wrap over several lines.
+  const volumeSize = VOLUME_PX * PT_PER_PX * scale;
+  const volume = linesOf(exercise.volume, volumeSize, width) * volumeSize * DISPLAY_LINE_HEIGHT;
   return (
     block(exercise.name, NAME_PX) +
     (compact ? 0 : block(exercise.equipment, TEXT_PX)) +

@@ -1,4 +1,4 @@
-import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, RoutineTemplateDto, Weekday } from '@app/shared';
+import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, RoutineTemplateDto, SetType, Weekday } from '@app/shared';
 import { APP_TIMEZONE } from '../config/tracking';
 import { formatCalendarDay, todayInZone } from '../utils/calendarDay';
 import { weekCount } from '../utils/planWeeks';
@@ -12,10 +12,8 @@ type RawExercise = {
   nameSnapshot: string;
   categoryNameSnapshot: string;
   equipmentNameSnapshot: string;
-  sets: number;
-  reps: string;
-  load: string;
-  rest: string;
+  series: ReadonlyArray<{ type: string; reps: string; load: string }>;
+  rest?: number | null | undefined;
   notes: string;
 };
 type RawRoutineDay = { weekday: string; title: string; exercises: readonly RawExercise[] };
@@ -43,10 +41,8 @@ const toRoutineDays = (days: readonly RawRoutineDay[]): RoutineDay[] =>
       nameSnapshot: exercise.nameSnapshot,
       categoryNameSnapshot: exercise.categoryNameSnapshot,
       equipmentNameSnapshot: exercise.equipmentNameSnapshot,
-      sets: exercise.sets,
-      reps: exercise.reps,
-      load: exercise.load,
-      rest: exercise.rest,
+      series: exercise.series.map((set) => ({ type: set.type as SetType, reps: set.reps, load: set.load })),
+      rest: exercise.rest ?? null,
       notes: exercise.notes,
     })),
   }));

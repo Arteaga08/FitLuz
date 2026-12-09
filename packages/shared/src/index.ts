@@ -175,6 +175,11 @@ type ComparisonDto = { from: string; to: string; rows: ComparisonRow[] };
 type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 type PlanStatus = 'draft' | 'active' | 'archived';
 
+// warmup = approach set; failure = taken to failure; drop = drop set.
+type SetType = 'warmup' | 'working' | 'failure' | 'drop';
+// Reps and load stay free text: a target can be "8-12" and a load "banda roja".
+type RoutineSet = { type: SetType; reps: string; load: string };
+
 // The three names are copied from the library by the server on every write, so a plan reads the same after the
 // exercise is renamed or archived.
 type RoutineExercise = {
@@ -182,10 +187,9 @@ type RoutineExercise = {
   nameSnapshot: string;
   categoryNameSnapshot: string;
   equipmentNameSnapshot: string;
-  sets: number;
-  reps: string;
-  load: string;
-  rest: string;
+  series: RoutineSet[];
+  // Whole seconds; null = not said (0 is a real rest: a superset).
+  rest: number | null;
   notes: string;
 };
 type RoutineSession = { title: string; exercises: RoutineExercise[] };
@@ -374,6 +378,8 @@ export type {
   RoutineExercise,
   RoutineOverride,
   RoutineSession,
+  RoutineSet,
+  SetType,
   RoutineTemplateDto,
   SeriesDto,
   SeriesPoint,

@@ -27,10 +27,8 @@ const exercise = (exerciseId: string, nameSnapshot: string) => ({
   nameSnapshot,
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  sets: 3,
-  reps: '10',
-  load: '',
-  rest: '90',
+  series: Array.from({ length: 3 }, () => ({ type: 'working' as const, reps: '10', load: '' })),
+  rest: 90,
   notes: '',
 });
 
