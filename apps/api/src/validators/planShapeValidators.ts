@@ -12,9 +12,10 @@ import {
   MEAL_NOTES_MAX,
   PLAN_MAX_WEEKS,
   REPS_MAX,
-  REST_MAX,
+  REST_SECONDS_MAX,
   SESSION_TITLE_MAX,
   SETS_MAX,
+  SET_TYPES,
   WEEKDAYS,
 } from '../config/plans';
 import { noMarkup } from './plainText';
@@ -36,21 +37,41 @@ const weekday = Joi.string()
   .valid(...WEEKDAYS)
   .messages({ '*': 'Revisa el día de la semana.' });
 
+const setSchema = Joi.object({
+  type: Joi.string()
+    .valid(...SET_TYPES)
+    .default('working')
+    .messages({ '*': 'Revisa el tipo de serie.' }),
+  reps: text(REPS_MAX, 'las repeticiones'),
+  load: text(LOAD_MAX, 'la carga'),
+}).messages({ 'object.base': 'Revisa las series.' });
+
+const NO_SETS_MESSAGE = 'Agrega al menos una serie.';
+
 // Only the editable fields: the three name snapshots are stripped and rebuilt by the server.
 const exerciseSchema = Joi.object({
   exerciseId: Joi.string()
     .pattern(HEX_ID_PATTERN)
     .required()
     .messages({ '*': 'Elige un ejercicio de la biblioteca.' }),
-  sets: Joi.number()
-    .integer()
+  series: Joi.array()
+    .items(setSchema)
     .min(1)
     .max(SETS_MAX)
     .required()
-    .messages({ '*': `Las series deben ser un número entre 1 y ${SETS_MAX}.` }),
-  reps: text(REPS_MAX, 'las repeticiones'),
-  load: text(LOAD_MAX, 'la carga'),
-  rest: text(REST_MAX, 'el descanso'),
+    .messages({
+      'any.required': NO_SETS_MESSAGE,
+      'array.min': NO_SETS_MESSAGE,
+      'array.max': `Un ejercicio puede tener hasta ${SETS_MAX} series.`,
+      'array.base': 'Revisa las series.',
+    }),
+  rest: Joi.number()
+    .integer()
+    .min(0)
+    .max(REST_SECONDS_MAX)
+    .allow(null)
+    .default(null)
+    .messages({ '*': `El descanso debe ser un número de segundos entre 0 y ${REST_SECONDS_MAX}.` }),
   notes: text(EXERCISE_NOTES_MAX, 'la nota del ejercicio'),
 });
 

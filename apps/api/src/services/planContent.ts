@@ -1,4 +1,4 @@
-import type { DietContent, DietDay, RoutineContent, RoutineDay, RoutineExercise, RoutineOverride, RoutineSession, Weekday } from '@app/shared';
+import type { DietContent, DietDay, RoutineContent, RoutineDay, RoutineExercise, RoutineOverride, RoutineSession, SetType, Weekday } from '@app/shared';
 import type { Logger } from '../config/logger';
 import { PLAN_MAX_DAYS, WEEKDAYS } from '../config/plans';
 import { AppError } from '../utils/AppError';
@@ -8,7 +8,8 @@ import { totalDays } from '../utils/planWeeks';
 import type { ExerciseService, ExerciseSnapshot } from './exerciseService';
 import type { FoodInput, FoodService } from './foodService';
 
-type ExerciseInput = { exerciseId: string; sets: number; reps?: string; load?: string; rest?: string; notes?: string };
+type SetInput = { type: SetType; reps?: string; load?: string };
+type ExerciseInput = { exerciseId: string; series: SetInput[]; rest?: number | null; notes?: string };
 type SessionInput = { title?: string; exercises: ExerciseInput[] };
 type BaseWeekInput = Array<SessionInput & { weekday: Weekday }>;
 type OverrideInput = { weekNumber: number; weekday: Weekday; session: SessionInput | null };
@@ -77,10 +78,8 @@ const createPlanContent = ({ exercises, foods, logger }: PlanContentDeps) => {
       nameSnapshot: snapshot.name,
       categoryNameSnapshot: snapshot.categoryName,
       equipmentNameSnapshot: snapshot.equipmentName,
-      sets: input.sets,
-      reps: input.reps ?? '',
-      load: input.load ?? '',
-      rest: input.rest ?? '',
+      series: input.series.map((set) => ({ type: set.type, reps: set.reps ?? '', load: set.load ?? '' })),
+      rest: input.rest ?? null,
       notes: input.notes ?? '',
     };
   };

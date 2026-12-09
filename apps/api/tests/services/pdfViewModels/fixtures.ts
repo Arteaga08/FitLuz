@@ -17,10 +17,8 @@ const exercise: RoutineExercise = {
   nameSnapshot: 'Sentadilla',
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  sets: 4,
-  reps: '10-12',
-  load: '40 kg',
-  rest: '90 s',
+  series: Array.from({ length: 4 }, () => ({ type: 'working' as const, reps: '10-12', load: '40 kg' })),
+  rest: 90,
   notes: '',
 };
 

@@ -8,7 +8,7 @@ import { Plan } from '../../src/models/Plan';
 import { createTestUser } from '../helpers/authFixtures';
 import { createTestExercise } from '../helpers/libraryFixtures';
 import { accessCookie, buildPatientInput } from '../helpers/patientFixtures';
-import { buildDietInput, buildPlanInput, buildRoutineInput } from '../helpers/planFixtures';
+import { buildDietInput, buildPlanInput, buildRoutineInput, buildSeries } from '../helpers/planFixtures';
 import { useTestDatabase } from '../helpers/testDatabase';
 import { createTestEnv } from '../helpers/testEnv';
 
@@ -89,20 +89,34 @@ describe('plan detail, edit and delete', () => {
     expect(archived.body.message).toBe('Este plan está archivado; duplícalo para usarlo de nuevo.');
   });
 
-  it('accepts a ~40 kb plan and answers 413 above 64 kb', async () => {
+  it('saves a routine with sets of every type and reads it back', async () => {
+    const { call, createPlan, exercise } = await setup();
+    const plan = await createPlan();
+    const series = ['warmup', 'working', 'failure', 'drop'].map((type) => ({ type, reps: '10', load: '40 kg' }));
+    const routine = { baseWeek: [{ weekday: 'mon', title: 'Pierna', exercises: [{ exerciseId: exercise.id, series, rest: 90 }] }], overrides: [] };
+    expect((await call('patch', `/plans/${plan.id}`, { routine })).status).toBe(200);
+    const read = await call('get', `/plans/${plan.id}`);
+    expect(read.body.data.routine.baseWeek[0].exercises[0]).toMatchObject({ series, rest: 90 });
+  });
+
+  it('accepts a ~80 kb plan and answers 413 above 128 kb', async () => {
     const { call, createPlan, exercise } = await setup();
     const plan = await createPlan();
     const session = (weekday: string) => ({
       weekday,
       title: 'Sesión',
-      exercises: Array.from({ length: 30 }, () => ({ exerciseId: exercise.id, sets: 3, reps: '8-12', notes: 'n'.repeat(250) })),
+      exercises: Array.from({ length: 30 }, () => ({
+        exerciseId: exercise.id,
+        series: buildSeries(4, { load: '40 kg' }),
+        notes: 'n'.repeat(250),
+      })),
     });
     const big = { baseWeek: ['mon', 'tue', 'wed', 'thu', 'fri'].map(session), overrides: [] };
     const size = JSON.stringify({ routine: big }).length;
-    expect(size).toBeGreaterThan(30_000);
-    expect(size).toBeLessThan(60_000);
+    expect(size).toBeGreaterThan(64 * 1024);
+    expect(size).toBeLessThan(120_000);
     expect((await call('patch', `/plans/${plan.id}`, { routine: big })).status).toBe(200);
-    const huge = { notes: 'x'.repeat(70_000) };
+    const huge = { notes: 'x'.repeat(140_000) };
     expect((await call('patch', `/plans/${plan.id}`, huge)).status).toBe(413);
   });
 

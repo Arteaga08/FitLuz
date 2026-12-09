@@ -42,6 +42,15 @@ const formatHeight = (cm: number): string => `${(cm / 100).toFixed(2)} m`;
 // The only fractions people type that Barlow lacks.
 const printable = (text: string): string => text.replaceAll('⅓', '1/3').replaceAll('⅔', '2/3');
 
+// Rest between sets, from whole seconds. null = not said, so nothing is printed.
+const formatRest = (seconds: number | null): string => {
+  if (seconds === null) return '';
+  if (seconds === 0) return 'sin descanso';
+  const minutes = Math.floor(seconds / 60);
+  const parts = [minutes && `${minutes} min`, seconds % 60 && `${seconds % 60} s`].filter(Boolean);
+  return `desc. ${parts.join(' ')}`;
+};
+
 // Both are YYYY-MM-DD: one year less while the birthday has not arrived.
 const ageOn = (birthDate: string, today: string): number =>
   Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
@@ -57,6 +66,7 @@ export {
   formatInstantDay,
   formatMoney,
   formatNumber,
+  formatRest,
   formatShortDay,
   printable,
 };

@@ -1,6 +1,6 @@
 import type { PlanContent } from '@app/shared';
 import type { Logger } from '../config/logger';
-import { WEEKDAYS } from '../config/plans';
+import { SET_TYPES, WEEKDAYS } from '../config/plans';
 import { AppError } from '../utils/AppError';
 import type { FieldCipher } from '../utils/fieldCipher';
 
@@ -15,10 +15,12 @@ const isWeekday = (value: unknown): boolean => isString(value) && (WEEKDAYS as r
 const everyRecord = (value: unknown, check: (entry: Record<string, unknown>) => boolean): boolean =>
   Array.isArray(value) && value.every((entry) => isRecord(entry) && check(entry));
 
+const isSet = (entry: Record<string, unknown>): boolean =>
+  (SET_TYPES as readonly unknown[]).includes(entry.type) && isString(entry.reps) && isString(entry.load);
 const isExercise = (entry: Record<string, unknown>): boolean =>
-  ['exerciseId', 'nameSnapshot', 'categoryNameSnapshot', 'equipmentNameSnapshot', 'reps', 'load', 'rest', 'notes'].every((key) =>
-    isString(entry[key]),
-  ) && typeof entry.sets === 'number';
+  ['exerciseId', 'nameSnapshot', 'categoryNameSnapshot', 'equipmentNameSnapshot', 'notes'].every((key) => isString(entry[key])) &&
+  everyRecord(entry.series, isSet) &&
+  (entry.rest === null || typeof entry.rest === 'number');
 
 const isSession = (entry: Record<string, unknown>): boolean => isString(entry.title) && everyRecord(entry.exercises, isExercise);
 const isOverride = (entry: Record<string, unknown>): boolean =>
@@ -65,5 +67,5 @@ const createPlanCodec = ({ cipher, logger }: PlanCodecDeps) => {
 
 type PlanCodec = ReturnType<typeof createPlanCodec>;
 
-export { createPlanCodec };
+export { contentAad, createPlanCodec };
 export type { PlanCodec };

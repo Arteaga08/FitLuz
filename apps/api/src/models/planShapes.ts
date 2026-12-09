@@ -7,8 +7,9 @@ import {
   MEAL_NAME_MAX,
   MEAL_NOTES_MAX,
   REPS_MAX,
-  REST_MAX,
+  REST_SECONDS_MAX,
   SESSION_TITLE_MAX,
+  SET_TYPES,
   WEEKDAYS,
 } from '../config/plans';
 
@@ -16,16 +17,19 @@ import {
 // A plan keeps the same shapes, but inside its encrypted blob.
 const text = (max: number) => ({ type: String, default: '', trim: true, maxlength: max });
 
+const setSchema = new Schema(
+  { type: { type: String, enum: SET_TYPES, required: true }, reps: text(REPS_MAX), load: text(LOAD_MAX) },
+  { _id: false },
+);
+
 const exerciseSchema = new Schema(
   {
     exerciseId: { type: Schema.Types.ObjectId, ref: 'Exercise', required: true },
     nameSnapshot: { type: String, required: true },
     categoryNameSnapshot: { type: String, required: true },
     equipmentNameSnapshot: { type: String, required: true },
-    sets: { type: Number, required: true },
-    reps: text(REPS_MAX),
-    load: text(LOAD_MAX),
-    rest: text(REST_MAX),
+    series: { type: [setSchema], default: [] },
+    rest: { type: Number, default: null, min: 0, max: REST_SECONDS_MAX },
     notes: text(EXERCISE_NOTES_MAX),
   },
   { _id: false },

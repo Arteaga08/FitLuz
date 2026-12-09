@@ -1,4 +1,4 @@
-import type { Weekday } from '@app/shared';
+import type { SetType, Weekday } from '@app/shared';
 
 // Fixed by design (not environment variables): these are product decisions, not deploy knobs.
 // Monday first: it is the order of a week in es-MX.
@@ -11,10 +11,11 @@ const PLAN_MAX_WEEKS = Math.ceil(PLAN_MAX_DAYS / 7);
 
 const SESSION_TITLE_MAX = 60;
 const MAX_EXERCISES_PER_SESSION = 30;
+const SET_TYPES: readonly SetType[] = ['warmup', 'working', 'failure', 'drop'];
 const SETS_MAX = 20;
 const REPS_MAX = 20;
 const LOAD_MAX = 30;
-const REST_MAX = 20;
+const REST_SECONDS_MAX = 600;
 const EXERCISE_NOTES_MAX = 300;
 
 const MEAL_NAME_MAX = 40;
@@ -26,7 +27,7 @@ const MEAL_NOTES_MAX = 300;
 const DIET_NOTES_MAX = 1000;
 
 // A whole plan is far bigger than the global 10 kb body limit.
-const PLAN_BODY_LIMIT = '64kb';
+const PLAN_BODY_LIMIT = '128kb';
 
 export {
   DIET_NOTES_MAX,
@@ -44,9 +45,10 @@ export {
   PLAN_MAX_WEEKS,
   PLAN_TITLE_MAX,
   REPS_MAX,
-  REST_MAX,
+  REST_SECONDS_MAX,
   SESSION_TITLE_MAX,
   SETS_MAX,
+  SET_TYPES,
   TEMPLATE_NAME_MAX,
   WEEKDAYS,
 };

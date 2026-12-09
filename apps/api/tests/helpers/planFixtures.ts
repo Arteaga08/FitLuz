@@ -13,13 +13,14 @@ import { createSilentLogger } from './patientFixtures';
 
 const PLAN_ENCRYPTION_KEY = 'fixture-key-0123456789-abcdefghij-0123456789-xyz';
 
+const buildSeries = (count: number, { type = 'working', reps = '8-12', load = '' } = {}) =>
+  Array.from({ length: count }, () => ({ type, reps, load }));
+
 // Client-side shapes: only the exercise id travels, the server adds the three name snapshots.
 const buildExerciseInput = (exerciseId: string, overrides: Record<string, unknown> = {}) => ({
   exerciseId,
-  sets: 4,
-  reps: '8-12',
-  load: '',
-  rest: '60 s',
+  series: buildSeries(4),
+  rest: 60,
   notes: '',
   ...overrides,
 });
@@ -120,6 +121,7 @@ export {
   buildExerciseInput,
   buildPlanInput,
   buildRoutineInput,
+  buildSeries,
   createPlanServicesForTest,
   createTestExercises,
   createTestPlan,
