@@ -7,8 +7,9 @@ import { pairedEntry, summarizeWorkout } from './workoutProgress';
 type EncryptedLog = { _id: Types.ObjectId; date: Date; data: string };
 type OpenedLog<T extends EncryptedLog> = { doc: T; content: StoredWorkoutContent };
 
-const doneExerciseIds = ({ exercises }: StoredWorkoutContent): string[] =>
-  exercises.filter((exercise) => exercise.sets.some((set) => set.done)).map((exercise) => exercise.exerciseId);
+// An entry with no set done is not a time the exercise was done.
+const doneEntries = ({ exercises }: StoredWorkoutContent) => exercises.filter((exercise) => exercise.sets.some((set) => set.done));
+const doneExerciseIds = (content: StoredWorkoutContent): string[] => doneEntries(content).map((exercise) => exercise.exerciseId);
 
 // The exercises whose last time is not among the logs themselves. They come oldest first.
 const notSeenBefore = (logs: readonly OpenedLog<EncryptedLog>[]): Set<string> => {
@@ -43,11 +44,16 @@ const createWorkoutHistory = ({ codec }: { codec: Pick<WorkoutLogCodec, 'decrypt
       .select('+data')
       .lean<EncryptedLog[]>()
       .cursor();
-    for await (const doc of older) {
-      const content = openIfReadable(doc as EncryptedLog);
-      if (!content) continue;
-      for (const exerciseId of doneExerciseIds(content)) if (wanted.delete(exerciseId)) found.set(exerciseId, content);
-      if (wanted.size === 0) break;
+    // Closed by hand: leaving the loop early does not close a Mongoose cursor.
+    try {
+      for await (const doc of older) {
+        const content = openIfReadable(doc as EncryptedLog);
+        if (!content) continue;
+        for (const exerciseId of doneExerciseIds(content)) if (wanted.delete(exerciseId)) found.set(exerciseId, content);
+        if (wanted.size === 0) break;
+      }
+    } finally {
+      await older.close();
     }
     return found;
   };
@@ -61,7 +67,7 @@ const createWorkoutHistory = ({ codec }: { codec: Pick<WorkoutLogCodec, 'decrypt
     return logs.map(({ doc, content }) => {
       const previous = content.exercises.map((exercise, index) => {
         const last = lastTime.get(exercise.exerciseId);
-        return last && pairedEntry(last.exercises, content.exercises, index);
+        return last && pairedEntry(doneEntries(last), content.exercises, index);
       });
       const result = { doc, content, ...summarizeWorkout(content, previous) };
       for (const exerciseId of doneExerciseIds(content)) lastTime.set(exerciseId, content);

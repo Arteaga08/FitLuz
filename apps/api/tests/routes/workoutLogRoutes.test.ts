@@ -444,6 +444,34 @@ describe('each exercise against the last time it was done', () => {
     expect((await ownerList(ctx, patient.id)).body.data[0].summary).toEqual(res.body.data.summary);
   });
 
+  it('goes past an older log that cannot be opened', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    await seedLog(ctx, patient.id, daysAgo(10), SQUAT, 40);
+    const day = new Date(daysAgo(5));
+    await WorkoutLog.collection.insertOne({ patientId: patient._id, planId: new Types.ObjectId(), date: day, sessionDay: day, version: 1, data: 'x' });
+    const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
+    expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50 });
+  });
+
+  it('takes the entry that was done when the exercise was twice and the first one was left', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const codec = createWorkoutLogCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: { error: () => undefined } });
+    const _id = new Types.ObjectId();
+    const entry = (id: string, weightKg: number, done: boolean) => ({
+      id: id.repeat(16),
+      exerciseId: SQUAT,
+      nameSnapshot: 'Sentadilla',
+      sets: [{ id: `${id}0`.repeat(8), type: 'working' as const, extra: false, done, reps: 10, weightKg }],
+    });
+    const content = { sessionTitle: 'Doble', exercises: [entry('a', 90, false), entry('b', 40, true)] };
+    const day = new Date(daysAgo(5));
+    await WorkoutLog.create({ _id, patientId: patient._id, planId: new Types.ObjectId(), date: day, sessionDay: day, version: 1, data: codec.encrypt(_id.toString(), content) });
+    const res = await saveOn(ctx, access, daysAgo(1), lift([45, 10]));
+    expect(res.body.data.summary).toMatchObject({ previousVolumeKg: 400, volumeDiffKg: 50, progressedCount: 1 });
+  });
+
   it('skips a day where the exercise was there but no set was done', async () => {
     const ctx = await buildTestApp();
     const { access, patient } = await patientWithPlan(ctx);
