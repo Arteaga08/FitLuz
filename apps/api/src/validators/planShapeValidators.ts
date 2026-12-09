@@ -154,4 +154,4 @@ const dietSchema = Joi.object({
   notes: dietNotes,
 });
 
-export { baseWeek, dietDays, dietNotes, dietSchema, routineSchema, text };
+export { baseWeek, dietDays, dietNotes, dietSchema, exerciseSchema, routineSchema, text, weekday };

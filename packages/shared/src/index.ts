@@ -356,6 +356,36 @@ type WorkoutLogDto = WorkoutContent & {
   summary: WorkoutSummary;
 };
 
+// The owner's private notebook (B11). Her routines are hers alone: a name, the days they fall on (several routines can
+// share a day) and exercises shaped like a plan's. today is the calendar day of the app time zone ("Toca hoy").
+type OwnerRoutineDto = { id: string; name: string; weekdays: Weekday[]; exercises: RoutineExercise[]; updatedAt: string };
+type OwnerRoutineListDto = { today: string; routines: OwnerRoutineDto[] };
+
+// Her log has no comments and no video. extra on an exercise marks one that is not in the routine: it is added for that
+// session only, and it has no previous time to compare with. Each set is one of hers: type is what she picked.
+type OwnerWorkoutSet = Omit<WorkoutSet, 'coachComment'>;
+type OwnerWorkoutExercise = {
+  id: string;
+  exerciseId: string;
+  nameSnapshot: string;
+  extra: boolean;
+  sets: OwnerWorkoutSet[];
+  note?: string;
+};
+// One log per routine and day. Each exercise is compared with the last time she did that same exercise, in any routine.
+type OwnerWorkoutLogDto = {
+  id: string;
+  routineId: string;
+  date: string;
+  version: number;
+  updatedAt: string;
+  sessionTitle: string;
+  exercises: OwnerWorkoutExercise[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  summary: WorkoutSummary;
+};
+
 export type {
   ApiResponse,
   AppointmentStatus,
@@ -391,6 +421,11 @@ export type {
   MetricCatalogDto,
   MetricDefinitionDto,
   OverviewDto,
+  OwnerRoutineDto,
+  OwnerRoutineListDto,
+  OwnerWorkoutExercise,
+  OwnerWorkoutLogDto,
+  OwnerWorkoutSet,
   PaginationMeta,
   PatientBalanceDto,
   PatientDetail,

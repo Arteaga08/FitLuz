@@ -55,7 +55,7 @@ const hasWorkoutShape = (value: unknown): value is { sessionTitle: string; exerc
 const normalizeSet = (set: Record<string, unknown>): StoredWorkoutSet =>
   ({ ...set, type: set.type ?? 'working', extra: set.extra ?? false, done: set.done ?? true }) as StoredWorkoutSet;
 
-const normalize = (value: { sessionTitle: string; exercises: Record<string, unknown>[] }): StoredWorkoutContent =>
+const normalizeWorkoutContent = (value: { sessionTitle: string; exercises: Record<string, unknown>[] }): StoredWorkoutContent =>
   ({
     ...value,
     exercises: value.exercises.map((exercise) => ({
@@ -73,7 +73,7 @@ const createWorkoutLogCodec = ({ cipher, logger }: WorkoutLogCodecDeps) => {
   const decrypt = (logId: string, payload: string): StoredWorkoutContent => {
     try {
       const parsed: unknown = JSON.parse(cipher.decrypt(payload, dataAad(logId)));
-      if (hasWorkoutShape(parsed)) return normalize(parsed);
+      if (hasWorkoutShape(parsed)) return normalizeWorkoutContent(parsed);
     } catch {
       // Falls through to the generic failure below.
     }
@@ -87,5 +87,5 @@ const createWorkoutLogCodec = ({ cipher, logger }: WorkoutLogCodecDeps) => {
 
 type WorkoutLogCodec = ReturnType<typeof createWorkoutLogCodec>;
 
-export { createWorkoutLogCodec };
+export { createWorkoutLogCodec, DECRYPT_FAILED_MESSAGE, hasWorkoutShape, isRecord, normalizeWorkoutContent };
 export type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet, WorkoutLogCodec };

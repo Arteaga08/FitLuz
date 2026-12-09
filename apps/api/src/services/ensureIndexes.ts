@@ -13,6 +13,8 @@ import { Food } from '../models/Food';
 import { Measurement } from '../models/Measurement';
 import { MetricDefinition } from '../models/MetricDefinition';
 import { Patient } from '../models/Patient';
+import { OwnerRoutine } from '../models/OwnerRoutine';
+import { OwnerWorkoutLog } from '../models/OwnerWorkoutLog';
 import { PatientAccess } from '../models/PatientAccess';
 import { Plan } from '../models/Plan';
 import { PortalSession } from '../models/PortalSession';
@@ -40,6 +42,8 @@ const INDEXED_MODELS = [
   Food,
   Measurement,
   MetricDefinition,
+  OwnerRoutine,
+  OwnerWorkoutLog,
   Patient,
   PatientAccess,
   Plan,

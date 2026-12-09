@@ -4,6 +4,7 @@ import {
   createCalendarServices,
   createLibraryServices,
   createPatientServices,
+  createNotebookServices,
   createPlanServices,
   createReminderServices,
   createTrackingServices,
@@ -64,7 +65,15 @@ describe('container', () => {
     const { audit, logger, env } = setup();
     const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
     const services = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
-    expect(Object.keys(services).sort()).toEqual(['dietTemplateService', 'planLifecycle', 'planService', 'routineTemplateService']);
+    expect(Object.keys(services).sort()).toEqual(['dietTemplateService', 'planContent', 'planLifecycle', 'planService', 'routineTemplateService']);
+  });
+
+  it('wires the owner notebook over the plan content builder, with no patient cascade', () => {
+    const { audit, logger, env } = setup();
+    const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
+    const { planContent } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
+    const services = createNotebookServices({ env, logger, audit, content: planContent, exercises: exerciseService });
+    expect(Object.keys(services)).toEqual(['ownerRoutineService', 'ownerWorkoutLogService']);
   });
 
   it('accepts the plans purge as a cascade step for the patient service', () => {

@@ -120,6 +120,12 @@ const createPlanContent = ({ exercises, foods, logger }: PlanContentDeps) => {
     return { baseWeek: toBaseWeek(baseWeek, snapshots), overrides: toOverrides(overrides, snapshots) };
   };
 
+  // A loose list of exercises, for the owner's own routines: no days, no plan.
+  const buildExercises = async (input: ExerciseInput[]): Promise<RoutineExercise[]> => {
+    const snapshots = await snapshotsFor(input);
+    return input.map((exercise) => toExercise(exercise, snapshots));
+  };
+
   const buildDietDays = (input: DietDaysInput): DietDay[] => {
     assertNoRepeats(input.map((day) => day.weekday), DUPLICATE_MENU_MESSAGE);
     return input
@@ -143,10 +149,10 @@ const createPlanContent = ({ exercises, foods, logger }: PlanContentDeps) => {
     if (failed > 0) logger.error({ ...owner, failed }, 'Some foods of a diet could not be saved');
   };
 
-  return { buildBaseWeek, buildRoutine, buildDietDays, buildDiet, saveFoods };
+  return { buildBaseWeek, buildExercises, buildRoutine, buildDietDays, buildDiet, saveFoods };
 };
 
 type PlanContentBuilder = ReturnType<typeof createPlanContent>;
 
 export { assertPlanRange, collectFoods, createPlanContent, parsePlanDay };
-export type { BaseWeekInput, DietDaysInput, DietInput, OverrideInput, PlanContentBuilder, RoutineInput };
+export type { BaseWeekInput, DietDaysInput, DietInput, ExerciseInput, OverrideInput, PlanContentBuilder, RoutineInput };

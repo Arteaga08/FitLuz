@@ -53,6 +53,10 @@ const buildApp = ({
 
   // A real privacy notice is longer than 10 kb. This parser runs first on that one route; body-parser then skips the global one.
   app.use('/api/v1/privacy-notices', express.json({ limit: PRIVACY_NOTICE_BODY_LIMIT }));
+  // Her own sessions are as big as a patient's. Declared before /me/routines, which is smaller: the first parser wins.
+  app.use('/api/v1/me/routines/:routineId/workout-logs', express.json({ limit: WORKOUT_BODY_LIMIT }));
+  // Her own routines are plan-sized too; a routine is bigger than 10 kb as well.
+  app.use('/api/v1/me/routines', express.json({ limit: PLAN_BODY_LIMIT }));
   // A whole plan is bigger than 10 kb too: same trick for the plan and template routes.
   app.use(
     ['/api/v1/plans', '/api/v1/patients/:id/plans', '/api/v1/routine-templates', '/api/v1/diet-templates'],

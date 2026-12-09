@@ -74,4 +74,4 @@ const commentWorkoutLogSchema = Joi.object({
 
 const workoutRangeQuerySchema = Joi.object({ from: day, to: day });
 
-export { commentWorkoutLogSchema, saveWorkoutLogSchema, workoutRangeQuerySchema };
+export { BAD_DATA, commentWorkoutLogSchema, day, entryId, note, saveWorkoutLogSchema, set, version, workoutRangeQuerySchema };

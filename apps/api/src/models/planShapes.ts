@@ -63,4 +63,4 @@ const dietDaySchema = new Schema(
   { _id: false },
 );
 
-export { dietDaySchema, routineDaySchema };
+export { dietDaySchema, exerciseSchema, routineDaySchema };

@@ -1,7 +1,8 @@
 import type { SetType } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import type { StoredWorkoutExercise, StoredWorkoutSet } from '../../src/services/workoutLogCodec';
-import { mergePatientExercises, publicContent } from '../../src/services/workoutContent';
+import { mergePatientExercises, mergeSetList, publicContent } from '../../src/services/workoutContent';
+import type { PatientSetInput } from '../../src/services/workoutContent';
 import { AppError } from '../../src/utils/AppError';
 
 const SQUAT = 'b'.repeat(24);
@@ -131,5 +132,30 @@ describe('publicContent', () => {
     const out = publicContent({ sessionTitle: 'Pierna A', exercises: [exercise] });
     expect(JSON.stringify(out)).not.toMatch(/secret|leaked/);
     expect(Object.keys(out.exercises[0]!).sort()).toEqual(['exerciseId', 'id', 'nameSnapshot', 'sets']);
+  });
+});
+
+describe('mergeSetList: the slot of each new set is up to the caller', () => {
+  const slotFor = (position: number, input: PatientSetInput & { type?: SetType }) =>
+    position < 1 ? { type: 'warmup' as SetType, extra: false } : { type: input.type ?? 'working', extra: true };
+
+  it('asks the caller for the type and the extra flag of each new set', () => {
+    const sets = mergeSetList([{}, { type: 'drop' }, {}], [], slotFor, NOON);
+    expect(sets.map((set) => [set.type, set.extra])).toEqual([
+      ['warmup', false],
+      ['drop', true],
+      ['working', true],
+    ]);
+  });
+
+  it('keeps the type and the extra flag of a set that already exists, whatever the caller says', () => {
+    const before = [aSet({ type: 'failure', extra: true })];
+    const sets = mergeSetList([{ id: before[0]!.id, type: 'drop' }], before, slotFor, NOON);
+    expect(sets[0]).toMatchObject({ id: before[0]!.id, type: 'failure', extra: true });
+  });
+
+  it('stamps the tick like the patient side does', () => {
+    expect(mergeSetList([{ done: true }], [], slotFor, NOON)[0]!.doneAt).toBe(NOON);
+    expect(mergeSetList([{ done: true }], [], slotFor, null)[0]).not.toHaveProperty('doneAt');
   });
 });

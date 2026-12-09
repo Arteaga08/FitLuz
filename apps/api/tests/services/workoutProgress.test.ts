@@ -1,7 +1,8 @@
 import type { SetType } from '@app/shared';
 import { describe, expect, it } from 'vitest';
-import { compareSet, summarizeWorkout, workoutTimes } from '../../src/services/workoutProgress';
-import type { StoredWorkoutContent, StoredWorkoutSet } from '../../src/services/workoutLogCodec';
+import { compareSet, summarizeAgainst, summarizeOwnerWorkout, summarizeWorkout, workoutTimes } from '../../src/services/workoutProgress';
+import type { StoredOwnerContent } from '../../src/services/ownerWorkoutLogCodec';
+import type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet } from '../../src/services/workoutLogCodec';
 
 const SQUAT = 'b'.repeat(24);
 const PRESS = 'c'.repeat(24);
@@ -216,5 +217,141 @@ describe('workoutTimes and the duration', () => {
   it('ignores the time of a set that is not done', () => {
     const today = squat(at('2026-12-09T17:00:00.000Z', { done: false }), at('2026-12-09T17:20:00.000Z'));
     expect(workoutTimes(today).startedAt).toBe('2026-12-09T17:20:00.000Z');
+  });
+});
+
+describe('summarizeAgainst: the previous entry of each exercise comes from the caller', () => {
+  const entryOf = (content: StoredWorkoutContent, index = 0) => content.exercises[index]!;
+
+  it('compares each exercise with the entry the caller hands it, even when they come from different logs', () => {
+    const current = log([{ exerciseId: SQUAT, sets: [aSet({ weightKg: 50, reps: 8 })] }, { exerciseId: PRESS, sets: [aSet({ weightKg: 30, reps: 8 })] }]);
+    const olderSquat = squat(aSet({ weightKg: 40, reps: 8 }));
+    const olderPress = log([{ exerciseId: PRESS, sets: [aSet({ weightKg: 35, reps: 8 })] }]);
+    const { summary } = summarizeAgainst(current, [entryOf(olderSquat), entryOf(olderPress)], { previous: 640, comparable: 640 });
+    expect(summary.exercises.map((exercise) => exercise.result)).toEqual(['progressed', 'regressed']);
+    expect(summary.progressedCount).toBe(1);
+  });
+
+  it('leaves without a result an exercise the caller gives no previous entry for', () => {
+    const { summary } = summarizeAgainst(squat(aSet({ weightKg: 50, reps: 8 })), [undefined], { previous: null, comparable: null });
+    expect(summary.exercises[0]!.result).toBeNull();
+    expect(summary.exercises[0]!.sets[0]!.change).toBeNull();
+  });
+
+  it('takes the volumes it is given, rounded to 2 decimals, and null without a previous one', () => {
+    const current = squat(aSet({ weightKg: 10.005, reps: 3 }));
+    const both = summarizeAgainst(current, [undefined], { previous: 20, comparable: 30.456 }).summary;
+    expect(both.previousVolumeKg).toBe(20);
+    expect(both.volumeDiffKg).toBe(10.46);
+    const none = summarizeAgainst(current, [undefined], { previous: null, comparable: null }).summary;
+    expect(none.previousVolumeKg).toBeNull();
+    expect(none.volumeDiffKg).toBeNull();
+  });
+
+  it('still counts every done set of the day for the totals, and gives the times', () => {
+    const current = squat(
+      aSet({ weightKg: 10, reps: 10, doneAt: '2026-12-09T17:00:00.000Z' }),
+      aSet({ weightKg: 10, reps: 10, type: 'drop', doneAt: '2026-12-09T17:30:00.000Z' }),
+      aSet({ weightKg: 99, reps: 99, done: false }),
+    );
+    const result = summarizeAgainst(current, [undefined], { previous: null, comparable: null });
+    expect(result.summary).toMatchObject({ setCount: 2, volumeKg: 200, durationMinutes: 30 });
+    expect(result.startedAt).toBe('2026-12-09T17:00:00.000Z');
+    expect(result.finishedAt).toBe('2026-12-09T17:30:00.000Z');
+  });
+
+  it('is what summarizeWorkout does for a patient', () => {
+    const current = squat(aSet({ weightKg: 50, reps: 8 }));
+    const previous = squat(aSet({ weightKg: 40, reps: 8 }));
+    const viaPatient = summarizeWorkout(current, previous);
+    const viaCore = summarizeAgainst(current, [previous.exercises[0]], { previous: 320, comparable: 400 });
+    expect(viaCore).toEqual(viaPatient);
+  });
+});
+
+describe('summarizeOwnerWorkout: each exercise against the last time she did that same exercise', () => {
+  const ROW = 'd'.repeat(24);
+  const entry = (exerciseId: string, sets: StoredWorkoutSet[], extra = false) => ({
+    id: nextId(),
+    exerciseId,
+    nameSnapshot: 'Ejercicio',
+    extra,
+    sets,
+  });
+  const session = (...exercises: ReturnType<typeof entry>[]): StoredOwnerContent => ({ sessionTitle: 'Empuje', exercises });
+  const before = (exerciseId: string, ...sets: StoredWorkoutSet[]): StoredWorkoutExercise => ({ id: nextId(), exerciseId, nameSnapshot: 'Ejercicio', sets });
+
+  it('compares each exercise with its own previous entry, which can come from different logs', () => {
+    const today = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]), entry(PRESS, [aSet({ weightKg: 30, reps: 8 })]));
+    const { summary } = summarizeOwnerWorkout(today, [before(SQUAT, aSet({ weightKg: 40, reps: 8 })), before(PRESS, aSet({ weightKg: 35, reps: 8 }))]);
+    expect(summary.exercises.map((exercise) => exercise.result)).toEqual(['progressed', 'regressed']);
+    expect(summary.progressedCount).toBe(1);
+  });
+
+  it('gives an extra exercise no result and no changes, and ignores a previous entry handed to it', () => {
+    const today = session(entry(ROW, [aSet({ weightKg: 99, reps: 9 })], true));
+    const { summary } = summarizeOwnerWorkout(today, [before(ROW, aSet({ weightKg: 10, reps: 1 }))]);
+    expect(summary.exercises[0]!.result).toBeNull();
+    expect(summary.exercises[0]!.sets[0]).toEqual({ setId: today.exercises[0]!.sets[0]!.id, change: null, previous: null });
+    expect(summary.previousVolumeKg).toBeNull();
+  });
+
+  it('works the volume difference only over the exercises that had a previous entry', () => {
+    const today = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]), entry(ROW, [aSet({ weightKg: 20, reps: 10 })], true));
+    const { summary } = summarizeOwnerWorkout(today, [before(SQUAT, aSet({ weightKg: 40, reps: 8 })), undefined]);
+    expect(summary.previousVolumeKg).toBe(320);
+    expect(summary.volumeDiffKg).toBe(80);
+    // The totals of the day still count the extra exercise.
+    expect(summary.volumeKg).toBe(600);
+    expect(summary.setCount).toBe(2);
+  });
+
+  it('does not count as a previous time an entry where she did no set', () => {
+    // Press twice in the routine: last time only the second one was done.
+    const today = session(entry(PRESS, [aSet({ weightKg: 40, reps: 10 })]), entry(PRESS, [aSet({ weightKg: 40, reps: 10 })]));
+    const { summary } = summarizeOwnerWorkout(today, [
+      before(PRESS, aSet({ weightKg: 40, reps: 10, done: false })),
+      before(PRESS, aSet({ weightKg: 40, reps: 10 })),
+    ]);
+    expect(summary.exercises.map((exercise) => exercise.result)).toEqual([null, 'same']);
+    expect(summary.previousVolumeKg).toBe(400);
+    expect(summary.volumeDiffKg).toBe(0);
+  });
+
+  it('has no previous volume and no difference when nothing found its previous entry', () => {
+    const today = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]));
+    const { summary } = summarizeOwnerWorkout(today, [undefined]);
+    expect(summary.previousVolumeKg).toBeNull();
+    expect(summary.volumeDiffKg).toBeNull();
+    expect(summary.volumeKg).toBe(400);
+    expect(summary.exercises[0]!.result).toBeNull();
+  });
+
+  it('does not let an extra exercise change the result of the others', () => {
+    const plain = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]));
+    const withExtra = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]), entry(ROW, [aSet({ weightKg: 1, reps: 1 })], true));
+    const previous = before(SQUAT, aSet({ weightKg: 40, reps: 8 }));
+    expect(summarizeOwnerWorkout(withExtra, [previous, undefined]).summary.exercises[0]!.result).toBe(
+      summarizeOwnerWorkout(plain, [previous]).summary.exercises[0]!.result,
+    );
+  });
+
+  it('compares set by set like a patient log: warm-up and drop sets stay out, an extra set is marked', () => {
+    const today = session(
+      entry(SQUAT, [aSet({ type: 'warmup', weightKg: 10, reps: 15 }), aSet({ weightKg: 50, reps: 8 }), aSet({ weightKg: 50, reps: 8, extra: true })]),
+    );
+    const previous = before(SQUAT, aSet({ type: 'warmup', weightKg: 20, reps: 15 }), aSet({ weightKg: 40, reps: 8 }));
+    expect(summarizeOwnerWorkout(today, [previous]).summary.exercises[0]!.sets.map((set) => set.change)).toEqual([null, 'up', 'extra']);
+  });
+
+  it('takes the times from the ticks of the whole session, extra exercises included', () => {
+    const today = session(
+      entry(SQUAT, [aSet({ doneAt: '2026-12-09T17:00:00.000Z' })]),
+      entry(ROW, [aSet({ doneAt: '2026-12-09T17:45:00.000Z' })], true),
+    );
+    const result = summarizeOwnerWorkout(today, [undefined, undefined]);
+    expect(result.startedAt).toBe('2026-12-09T17:00:00.000Z');
+    expect(result.finishedAt).toBe('2026-12-09T17:45:00.000Z');
+    expect(result.summary.durationMinutes).toBe(45);
   });
 });
