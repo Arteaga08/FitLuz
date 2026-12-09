@@ -322,7 +322,7 @@ type PortalPlanDto = {
 // "Mi resumen". An appointment never carries its title, notes or fee.
 type PortalAppointment = {
   startAt: string;
-  endAt: string;
+  endAt: string | null;
   allDay: boolean;
   labelName: string | null;
   status: AppointmentStatus;
