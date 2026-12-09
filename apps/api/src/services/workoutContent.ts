@@ -155,5 +155,5 @@ const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
   })),
 });
 
-export { applyComments, createClaims, mergePatientExercises, mergeSetList, newEntryId, optional, publicContent, withText };
+export { UNKNOWN_ENTRY_MESSAGE, applyComments, createClaims, mergePatientExercises, mergeSetList, newEntryId, optional, publicContent, withText };
 export type { CommentInput, MergeContext, PatientExerciseInput, PatientSetInput, SlotFor };
