@@ -30,6 +30,8 @@ import { createPatientService } from '../services/patientService';
 import type { PatientCascade, PatientService } from '../services/patientService';
 import { createPlanCodec } from '../services/planCodec';
 import { createOwnerRoutineService } from '../services/ownerRoutineService';
+import { createOwnerWorkoutLogCodec } from '../services/ownerWorkoutLogCodec';
+import { createOwnerWorkoutLogService } from '../services/ownerWorkoutLogService';
 import { createPlanContent } from '../services/planContent';
 import type { PlanContentBuilder } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
@@ -265,15 +267,20 @@ const createReportServices = ({ logger, audit, patients, plans, measurements, me
 };
 
 type NotebookServicesDeps = {
+  env: Pick<Env, 'encryptionKey'>;
+  logger: Pick<Logger, 'error'>;
   audit: AuditService;
   content: Pick<PlanContentBuilder, 'buildExercises'>;
+  exercises: Pick<ExerciseService, 'snapshotsByIds'>;
 };
 
-// The owner's private notebook: her routines. Nothing here joins the patient delete cascades, and nothing reads a
-// patient's data.
-const createNotebookServices = ({ audit, content }: NotebookServicesDeps) => {
+// The owner's private notebook: her routines and her sessions. Her sessions have their own cipher instance over the
+// 'clinical' key. Nothing here joins the patient delete cascades, and nothing reads a patient's data.
+const createNotebookServices = ({ env, logger, audit, content, exercises }: NotebookServicesDeps) => {
   const ownerRoutineService = createOwnerRoutineService({ audit, content });
-  return { ownerRoutineService };
+  const codec = createOwnerWorkoutLogCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
+  const ownerWorkoutLogService = createOwnerWorkoutLogService({ codec, exercises, routines: ownerRoutineService });
+  return { ownerRoutineService, ownerWorkoutLogService };
 };
 
 type WorkoutServicesDeps = {

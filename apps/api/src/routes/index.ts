@@ -69,7 +69,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     createLibraryServices({ storage, logger, audit });
   const { routineTemplateService, dietTemplateService, planService, planLifecycle, planContent } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
   const { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
-  const { ownerRoutineService } = createNotebookServices({ audit, content: planContent });
+  const { ownerRoutineService, ownerWorkoutLogService } = createNotebookServices({ env, logger, audit, content: planContent, exercises: exerciseService });
   const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
   const { workoutLogService } = createWorkoutServices({ env, logger, audit, plans: planService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
@@ -121,7 +121,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   router.use('/auth', createAuthRouter({ authService, env }));
   router.use('/public', createPublicRouter({ consentService, env }));
   router.use('/portal', createPortalRouter({ portalAuthService, portalRoutineService, workoutLogService, env }));
-  router.use('/me', createMeRouter({ ownerRoutineService, protect }));
+  router.use('/me', createMeRouter({ ownerRoutineService, ownerWorkoutLogService, protect }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
   router.use(
     '/exercise-categories',

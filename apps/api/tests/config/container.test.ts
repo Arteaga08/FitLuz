@@ -72,8 +72,8 @@ describe('container', () => {
     const { audit, logger, env } = setup();
     const { exerciseService, foodService } = createLibraryServices({ storage: createStubStorage(), audit, logger });
     const { planContent } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
-    const services = createNotebookServices({ audit, content: planContent });
-    expect(Object.keys(services)).toEqual(['ownerRoutineService']);
+    const services = createNotebookServices({ env, logger, audit, content: planContent, exercises: exerciseService });
+    expect(Object.keys(services)).toEqual(['ownerRoutineService', 'ownerWorkoutLogService']);
   });
 
   it('accepts the plans purge as a cascade step for the patient service', () => {
