@@ -65,11 +65,22 @@ describe('measurementCodec', () => {
       '{"weightKg":70,"bmi":24,"heightCmSnapshot":170,"custom":"x","notes":""}',
       '{"weightKg":70,"bmi":24,"heightCmSnapshot":170,"custom":[{"definitionId":1,"value":2}],"notes":""}',
       '{"weightKg":70,"bmi":24,"heightCmSnapshot":170,"waistCm":"80","custom":[],"notes":""}',
+      '{"weightKg":70,"bmi":24,"heightCmSnapshot":170,"abdomenCm":"90","custom":[],"notes":""}',
       'not json',
     ];
     for (const json of cases) {
       expect(() => codec.decrypt(measurementId, cipher.encrypt(json, aad))).toThrow(AppError);
     }
+  });
+
+  it('reads a record saved before abdomen existed, and one that has it', () => {
+    const { codec } = build();
+    const measurementId = id();
+    const aad = `measurement:${measurementId}:data`;
+    const old = '{"weightKg":70,"bmi":24,"heightCmSnapshot":170,"waistCm":80,"hipCm":95,"custom":[],"notes":""}';
+    expect(codec.decrypt(measurementId, cipher.encrypt(old, aad)).abdomenCm).toBeUndefined();
+    const withAbdomen = values({ abdomenCm: 88.5 });
+    expect(codec.decrypt(measurementId, codec.encrypt(measurementId, withAbdomen)).abdomenCm).toBe(88.5);
   });
 
   it('accepts a minimal payload without optional values', () => {

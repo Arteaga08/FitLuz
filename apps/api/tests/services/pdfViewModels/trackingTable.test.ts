@@ -23,6 +23,20 @@ describe('buildTrackingTables', () => {
     expect(JSON.stringify(table)).not.toContain('nota privada');
   });
 
+  it('shows the abdomen column only when someone recorded it, between waist and hip', () => {
+    const [withData] = buildTrackingTables(
+      [entry('2026-12-01', { waistCm: 85, abdomenCm: 92, hipCm: 100 }), entry('2026-12-07', { waistCm: 84, abdomenCm: 90, hipCm: 100 })],
+      catalog,
+    );
+    expect(withData?.columns).toContain('Abdomen (cm)');
+    const at = withData?.columns.indexOf('Abdomen (cm)') as number;
+    expect(withData?.columns[at - 1]).toBe('Cintura (cm)');
+    expect(withData?.columns[at + 1]).toBe('Cadera (cm)');
+    expect(withData?.footer?.[at]).toBe('-2');
+    const [without] = buildTrackingTables([entry('2026-12-07', { waistCm: 84 })], catalog);
+    expect(without?.columns).not.toContain('Abdomen (cm)');
+  });
+
   it('splits many metrics into tables of at most 8 columns plus the date', () => {
     const tables = buildTrackingTables(
       [

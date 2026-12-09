@@ -47,6 +47,14 @@ describe('createMeasurementSchema', () => {
     expect(message(createMeasurementSchema, { ...base, waistCm: 29 })).toBe('Revisa cintura (cm).');
   });
 
+  it('validates abdomen like waist and hip: 30 to 250 cm', () => {
+    expect(validate(createMeasurementSchema, { ...base, abdomenCm: 30 }).error).toBeUndefined();
+    expect(validate(createMeasurementSchema, { ...base, abdomenCm: 250 }).error).toBeUndefined();
+    expect(message(createMeasurementSchema, { ...base, abdomenCm: 29.9 })).toBe('Revisa abdomen (cm).');
+    expect(message(createMeasurementSchema, { ...base, abdomenCm: 250.1 })).toBe('Revisa abdomen (cm).');
+    expect(validate(createMeasurementSchema, { ...base, abdomenCm: null }).error).toBeDefined();
+  });
+
   it('allows up to 2 decimals and rejects more', () => {
     expect(validate(createMeasurementSchema, { ...base, weightKg: 70.55 }).error).toBeUndefined();
     expect(message(createMeasurementSchema, { ...base, weightKg: 70.555 })).toBe('Revisa el peso (kg).');
@@ -100,6 +108,11 @@ describe('updateMeasurementSchema', () => {
     expect(validate(updateMeasurementSchema, { date: null }).error).toBeDefined();
   });
 
+  it('clears abdomen with null and keeps its range on update', () => {
+    expect(validate(updateMeasurementSchema, { abdomenCm: null }).value).toEqual({ abdomenCm: null });
+    expect(message(updateMeasurementSchema, { abdomenCm: 10 })).toBe('Revisa abdomen (cm).');
+  });
+
   it('keeps the same range and future-date rules', () => {
     expect(message(updateMeasurementSchema, { weightKg: 10 })).toBe('Revisa el peso (kg).');
     expect(message(updateMeasurementSchema, { date: '2999-01-01' })).toBe('La fecha no puede ser futura.');
@@ -119,6 +132,7 @@ describe('query schemas', () => {
 
   it('series: base key or custom:<hex24>, required', () => {
     expect(validate(seriesQuerySchema, { metric: 'waistCm' }).error).toBeUndefined();
+    expect(validate(seriesQuerySchema, { metric: 'abdomenCm' }).error).toBeUndefined();
     expect(validate(seriesQuerySchema, { metric: 'bmi', from: '2026-01-01' }).error).toBeUndefined();
     expect(validate(seriesQuerySchema, { metric: `custom:${id}` }).error).toBeUndefined();
     expect(message(seriesQuerySchema, {})).toBe('Elige la métrica que quieres ver.');
