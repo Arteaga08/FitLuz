@@ -92,7 +92,15 @@ describe('the patient writes their log', () => {
     expect(created.status).toBe(200);
     expect(created.body.data).toMatchObject({ date: TODAY, version: 1, sessionTitle: 'Pierna A' });
     expect(created.body.data.exercises[0]).toMatchObject({ nameSnapshot: 'Sentadilla', note: MARKER });
-    expect(created.body.data.exercises[0].sets[0]).toEqual({ id: expect.any(String), reps: 10, weightKg: 42.5, note: 'RPE >8' });
+    expect(created.body.data.exercises[0].sets[0]).toEqual({
+      id: expect.any(String),
+      type: 'working',
+      extra: false,
+      done: false,
+      reps: 10,
+      weightKg: 42.5,
+      note: 'RPE >8',
+    });
     const corrected = await save(ctx, access, body({ version: 1 }));
     expect(corrected.body.data.version).toBe(2);
     expect((await read(ctx, access)).body.data.log.version).toBe(2);
@@ -166,6 +174,93 @@ describe('the patient writes their log', () => {
     const ctx = await buildTestApp();
     expect((await read(ctx, ctx.owner)).status).toBe(401);
     expect((await save(ctx, '')).status).toBe(401);
+  });
+});
+
+// A plan whose squat asks for a warm-up, two normal sets and a drop.
+const MIXED = ['warmup', 'working', 'working', 'drop'] as const;
+const mixedSquat = () => ({ ...exercise(SQUAT, 'Sentadilla'), series: MIXED.map((type) => ({ type, reps: '10', load: '' })) });
+const patientWithMixedPlan = async (ctx: Context) => {
+  const session = await enroll(ctx, { email: 'mixto@example.com' });
+  await seedPlan(ctx, session.patient.id, [mixedSquat()]);
+  return session;
+};
+const squatSets = (sets: object[], id?: string) => ({ exercises: [{ ...(id ? { id } : {}), exerciseId: SQUAT, sets }] });
+const summaryOf = (res: { body: { data: { exercises: { sets: Record<string, unknown>[] }[] } } }) =>
+  res.body.data.exercises[0]!.sets.map((set) => [set.type, set.extra]);
+
+describe('type, extra, RER and the tick of a set', () => {
+  it('gives each set the type of the plan, and marks the ones beyond it as extra', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithMixedPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 8 }, { reps: 6 }])));
+    expect(res.status).toBe(200);
+    expect(summaryOf(res)).toEqual([
+      ['warmup', false],
+      ['working', false],
+      ['working', false],
+      ['drop', false],
+      ['working', true],
+      ['working', true],
+    ]);
+  });
+
+  it('ignores a type or an extra sent by the patient', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithMixedPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, type: 'drop', extra: true }])));
+    expect(summaryOf(res)).toEqual([['warmup', false]]);
+  });
+
+  it('keeps the type of a set after the plan changes', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithMixedPlan(ctx);
+    const first = await save(ctx, access, body(squatSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 10 }, { reps: 5 }])));
+    await Plan.updateMany({ patientId: patient._id }, { $set: { status: 'archived' } });
+    await seedPlan(ctx, patient.id, [exercise(SQUAT, 'Sentadilla')]);
+    const again = await save(ctx, access, body({ version: 1, exercises: first.body.data.exercises.map(resend) }));
+    expect(again.status).toBe(200);
+    expect(summaryOf(again)).toEqual(summaryOf(first));
+  });
+
+  it('takes the RER, which goes from 0 to 5, and its absence', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, rir: 0 }, { reps: 9, rir: 5 }, { reps: 8 }])));
+    const sets = res.body.data.exercises[0].sets;
+    expect([sets[0].rir, sets[1].rir, 'rir' in sets[2]]).toEqual([0, 5, false]);
+    const bad = await save(ctx, access, body({ version: 1, ...squatSets([{ reps: 8, rir: 6 }]) }));
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toContain('El RER va de 0 a 5.');
+  });
+
+  it('saves which sets are ticked, and never shows the time of a tick', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const res = await save(ctx, access, body(squatSets([{ reps: 10, done: true }, { reps: 9 }])));
+    const sets = res.body.data.exercises[0].sets;
+    expect(sets.map((set: { done: boolean }) => set.done)).toEqual([true, false]);
+    expect(JSON.stringify(res.body.data)).not.toContain('doneAt');
+    expect(JSON.stringify((await read(ctx, access)).body.data)).not.toContain('doneAt');
+  });
+
+  it('reads a log saved before this change as working, not extra and done', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await patientWithPlan(ctx);
+    const _id = new Types.ObjectId();
+    const cipher = createFieldCipher(ctx.env.encryptionKey, 'clinical');
+    const legacy = { sessionTitle: 'Pierna A', exercises: [{ id: 'a'.repeat(16), exerciseId: SQUAT, nameSnapshot: 'Sentadilla', sets: [{ id: 'b'.repeat(16), reps: 10, weightKg: 40 }] }] };
+    await WorkoutLog.create({
+      _id,
+      patientId: patient._id,
+      planId: new Types.ObjectId(),
+      date: new Date(TODAY),
+      sessionDay: new Date(TODAY),
+      version: 1,
+      data: cipher.encrypt(JSON.stringify(legacy), `workout_log:${_id.toString()}:data`),
+    });
+    const set = (await read(ctx, access)).body.data.log.exercises[0].sets[0];
+    expect(set).toEqual({ id: 'b'.repeat(16), type: 'working', extra: false, done: true, reps: 10, weightKg: 40 });
   });
 });
 

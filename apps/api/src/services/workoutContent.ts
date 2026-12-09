@@ -1,12 +1,16 @@
-import type { WorkoutContent, WorkoutExercise, WorkoutSet } from '@app/shared';
+import type { SetType, WorkoutContent } from '@app/shared';
 import { WORKOUT_ENTRY_ID_BYTES } from '../config/workoutLog';
 import { AppError } from '../utils/AppError';
 import { generateToken } from '../utils/tokenHash';
+import type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet } from './workoutLogCodec';
 
-// What a patient may send: no names and no comments of hers. The id says which stored set or entry it corrects;
-// without one it is a new one.
-type PatientSetInput = { id?: string; reps?: number; weightKg?: number; note?: string };
+// What a patient may send: no names, no comments of hers, and no type: the plan decides that. The id says which stored
+// set or entry it corrects; without one it is a new one.
+type PatientSetInput = { id?: string; reps?: number; weightKg?: number; rir?: number; done?: boolean; note?: string };
 type PatientExerciseInput = { id?: string; exerciseId: string; note?: string; sets: PatientSetInput[] };
+// The types of the sets of the plan, by exercise, and the moment to stamp on a set that is ticked now. stampAt is null
+// unless the log is being saved on its own day: a correction made later does not make up a time for a tick.
+type MergeContext = { planTypes: ReadonlyMap<string, readonly SetType[]>; stampAt: string | null };
 type CommentInput = { exerciseIndex: number; setIndex: number | null; coachComment: string };
 
 const UNKNOWN_EXERCISE_MESSAGE = 'Ese ejercicio no está en la rutina de ese día.';
@@ -19,7 +23,7 @@ const newEntryId = (): string => generateToken(WORKOUT_ENTRY_ID_BYTES);
 const withText = <T extends object, K extends string>(target: T, key: K, text: string | undefined): T & Partial<Record<K, string>> =>
   text ? { ...target, [key]: text } : target;
 
-const hasComment = (exercise: WorkoutExercise): boolean =>
+const hasComment = (exercise: StoredWorkoutExercise): boolean =>
   Boolean(exercise.coachComment) || exercise.sets.some((set) => Boolean(set.coachComment));
 
 // Pairs what arrives with what is stored. Each stored id can be claimed once; what nobody claims was removed.
@@ -35,18 +39,41 @@ const createClaims = <T extends { id: string }>(stored: readonly T[]) => {
   return { claim, removed: (): T[] => [...unclaimed.values()] };
 };
 
-const buildSet = (input: PatientSetInput, previous?: WorkoutSet): WorkoutSet => {
-  const set: WorkoutSet = {
+// A set the plan does not have, because the patient did one more, is a working set marked extra.
+const slotOf = (position: number, types: readonly SetType[]): { type: SetType; extra: boolean } =>
+  position < types.length ? { type: types[position] as SetType, extra: false } : { type: 'working', extra: true };
+
+// A set keeps the time of its tick while it stays ticked; un-ticking removes it, ticking again stamps a new one.
+const tickTime = (done: boolean, previous: StoredWorkoutSet | undefined, stampAt: string | null): string | undefined => {
+  if (!done) return undefined;
+  if (previous?.done) return previous.doneAt;
+  return stampAt ?? undefined;
+};
+
+const buildSet = (
+  input: PatientSetInput,
+  previous: StoredWorkoutSet | undefined,
+  slot: { type: SetType; extra: boolean },
+  stampAt: string | null,
+): StoredWorkoutSet => {
+  const done = input.done ?? false;
+  const doneAt = tickTime(done, previous, stampAt);
+  const set: StoredWorkoutSet = {
     id: previous?.id ?? newEntryId(),
+    type: previous?.type ?? slot.type,
+    extra: previous?.extra ?? slot.extra,
+    done,
+    ...(doneAt === undefined ? {} : { doneAt }),
     ...(input.reps === undefined ? {} : { reps: input.reps }),
     ...(input.weightKg === undefined ? {} : { weightKg: input.weightKg }),
+    ...(input.rir === undefined ? {} : { rir: input.rir }),
   };
   return withText(withText(set, 'note', input.note), 'coachComment', previous?.coachComment);
 };
 
-const mergeSets = (input: PatientSetInput[], stored: WorkoutSet[]): WorkoutSet[] => {
+const mergeSets = (input: PatientSetInput[], stored: StoredWorkoutSet[], types: readonly SetType[], stampAt: string | null): StoredWorkoutSet[] => {
   const claims = createClaims(stored);
-  const merged = input.map((set) => buildSet(set, claims.claim(set.id)));
+  const merged = input.map((set, position) => buildSet(set, claims.claim(set.id), slotOf(position, types), stampAt));
   if (claims.removed().some((set) => set.coachComment)) throw new AppError(COMMENTED_REMOVED_MESSAGE, 400);
   return merged;
 };
@@ -55,8 +82,9 @@ const mergeSets = (input: PatientSetInput[], stored: WorkoutSet[]): WorkoutSet[]
 const mergePatientExercises = (
   input: PatientExerciseInput[],
   names: ReadonlyMap<string, string>,
-  stored: WorkoutExercise[],
-): WorkoutExercise[] => {
+  stored: StoredWorkoutExercise[],
+  { planTypes, stampAt }: MergeContext,
+): StoredWorkoutExercise[] => {
   const claims = createClaims(stored);
   const merged = input.map((exercise) => {
     const nameSnapshot = names.get(exercise.exerciseId);
@@ -67,7 +95,7 @@ const mergePatientExercises = (
       id: previous?.id ?? newEntryId(),
       exerciseId: exercise.exerciseId,
       nameSnapshot,
-      sets: mergeSets(exercise.sets, previous?.sets ?? []),
+      sets: mergeSets(exercise.sets, previous?.sets ?? [], planTypes.get(exercise.exerciseId) ?? [], stampAt),
     };
     return withText(withText(base, 'note', exercise.note), 'coachComment', previous?.coachComment);
   });
@@ -76,7 +104,7 @@ const mergePatientExercises = (
 };
 
 // An empty text removes the comment.
-const applyComments = (content: WorkoutContent, comments: CommentInput[]): WorkoutContent => {
+const applyComments = (content: StoredWorkoutContent, comments: CommentInput[]): StoredWorkoutContent => {
   const next = structuredClone(content);
   for (const { exerciseIndex, setIndex, coachComment } of comments) {
     const exercise = next.exercises[exerciseIndex];
@@ -88,5 +116,15 @@ const applyComments = (content: WorkoutContent, comments: CommentInput[]): Worko
   return next;
 };
 
-export { applyComments, mergePatientExercises };
-export type { CommentInput, PatientExerciseInput };
+// What leaves the API: the time of each tick stays inside. The log shows only the first and the last, as startedAt and
+// finishedAt.
+const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
+  sessionTitle: content.sessionTitle,
+  exercises: content.exercises.map((exercise) => ({
+    ...exercise,
+    sets: exercise.sets.map(({ doneAt: _doneAt, ...set }) => set),
+  })),
+});
+
+export { applyComments, mergePatientExercises, publicContent };
+export type { CommentInput, MergeContext, PatientExerciseInput };

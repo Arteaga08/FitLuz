@@ -1,4 +1,4 @@
-import type { WorkoutLogDto } from '@app/shared';
+import type { SetType, WorkoutLogDto } from '@app/shared';
 import { Types } from 'mongoose';
 import { APP_TIMEZONE } from '../config/tracking';
 import {
@@ -16,7 +16,7 @@ import type { Actor } from '../utils/requestActor';
 import { addCalendarDays } from '../utils/zonedTime';
 import type { AuditService } from './auditService';
 import { assertPatientExists } from './measurementLookups';
-import { applyComments, mergePatientExercises } from './workoutContent';
+import { applyComments, mergePatientExercises, publicContent } from './workoutContent';
 import type { CommentInput, PatientExerciseInput } from './workoutContent';
 import type { WorkoutLogCodec } from './workoutLogCodec';
 import type { WorkoutSessionLookup } from './workoutSessionLookup';
@@ -67,7 +67,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     sessionDay: formatCalendarDay(doc.sessionDay),
     version: doc.version,
     updatedAt: doc.updatedAt.toISOString(),
-    ...codec.decrypt(doc._id.toString(), doc.data),
+    ...publicContent(codec.decrypt(doc._id.toString(), doc.data)),
   });
 
   const findByDay = (patientId: string, date: Date) => WorkoutLog.findOne({ patientId, date }).select('+data').lean<StoredLog>();
@@ -126,7 +126,20 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       ...(session?.planId === origin.planId ? session.names : []),
       ...(stored?.exercises.map((exercise) => [exercise.exerciseId, exercise.nameSnapshot] as const) ?? []),
     ]);
-    const content = { sessionTitle: origin.title, exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? []) };
+    // What the plan asks for decides the type of each set. If the plan changed since, the sets already logged speak.
+    const sessionTypes = session?.planId === origin.planId ? session.series : new Map<string, SetType[]>();
+    const planTypes = new Map<string, readonly SetType[]>([
+      ...(stored?.exercises.map(
+        (exercise) => [exercise.exerciseId, exercise.sets.filter((set) => !set.extra).map((set) => set.type)] as const,
+      ) ?? []),
+      ...sessionTypes,
+    ]);
+    // A tick is stamped only when the log is saved on its own day.
+    const stampAt = day === today() ? now().toISOString() : null;
+    const content = {
+      sessionTitle: origin.title,
+      exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? [], { planTypes, stampAt }),
+    };
     const changes = { planId: origin.planId, sessionDay: parseDay(input.sessionDay) };
 
     if (existing) {
