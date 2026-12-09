@@ -29,7 +29,9 @@ import { createPatientExportService } from '../services/patientExportService';
 import { createPatientService } from '../services/patientService';
 import type { PatientCascade, PatientService } from '../services/patientService';
 import { createPlanCodec } from '../services/planCodec';
+import { createOwnerRoutineService } from '../services/ownerRoutineService';
 import { createPlanContent } from '../services/planContent';
+import type { PlanContentBuilder } from '../services/planContent';
 import { createPlanLifecycle } from '../services/planLifecycle';
 import { createPlanService } from '../services/planService';
 import type { PlanService } from '../services/planService';
@@ -196,7 +198,8 @@ const createPlanServices = ({ env, logger, audit, exercises, foods }: PlanServic
     routineTemplates: routineTemplateService,
     dietTemplates: dietTemplateService,
   });
-  return { routineTemplateService, dietTemplateService, planService, planLifecycle };
+  // The builder is also what the owner's own routines use to copy the library names into their exercises.
+  return { routineTemplateService, dietTemplateService, planService, planLifecycle, planContent: content };
 };
 
 type CalendarServicesDeps = {
@@ -261,6 +264,18 @@ const createReportServices = ({ logger, audit, patients, plans, measurements, me
   return { planPdfService, patientRecordPdfService, trackingPdfService, overviewService };
 };
 
+type NotebookServicesDeps = {
+  audit: AuditService;
+  content: Pick<PlanContentBuilder, 'buildExercises'>;
+};
+
+// The owner's private notebook: her routines. Nothing here joins the patient delete cascades, and nothing reads a
+// patient's data.
+const createNotebookServices = ({ audit, content }: NotebookServicesDeps) => {
+  const ownerRoutineService = createOwnerRoutineService({ audit, content });
+  return { ownerRoutineService };
+};
+
 type WorkoutServicesDeps = {
   env: Pick<Env, 'encryptionKey'>;
   logger: Pick<Logger, 'error'>;
@@ -298,6 +313,7 @@ export {
   createAuthServices,
   createCalendarServices,
   createLibraryServices,
+  createNotebookServices,
   createPatientServices,
   createPlanServices,
   createPortalServices,

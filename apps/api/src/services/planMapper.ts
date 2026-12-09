@@ -1,4 +1,4 @@
-import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, RoutineTemplateDto, SetType, Weekday } from '@app/shared';
+import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, RoutineExercise, RoutineTemplateDto, SetType, Weekday } from '@app/shared';
 import { APP_TIMEZONE } from '../config/tracking';
 import { formatCalendarDay, todayInZone } from '../utils/calendarDay';
 import { weekCount } from '../utils/planWeeks';
@@ -32,20 +32,19 @@ type PlanLike = {
   createdAt: Date;
 };
 
-const toRoutineDays = (days: readonly RawRoutineDay[]): RoutineDay[] =>
-  days.map((day) => ({
-    weekday: day.weekday as Weekday,
-    title: day.title,
-    exercises: day.exercises.map((exercise) => ({
-      exerciseId: exercise.exerciseId.toString(),
-      nameSnapshot: exercise.nameSnapshot,
-      categoryNameSnapshot: exercise.categoryNameSnapshot,
-      equipmentNameSnapshot: exercise.equipmentNameSnapshot,
-      series: exercise.series.map((set) => ({ type: set.type as SetType, reps: set.reps, load: set.load })),
-      rest: exercise.rest ?? null,
-      notes: exercise.notes,
-    })),
+const toRoutineExercises = (exercises: readonly RawExercise[]): RoutineExercise[] =>
+  exercises.map((exercise) => ({
+    exerciseId: exercise.exerciseId.toString(),
+    nameSnapshot: exercise.nameSnapshot,
+    categoryNameSnapshot: exercise.categoryNameSnapshot,
+    equipmentNameSnapshot: exercise.equipmentNameSnapshot,
+    series: exercise.series.map((set) => ({ type: set.type as SetType, reps: set.reps, load: set.load })),
+    rest: exercise.rest ?? null,
+    notes: exercise.notes,
   }));
+
+const toRoutineDays = (days: readonly RawRoutineDay[]): RoutineDay[] =>
+  days.map((day) => ({ weekday: day.weekday as Weekday, title: day.title, exercises: toRoutineExercises(day.exercises) }));
 
 const toDietDays = (days: readonly RawDietDay[]): DietDay[] =>
   days.map((day) => ({
@@ -94,5 +93,5 @@ const toPlanDetail = (doc: PlanLike, content: PlanContent, now: Date): PlanDetai
   },
 });
 
-export { toDietDays, toDietTemplateDto, toPlanDetail, toPlanSummary, toRoutineDays, toRoutineTemplateDto };
-export type { PlanLike };
+export { toDietDays, toDietTemplateDto, toPlanDetail, toPlanSummary, toRoutineDays, toRoutineExercises, toRoutineTemplateDto };
+export type { PlanLike, RawExercise };

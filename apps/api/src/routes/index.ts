@@ -3,6 +3,7 @@ import {
   createAuthServices,
   createCalendarServices,
   createLibraryServices,
+  createNotebookServices,
   createPatientServices,
   createPlanServices,
   createPortalServices,
@@ -33,6 +34,7 @@ import { createChargeRouter } from './chargeRoutes';
 import { createExerciseRouter } from './exerciseRoutes';
 import { createFoodRouter } from './foodRoutes';
 import { createLibraryTermRouter } from './libraryTermRoutes';
+import { createMeRouter } from './meRoutes';
 import { createMeasurementRouter } from './measurementRoutes';
 import { createMetricDefinitionRouter } from './metricDefinitionRoutes';
 import { createOverviewRouter } from './overviewRoutes';
@@ -65,8 +67,9 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const storage = createStorage({ env, logger });
   const { categoryService, equipmentService, exerciseService, exerciseImageService, foodService, settingsLogoService } =
     createLibraryServices({ storage, logger, audit });
-  const { routineTemplateService, dietTemplateService, planService, planLifecycle } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
+  const { routineTemplateService, dietTemplateService, planService, planLifecycle, planContent } = createPlanServices({ env, logger, audit, exercises: exerciseService, foods: foodService });
   const { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
+  const { ownerRoutineService } = createNotebookServices({ audit, content: planContent });
   const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
   const { workoutLogService } = createWorkoutServices({ env, logger, audit, plans: planService });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
@@ -118,6 +121,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   router.use('/auth', createAuthRouter({ authService, env }));
   router.use('/public', createPublicRouter({ consentService, env }));
   router.use('/portal', createPortalRouter({ portalAuthService, portalRoutineService, workoutLogService, env }));
+  router.use('/me', createMeRouter({ ownerRoutineService, protect }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
   router.use(
     '/exercise-categories',
