@@ -18,7 +18,8 @@ import type { AuditService } from './auditService';
 import { assertPatientExists } from './measurementLookups';
 import { applyComments, mergePatientExercises, publicContent } from './workoutContent';
 import type { CommentInput, PatientExerciseInput } from './workoutContent';
-import type { WorkoutLogCodec } from './workoutLogCodec';
+import type { StoredWorkoutContent, WorkoutLogCodec } from './workoutLogCodec';
+import { summarizeWorkout } from './workoutProgress';
 import type { WorkoutSessionLookup } from './workoutSessionLookup';
 
 type WorkoutLogServiceDeps = {
@@ -61,23 +62,55 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return parsed;
   };
 
-  const toDto = (doc: StoredLog): WorkoutLogDto => ({
-    id: doc._id.toString(),
-    date: formatCalendarDay(doc.date),
-    sessionDay: formatCalendarDay(doc.sessionDay),
-    version: doc.version,
-    updatedAt: doc.updatedAt.toISOString(),
-    ...publicContent(codec.decrypt(doc._id.toString(), doc.data)),
-  });
+  const decryptDoc = (doc: StoredLog): StoredWorkoutContent => codec.decrypt(doc._id.toString(), doc.data);
+
+  // Progress and totals are not stored: they are worked out here from the log and the one before it.
+  const buildDto = (doc: StoredLog, content: StoredWorkoutContent, previous: StoredWorkoutContent | null): WorkoutLogDto => {
+    const { startedAt, finishedAt, summary } = summarizeWorkout(content, previous);
+    return {
+      id: doc._id.toString(),
+      date: formatCalendarDay(doc.date),
+      sessionDay: formatCalendarDay(doc.sessionDay),
+      version: doc.version,
+      updatedAt: doc.updatedAt.toISOString(),
+      ...publicContent(content),
+      startedAt,
+      finishedAt,
+      summary,
+    };
+  };
+
+  // The log of the same patient right before this day, whatever its routine, however old. The patient id is always in
+  // the filter: nobody else's log can be the previous one. One that cannot be read only costs the comparison.
+  const findPreviousContent = async (patientId: string, date: Date): Promise<StoredWorkoutContent | null> => {
+    const doc = await WorkoutLog.findOne({ patientId, date: { $lt: date } })
+      .sort({ date: -1 })
+      .select('+data')
+      .lean<StoredLog>();
+    if (!doc) return null;
+    try {
+      return decryptDoc(doc);
+    } catch (error) {
+      if (error instanceof AppError) return null;
+      throw error;
+    }
+  };
+
+  const toDto = async (patientId: string, doc: StoredLog): Promise<WorkoutLogDto> =>
+    buildDto(doc, decryptDoc(doc), await findPreviousContent(patientId, doc.date));
 
   const findByDay = (patientId: string, date: Date) => WorkoutLog.findOne({ patientId, date }).select('+data').lean<StoredLog>();
 
+  // Newest first. Each log is compared with the next one in the list, and the oldest with the one before the range.
   const findRange = async (patientId: string, from: string, to: string): Promise<WorkoutLogDto[]> => {
     const docs = await WorkoutLog.find({ patientId, date: { $gte: parseDay(from), $lte: parseDay(to) } })
       .sort({ date: -1 })
       .select('+data')
       .lean<StoredLog[]>();
-    return docs.map(toDto);
+    const contents = docs.map(decryptDoc);
+    const oldest = docs.at(-1);
+    const beforeRange = oldest ? await findPreviousContent(patientId, oldest.date) : null;
+    return docs.map((doc, index) => buildDto(doc, contents[index] as StoredWorkoutContent, contents[index + 1] ?? beforeRange));
   };
 
   // The version in the filter is the lock: of two writers only the first one matches.
@@ -97,7 +130,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     const date = parseDay(day);
     if (day < firstOfLast(WORKOUT_PATIENT_VISIBLE_DAYS)) throw new AppError(NOT_VISIBLE_MESSAGE, 400);
     const doc = await findByDay(patientId, date);
-    return doc ? toDto(doc) : null;
+    return doc ? toDto(patientId, doc) : null;
   };
 
   // Asking for more than the visible window is clipped to it, not refused.
@@ -144,7 +177,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
 
     if (existing) {
       const data = codec.encrypt(existing._id.toString(), content);
-      return toDto(await writeIfUnchanged(existing._id, input.version, { ...changes, data }));
+      return toDto(patientId, await writeIfUnchanged(existing._id, input.version, { ...changes, data }));
     }
     // The id must exist before encrypting: the AAD binds the ciphertext to it.
     const _id = new Types.ObjectId();
@@ -159,7 +192,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       await WorkoutLog.deleteOne({ _id });
       throw new AppError(PATIENT_NOT_FOUND_MESSAGE, 404);
     }
-    return toDto((await findByDay(patientId, date)) as StoredLog);
+    return toDto(patientId, (await findByDay(patientId, date)) as StoredLog);
   };
 
   const listForOwner = async (patientId: string, { from, to }: RangeInput): Promise<WorkoutLogDto[]> => {
@@ -182,7 +215,8 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return doc;
   };
 
-  const getForOwner = async (patientId: string, logId: string): Promise<WorkoutLogDto> => toDto(await findOfPatient(patientId, logId));
+  const getForOwner = async (patientId: string, logId: string): Promise<WorkoutLogDto> =>
+    toDto(patientId, await findOfPatient(patientId, logId));
 
   const commentByOwner = async (patientId: string, logId: string, input: CommentsInput, actor: Actor): Promise<WorkoutLogDto> => {
     const doc = await findOfPatient(patientId, logId);
@@ -199,7 +233,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       ip: actor.ip,
       after: { date: formatCalendarDay(doc.date), count: input.comments.length },
     });
-    return toDto(updated);
+    return toDto(patientId, updated);
   };
 
   // Cascade step for patientService.remove.
