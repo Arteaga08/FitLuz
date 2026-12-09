@@ -2,11 +2,13 @@ import { Router } from 'express';
 import type { Env } from '../config/env';
 import { PORTAL_RATE_LIMIT } from '../config/portal';
 import { createPortalController } from '../controllers/portalController';
+import { createPortalPlanController } from '../controllers/portalPlanController';
 import { createPortalWorkoutController } from '../controllers/portalWorkoutController';
 import { createPortalProtect } from '../middlewares/portalGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
 import { validate } from '../middlewares/validate';
 import type { PortalAuthService } from '../services/portalAuthService';
+import type { PortalPlanService } from '../services/portalPlanService';
 import type { PortalRoutineService } from '../services/portalRoutineService';
 import type { WorkoutLogService } from '../services/workoutLogService';
 import { portalPinSchema, portalWeekSchema } from '../validators/portalValidators';
@@ -16,15 +18,23 @@ import { noStore } from './noStore';
 type PortalRoutesDeps = {
   portalAuthService: PortalAuthService;
   portalRoutineService: PortalRoutineService;
+  portalPlanService: PortalPlanService;
   workoutLogService: WorkoutLogService;
   env: Pick<Env, 'cookieSecure' | 'rateLimitEnabled'>;
 };
 
 // The patient side. No route takes a patient id: it always comes from the patient's own session.
-const createPortalRouter = ({ portalAuthService, portalRoutineService, workoutLogService, env }: PortalRoutesDeps): Router => {
+const createPortalRouter = ({
+  portalAuthService,
+  portalRoutineService,
+  portalPlanService,
+  workoutLogService,
+  env,
+}: PortalRoutesDeps): Router => {
   const router = Router();
   const controller = createPortalController({ portalAuthService, portalRoutineService, env });
   const workout = createPortalWorkoutController({ workoutLogService });
+  const plan = createPortalPlanController({ portalPlanService });
   const portalProtect = createPortalProtect({ portalAuthService });
   // Shared by invitation and PIN: the same failed-attempt counter per IP, besides the lock per access.
   const attemptsLimiter = createRateLimiter({
@@ -41,6 +51,7 @@ const createPortalRouter = ({ portalAuthService, portalRoutineService, workoutLo
   router.post('/logout', controller.logout);
   router.get('/me', portalProtect, controller.me);
   router.get('/week', portalProtect, validate(portalWeekSchema, 'query'), controller.week);
+  router.get('/plan', portalProtect, plan.get);
   router.get('/workout-logs', portalProtect, validate(workoutRangeQuerySchema, 'query'), workout.list);
   router.get('/workout-logs/:date', portalProtect, workout.get);
   router.put('/workout-logs/:date', portalProtect, validate(saveWorkoutLogSchema), workout.save);

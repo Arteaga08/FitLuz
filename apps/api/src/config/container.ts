@@ -45,6 +45,7 @@ import type { PortalAccessClosure } from '../services/portalAccessClosure';
 import { createPortalAccessRules } from '../services/portalAccessRules';
 import { createPortalAuthService } from '../services/portalAuthService';
 import { createPortalInvitationService } from '../services/portalInvitationService';
+import { createPortalPlanService } from '../services/portalPlanService';
 import { createPortalRoutineService } from '../services/portalRoutineService';
 import { createPortalSessionService } from '../services/portalSessionService';
 import { createPrivacyNoticeService } from '../services/privacyNoticeService';
@@ -300,7 +301,7 @@ const createWorkoutServices = ({ env, logger, audit, plans }: WorkoutServicesDep
 type PortalServicesDeps = {
   env: Pick<Env, 'jwtSecret' | 'clientUrl'>;
   audit: AuditService;
-  plans: Pick<PlanService, 'resolveWeek'>;
+  plans: Pick<PlanService, 'resolveWeek' | 'readContent'>;
 };
 
 // Patient side. Its sessions and rules are its own: nothing here reads or writes the owner's.
@@ -313,7 +314,8 @@ const createPortalServices = ({ env, audit, plans }: PortalServicesDeps) => {
   const portalInvitationService = createPortalInvitationService({ rules, sessions, audit, clientUrl: env.clientUrl });
   const portalAuthService = createPortalAuthService({ jwt: createJwtService({ env }), sessions, rules, closure: portalAccessClosure, audit });
   const portalRoutineService = createPortalRoutineService({ plans });
-  return { portalInvitationService, portalAuthService, portalRoutineService, portalAccessClosure };
+  const portalPlanService = createPortalPlanService({ plans });
+  return { portalInvitationService, portalAuthService, portalRoutineService, portalPlanService, portalAccessClosure };
 };
 
 export {
