@@ -71,12 +71,24 @@ const buildSet = (
   return withText(withText(set, 'note', input.note), 'coachComment', previous?.coachComment);
 };
 
-const mergeSets = (input: PatientSetInput[], stored: StoredWorkoutSet[], types: readonly SetType[], stampAt: string | null): StoredWorkoutSet[] => {
+// The caller decides the type and the extra flag of a set that is new, from its position and what it sent. A set that
+// already exists keeps its own.
+type SlotFor<T> = (position: number, input: T) => { type: SetType; extra: boolean };
+
+const mergeSetList = <T extends PatientSetInput>(
+  input: T[],
+  stored: StoredWorkoutSet[],
+  slotFor: SlotFor<T>,
+  stampAt: string | null,
+): StoredWorkoutSet[] => {
   const claims = createClaims(stored);
-  const merged = input.map((set, position) => buildSet(set, claims.claim(set.id), slotOf(position, types), stampAt));
+  const merged = input.map((set, position) => buildSet(set, claims.claim(set.id), slotFor(position, set), stampAt));
   if (claims.removed().some((set) => set.coachComment)) throw new AppError(COMMENTED_REMOVED_MESSAGE, 400);
   return merged;
 };
+
+const mergeSets = (input: PatientSetInput[], stored: StoredWorkoutSet[], types: readonly SetType[], stampAt: string | null): StoredWorkoutSet[] =>
+  mergeSetList(input, stored, (position) => slotOf(position, types), stampAt);
 
 // The patient's new version of the day. Every comment of hers stays on the set or entry she wrote it on.
 const mergePatientExercises = (
@@ -143,5 +155,5 @@ const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
   })),
 });
 
-export { applyComments, mergePatientExercises, publicContent };
-export type { CommentInput, MergeContext, PatientExerciseInput };
+export { applyComments, createClaims, mergePatientExercises, mergeSetList, newEntryId, optional, publicContent, withText };
+export type { CommentInput, MergeContext, PatientExerciseInput, PatientSetInput, SlotFor };

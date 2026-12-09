@@ -1,6 +1,6 @@
 import type { SetType } from '@app/shared';
 import { describe, expect, it } from 'vitest';
-import { compareSet, summarizeWorkout, workoutTimes } from '../../src/services/workoutProgress';
+import { compareSet, summarizeAgainst, summarizeWorkout, workoutTimes } from '../../src/services/workoutProgress';
 import type { StoredWorkoutContent, StoredWorkoutSet } from '../../src/services/workoutLogCodec';
 
 const SQUAT = 'b'.repeat(24);
@@ -216,5 +216,54 @@ describe('workoutTimes and the duration', () => {
   it('ignores the time of a set that is not done', () => {
     const today = squat(at('2026-12-09T17:00:00.000Z', { done: false }), at('2026-12-09T17:20:00.000Z'));
     expect(workoutTimes(today).startedAt).toBe('2026-12-09T17:20:00.000Z');
+  });
+});
+
+describe('summarizeAgainst: the previous entry of each exercise comes from the caller', () => {
+  const entryOf = (content: StoredWorkoutContent, index = 0) => content.exercises[index]!;
+
+  it('compares each exercise with the entry the caller hands it, even when they come from different logs', () => {
+    const current = log([{ exerciseId: SQUAT, sets: [aSet({ weightKg: 50, reps: 8 })] }, { exerciseId: PRESS, sets: [aSet({ weightKg: 30, reps: 8 })] }]);
+    const olderSquat = squat(aSet({ weightKg: 40, reps: 8 }));
+    const olderPress = log([{ exerciseId: PRESS, sets: [aSet({ weightKg: 35, reps: 8 })] }]);
+    const { summary } = summarizeAgainst(current, [entryOf(olderSquat), entryOf(olderPress)], { previous: 640, comparable: 640 });
+    expect(summary.exercises.map((exercise) => exercise.result)).toEqual(['progressed', 'regressed']);
+    expect(summary.progressedCount).toBe(1);
+  });
+
+  it('leaves without a result an exercise the caller gives no previous entry for', () => {
+    const { summary } = summarizeAgainst(squat(aSet({ weightKg: 50, reps: 8 })), [undefined], { previous: null, comparable: null });
+    expect(summary.exercises[0]!.result).toBeNull();
+    expect(summary.exercises[0]!.sets[0]!.change).toBeNull();
+  });
+
+  it('takes the volumes it is given, rounded to 2 decimals, and null without a previous one', () => {
+    const current = squat(aSet({ weightKg: 10.005, reps: 3 }));
+    const both = summarizeAgainst(current, [undefined], { previous: 20, comparable: 30.456 }).summary;
+    expect(both.previousVolumeKg).toBe(20);
+    expect(both.volumeDiffKg).toBe(10.46);
+    const none = summarizeAgainst(current, [undefined], { previous: null, comparable: null }).summary;
+    expect(none.previousVolumeKg).toBeNull();
+    expect(none.volumeDiffKg).toBeNull();
+  });
+
+  it('still counts every done set of the day for the totals, and gives the times', () => {
+    const current = squat(
+      aSet({ weightKg: 10, reps: 10, doneAt: '2026-12-09T17:00:00.000Z' }),
+      aSet({ weightKg: 10, reps: 10, type: 'drop', doneAt: '2026-12-09T17:30:00.000Z' }),
+      aSet({ weightKg: 99, reps: 99, done: false }),
+    );
+    const result = summarizeAgainst(current, [undefined], { previous: null, comparable: null });
+    expect(result.summary).toMatchObject({ setCount: 2, volumeKg: 200, durationMinutes: 30 });
+    expect(result.startedAt).toBe('2026-12-09T17:00:00.000Z');
+    expect(result.finishedAt).toBe('2026-12-09T17:30:00.000Z');
+  });
+
+  it('is what summarizeWorkout does for a patient', () => {
+    const current = squat(aSet({ weightKg: 50, reps: 8 }));
+    const previous = squat(aSet({ weightKg: 40, reps: 8 }));
+    const viaPatient = summarizeWorkout(current, previous);
+    const viaCore = summarizeAgainst(current, [previous.exercises[0]], { previous: 320, comparable: 400 });
+    expect(viaCore).toEqual(viaPatient);
   });
 });

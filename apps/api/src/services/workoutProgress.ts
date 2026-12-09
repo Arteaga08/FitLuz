@@ -93,23 +93,27 @@ const workoutTimes = (content: StoredWorkoutContent): WorkoutTimes => {
 const minutesBetween = ({ startedAt, finishedAt }: WorkoutTimes): number | null =>
   startedAt === null || finishedAt === null ? null : Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / MS_PER_MINUTE);
 
-const summarizeWorkout = (
+// previous and comparable are the volumes that "volumeDiffKg" is the difference of: for a patient, the whole previous log
+// against the whole of today; for the owner, only the exercises that had a previous entry, on both sides. previous is
+// null when there is nothing to compare with.
+type Volumes = { previous: number | null; comparable: number | null };
+
+// previousEntries has one item per exercise of today's log, in the same order: the entry of that exercise to compare it
+// with, or undefined when there is none.
+const summarizeAgainst = (
   current: StoredWorkoutContent,
-  previous: StoredWorkoutContent | null,
+  previousEntries: readonly (StoredWorkoutExercise | undefined)[],
+  volumes: Volumes,
 ): WorkoutTimes & { summary: WorkoutSummary } => {
   const times = workoutTimes(current);
-  const exercises = current.exercises.map((exercise, index) =>
-    exerciseProgress(exercise, previous ? pairedEntry(previous.exercises, current.exercises, index) : undefined),
-  );
-  const previousVolumeKg = previous ? volumeOf(previous) : null;
-  const volumeKg = volumeOf(current);
+  const exercises = current.exercises.map((exercise, index) => exerciseProgress(exercise, previousEntries[index]));
   return {
     ...times,
     summary: {
       setCount: doneSets(current).length,
-      volumeKg,
-      previousVolumeKg,
-      volumeDiffKg: previousVolumeKg === null ? null : round2(volumeKg - previousVolumeKg),
+      volumeKg: volumeOf(current),
+      previousVolumeKg: volumes.previous,
+      volumeDiffKg: volumes.previous === null ? null : round2((volumes.comparable ?? 0) - volumes.previous),
       progressedCount: exercises.filter((exercise) => exercise.result === 'progressed').length,
       durationMinutes: minutesBetween(times),
       exercises,
@@ -117,5 +121,16 @@ const summarizeWorkout = (
   };
 };
 
-export { compareSet, summarizeWorkout, workoutTimes };
-export type { WorkoutTimes };
+// A patient's log is compared with the log right before it.
+const summarizeWorkout = (
+  current: StoredWorkoutContent,
+  previous: StoredWorkoutContent | null,
+): WorkoutTimes & { summary: WorkoutSummary } =>
+  summarizeAgainst(
+    current,
+    current.exercises.map((_, index) => (previous ? pairedEntry(previous.exercises, current.exercises, index) : undefined)),
+    { previous: previous ? volumeOf(previous) : null, comparable: volumeOf(current) },
+  );
+
+export { compareSet, pairedEntry, summarizeAgainst, summarizeWorkout, volumeOf, workoutTimes };
+export type { Volumes, WorkoutTimes };
