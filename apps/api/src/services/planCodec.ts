@@ -67,5 +67,5 @@ const createPlanCodec = ({ cipher, logger }: PlanCodecDeps) => {
 
 type PlanCodec = ReturnType<typeof createPlanCodec>;
 
-export { createPlanCodec };
+export { contentAad, createPlanCodec };
 export type { PlanCodec };

@@ -192,7 +192,7 @@ Las fotos las sube ella al crear el ejercicio: no hay banco de imágenes con lic
 
 ## Planes y plantillas (B5)
 
-Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`. El cuerpo admite hasta 64 kb en estas rutas.
+Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`. El cuerpo admite hasta 128 kb en estas rutas.
 
 | Método y ruta | Qué hace |
 |---|---|
@@ -206,6 +206,8 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`. El cuerpo a
 | `GET /diet-templates` · `POST` · `GET\|PATCH\|DELETE /:id` | Plantillas de dieta `{ name, days, notes }` |
 
 - **Cifrado:** rutina y dieta viven en un blob `content` cifrado; título, fechas y estado van en claro. Las respuestas nunca traen el blob.
+- **Series (B10c-1):** cada ejercicio lleva `series: [{ type, reps, load }]` (de 1 a 20; `type` es `warmup`, `working`, `failure` o `drop`, y si no se manda es `working`) y `rest` en segundos enteros de 0 a 600, o `null` si no se indica.
+- **Datos anteriores:** `pnpm --filter @app/api migrate-routine-sets` (en la imagen, `node dist/scripts/migrateRoutineSets.js`) convierte plantillas y planes guardados antes de B10c-1. Se corre una vez antes de levantar la versión nueva; repetirlo no cambia nada. Un descanso que no se puede leer con certeza queda en la nota del ejercicio. Si algo no se convierte, termina con error y se vuelve a correr.
 - **Snapshots:** el cliente solo manda `exerciseId`; el servidor guarda el nombre del ejercicio, de su categoría y de su equipo en cada ejercicio del plan.
 - **Un solo plan activo por paciente.** Un plan activo cuyo `endDate` ya pasó se marca `isExpired`, no se archiva solo. Un plan archivado no se edita (409), pero sí se duplica y se borra.
 - **Copia profunda:** crear o aplicar desde plantilla copia el contenido; editar o borrar la plantilla después no toca los planes, ni al revés. Lo mismo entre un plan y su duplicado.
