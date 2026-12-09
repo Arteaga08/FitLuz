@@ -2,7 +2,7 @@ import type { Logger } from '../config/logger';
 
 type AuditEntry = {
   actorId?: string;
-  actorType: 'user' | 'system';
+  actorType: 'user' | 'system' | 'patient';
   action: string;
   module: string;
   targetId?: string;

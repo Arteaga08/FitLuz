@@ -1,3 +1,5 @@
+import type { PortalSummaryMetricKey } from '@app/shared';
+
 // Patient access to the workout log. Fixed by design: changing these is a security decision, not a deploy knob.
 const PORTAL_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PORTAL_INVITATION_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
@@ -17,6 +19,19 @@ const PORTAL_REFRESH_COOKIE = 'portal_refresh';
 const PORTAL_DEVICE_COOKIE = 'portal_device';
 const PORTAL_COOKIE_PATH = '/api/v1/portal';
 
+// "Mi resumen", in the order the screen shows them.
+const PORTAL_SUMMARY_METRICS: readonly PortalSummaryMetricKey[] = [
+  'weightKg',
+  'bodyFatPct',
+  'visceralFat',
+  'bmi',
+  'musclePct',
+  'basalMetabolismKcal',
+  'waistCm',
+  'abdomenCm',
+  'hipCm',
+];
+
 export {
   PORTAL_ACCESS_COOKIE,
   PORTAL_ACCESS_MAX_MS,
@@ -29,4 +44,5 @@ export {
   PORTAL_RATE_LIMIT,
   PORTAL_REFRESH_COOKIE,
   PORTAL_REFRESH_TTL_MS,
+  PORTAL_SUMMARY_METRICS,
 };

@@ -4,7 +4,7 @@ import { makeAppendOnly } from '../utils/appendOnly';
 const auditLogSchema = new Schema(
   {
     actorId: { type: Schema.Types.ObjectId },
-    actorType: { type: String, enum: ['user', 'system'], required: true },
+    actorType: { type: String, enum: ['user', 'system', 'patient'], required: true },
     action: { type: String, required: true, trim: true, maxlength: 100 },
     module: { type: String, required: true, trim: true, maxlength: 50 },
     targetId: { type: String, trim: true, maxlength: 100 },
