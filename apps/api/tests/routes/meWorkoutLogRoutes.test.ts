@@ -336,6 +336,11 @@ describe('progress against the last time she did the same exercise', () => {
     const read = await list(app, owner, `?from=${TODAY}&to=${TODAY}`);
     const byTitle = Object.fromEntries(read.body.data.map((log: { sessionTitle: string; summary: { exercises: { result: string | null }[] } }) => [log.sessionTitle, log.summary.exercises[0]!.result]));
     expect(byTitle).toEqual({ Pierna: null, Brazo: 'progressed' });
+    // Read on its own, the evening log has to find the morning one in the database.
+    const alone = await request(app).get(`${ME}/workout-logs/${evening.body.data.id}`).set('Cookie', owner);
+    expect(alone.body.data.summary.exercises[0].result).toBe('progressed');
+    const first = await request(app).get(`${ME}/workout-logs/${morning.body.data.id}`).set('Cookie', owner);
+    expect(first.body.data.summary.exercises[0].result).toBeNull();
   });
 
   it('pairs the second time of an exercise in a session with the second time of the last session', async () => {

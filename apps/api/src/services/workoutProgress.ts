@@ -142,7 +142,11 @@ const summarizeOwnerWorkout = (
   current: StoredOwnerContent,
   previousEntries: readonly (StoredWorkoutExercise | undefined)[],
 ): WorkoutTimes & { summary: WorkoutSummary } => {
-  const entries = current.exercises.map((exercise, index) => (exercise.extra ? undefined : previousEntries[index]));
+  // An entry with no set done is not a time she did the exercise (it can happen when it is twice in a session).
+  const entries = current.exercises.map((exercise, index) => {
+    const previous = exercise.extra ? undefined : previousEntries[index];
+    return previous?.sets.some((set) => set.done) ? previous : undefined;
+  });
   const compared = current.exercises.filter((_, index) => entries[index] !== undefined);
   const found = entries.filter((entry): entry is StoredWorkoutExercise => entry !== undefined);
   return summarizeAgainst(current, entries, {

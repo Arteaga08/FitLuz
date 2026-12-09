@@ -306,6 +306,18 @@ describe('summarizeOwnerWorkout: each exercise against the last time she did tha
     expect(summary.setCount).toBe(2);
   });
 
+  it('does not count as a previous time an entry where she did no set', () => {
+    // Press twice in the routine: last time only the second one was done.
+    const today = session(entry(PRESS, [aSet({ weightKg: 40, reps: 10 })]), entry(PRESS, [aSet({ weightKg: 40, reps: 10 })]));
+    const { summary } = summarizeOwnerWorkout(today, [
+      before(PRESS, aSet({ weightKg: 40, reps: 10, done: false })),
+      before(PRESS, aSet({ weightKg: 40, reps: 10 })),
+    ]);
+    expect(summary.exercises.map((exercise) => exercise.result)).toEqual([null, 'same']);
+    expect(summary.previousVolumeKg).toBe(400);
+    expect(summary.volumeDiffKg).toBe(0);
+  });
+
   it('has no previous volume and no difference when nothing found its previous entry', () => {
     const today = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]));
     const { summary } = summarizeOwnerWorkout(today, [undefined]);
