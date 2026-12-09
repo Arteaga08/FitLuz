@@ -1,4 +1,5 @@
 import type { ExerciseProgress, ExerciseResult, PreviousSet, SetChange, SetProgress, WorkoutSummary } from '@app/shared';
+import type { StoredOwnerContent } from './ownerWorkoutLogCodec';
 import type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet } from './workoutLogCodec';
 
 // Everything here is computed on every read from the logs themselves; none of it is stored. The same functions serve
@@ -72,13 +73,15 @@ const exerciseProgress = (
 };
 
 // Reps times kilos of every set she did, whatever its type. A missing number counts as 0.
-const volumeOf = (content: StoredWorkoutContent): number =>
+const volumeOfExercises = (exercises: readonly StoredWorkoutExercise[]): number =>
   round2(
-    content.exercises.reduce(
+    exercises.reduce(
       (total, exercise) => total + exercise.sets.reduce((sum, set) => sum + (set.done ? (set.reps ?? 0) * (set.weightKg ?? 0) : 0), 0),
       0,
     ),
   );
+
+const volumeOf = (content: StoredWorkoutContent): number => volumeOfExercises(content.exercises);
 
 const doneSets = (content: StoredWorkoutContent): StoredWorkoutSet[] => content.exercises.flatMap((exercise) => exercise.sets).filter((set) => set.done);
 
@@ -132,5 +135,21 @@ const summarizeWorkout = (
     { previous: previous ? volumeOf(previous) : null, comparable: volumeOf(current) },
   );
 
-export { compareSet, pairedEntry, summarizeAgainst, summarizeWorkout, volumeOf, workoutTimes };
+// The owner's session: each exercise is compared with the last time she did that same exercise, wherever it was, so
+// previousEntries (one per exercise of today, in order) comes from several logs. An extra exercise has no previous time:
+// it is not compared, and it is left out of the volume difference, which only counts the exercises that were compared.
+const summarizeOwnerWorkout = (
+  current: StoredOwnerContent,
+  previousEntries: readonly (StoredWorkoutExercise | undefined)[],
+): WorkoutTimes & { summary: WorkoutSummary } => {
+  const entries = current.exercises.map((exercise, index) => (exercise.extra ? undefined : previousEntries[index]));
+  const compared = current.exercises.filter((_, index) => entries[index] !== undefined);
+  const found = entries.filter((entry): entry is StoredWorkoutExercise => entry !== undefined);
+  return summarizeAgainst(current, entries, {
+    previous: found.length === 0 ? null : volumeOfExercises(found),
+    comparable: volumeOfExercises(compared),
+  });
+};
+
+export { compareSet, pairedEntry, summarizeAgainst, summarizeOwnerWorkout, summarizeWorkout, volumeOf, workoutTimes };
 export type { Volumes, WorkoutTimes };
