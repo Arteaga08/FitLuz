@@ -51,6 +51,7 @@ import { createTagRouter } from './tagRoutes';
 import { createTelegramRouter } from './telegramRoutes';
 import { createTemplateRouter } from './templateRoutes';
 import { createWorkoutLogRouter } from './workoutLogRoutes';
+import { createPortalSummaryService } from '../services/portalSummaryService';
 
 type ApiRouterDeps = {
   env: Env;
@@ -122,7 +123,15 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   router.use('/public', createPublicRouter({ consentService, env }));
   router.use(
     '/portal',
-    createPortalRouter({ portalAuthService, portalRoutineService, portalPlanService, planPdfService, workoutLogService, env }),
+    createPortalRouter({
+      portalAuthService,
+      portalRoutineService,
+      portalPlanService,
+      planPdfService,
+      portalSummaryService: createPortalSummaryService({ measurements: measurementService, workouts: workoutLogService }),
+      workoutLogService,
+      env,
+    }),
   );
   router.use('/me', createMeRouter({ ownerRoutineService, ownerWorkoutLogService, protect }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
