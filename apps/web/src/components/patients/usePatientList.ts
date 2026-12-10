@@ -3,17 +3,10 @@
 import type { PatientStatus } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { patientsApi } from '@/lib/api/patients';
+import { useLastLoaded } from '@/lib/api/useLastLoaded';
 import { useResource } from '@/lib/api/useResource';
 
 const SEARCH_DELAY_MS = 300;
-
-// What was last on screen stays while another filter loads, so the page does not jump. A failure drops it.
-const useLastLoaded = <T>(data: T | undefined, error?: string) => {
-  const [last, setLast] = useState(data);
-  const shown = data ?? (error ? undefined : last);
-  if (shown !== last) setLast(shown);
-  return shown;
-};
 
 const usePatientList = (revision: number) => {
   const [search, setSearch] = useState('');

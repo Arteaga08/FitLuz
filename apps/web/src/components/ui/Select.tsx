@@ -9,6 +9,7 @@ type SelectProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string | undefined;
+  hideLabel?: boolean;
 };
 
 const Select = ({ value, onChange, ...props }: SelectProps) => (

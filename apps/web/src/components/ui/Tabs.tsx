@@ -12,6 +12,7 @@ type TabsProps<T extends string> = {
   children: ReactNode;
 };
 
+// Many tabs spread over a phone's width; two would end up at opposite edges.
 const Tabs = <T extends string>({ label, tabs, value, onChange, children }: TabsProps<T>) => {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ const Tabs = <T extends string>({ label, tabs, value, onChange, children }: Tabs
 
   return (
     <>
-      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex justify-between overflow-x-auto border-b border-border sm:justify-start sm:gap-1">
+      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex overflow-x-auto border-b border-border sm:justify-start sm:gap-1 ${tabs.length > 2 ? 'justify-between' : 'gap-4'}`}>
         {tabs.map((tab) => (
           <button
             key={tab.id}

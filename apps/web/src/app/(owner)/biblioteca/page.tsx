@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import { LibraryView } from '@/components/library/LibraryView';
 import { ownerSections } from '@/components/shell/sections';
-import { EmptyState } from '@/components/ui/EmptyState';
 
-const section = ownerSections.library;
-const metadata: Metadata = { title: section.title };
+const metadata: Metadata = { title: ownerSections.library.title };
 
-const LibraryPage = () => <EmptyState icon={section.icon} text={section.empty} />;
+const LibraryPage = () => <LibraryView />;
 
 export { metadata };
 export default LibraryPage;
