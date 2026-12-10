@@ -86,7 +86,7 @@ components:
 
 # Design System: Ultravioleta
 
-Los valores listos para CSS están en `docs/design/tokens.css`. Referencia visual: https://claude.ai/artifact/JQv282UruCSeUgBZ51SNAe (tablero "Ultravioleta"). Las demás rutas oscuras siguen ahí hasta que la dueña confirme.
+Los valores listos para CSS están en `docs/design/tokens.css`. Referencia visual: https://claude.ai/artifact/JQv282UruCSeUgBZ51SNAe (tablero "Ultravioleta"). La dueña confirmó Ultravioleta como tema por defecto; en Ajustes (F6) podrá elegir Carmín, Tiza o Pulso. El tablero conserva todas las rutas.
 
 ## 1. Overview
 

@@ -6,9 +6,11 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "pnpm --filter @app/shared build && pnpm --filter @app/api build",
+    "dev": "pnpm --filter @app/shared build && pnpm --parallel --filter @app/api --filter @app/web dev",
+    "build": "pnpm --filter @app/shared build && pnpm --filter @app/api build && pnpm --filter @app/web build",
     "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck",
     "test": "pnpm --filter @app/shared build && pnpm -r test",
+    "lint": "pnpm -r lint",
     "audit:prod": "pnpm audit --prod"
   },
   "devDependencies": {

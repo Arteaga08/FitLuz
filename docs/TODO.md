@@ -69,9 +69,14 @@
 ## Libreta de entrenamiento (B10 / F7)
 - [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
 - [ ] Etapa 2: videos en Cloudflare R2; revisar precios antes de construir.
-- [ ] F7: la página de invitación necesita `Referrer-Policy: no-referrer` (el token va en la URL).
+- [x] La página de invitación manda `Referrer-Policy: no-referrer` (F0).
 - [ ] F7: probar en iPhone que el celular siga reconocido: Safari y la app instalada no comparten cookies, así que el enlace se abre en uno y no sirve en el otro.
 - [ ] F7: mostrarle a ella el acceso `ended` con su motivo (`endReason`) y el botón para invitar de nuevo.
 - [ ] F7: ante un `409` de la libreta, recargar el registro sin perder lo que se estaba escribiendo.
 - [ ] F7: al corregir un registro, devolver el `id` de cada ejercicio y serie; sin él, uno ya comentado responde `400`.
 - [ ] F7: mostrar `note` y `coachComment` como texto, nunca como HTML.
+
+## Web (revisión F0)
+- [ ] P1: la API ve la IP del servidor de Next, no la del visitante (el reenvío no agrega `X-Forwarded-For`). Definir el proxy de enfrente y `TRUST_PROXY_HOPS`, reenviar `x-forwarded-for` en `ownerSession.ts` y confirmarlo con los logs. Si no, 5 PIN fallidos de cualquiera bloquean a todos 15 minutos.
+- [ ] P1: probar en el dominio real el login y el PIN. Con `CLIENT_URL` distinto del dominio (por ejemplo, con y sin `www`), el paciente leería que su acceso venció.
+- [ ] P1: si `API_ORIGIN` al correr no es el mismo con el que se compiló, el panel puede quedarse en el esqueleto.

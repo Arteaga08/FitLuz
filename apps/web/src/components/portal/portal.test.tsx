@@ -1,0 +1,293 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { failure, success } from '@/test/apiResponses';
+import { router } from '@/test/navigation';
+import { CreatePinForm } from './CreatePinForm';
+import { PatientGuard } from './PatientGuard';
+import { PinLoginForm } from './PinLoginForm';
+
+vi.mock('next/navigation', async () => {
+  const { router } = await import('@/test/navigation');
+  return { useRouter: () => router };
+});
+
+const fetchMock = vi.fn<typeof fetch>();
+const calledPaths = () => fetchMock.mock.calls.map(([url]) => String(url));
+
+beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const pinGroup = (name = 'PIN') => screen.getByRole('group', { name });
+const boxes = (name = 'PIN') => within(pinGroup(name)).getAllByLabelText(/^Número/) as HTMLInputElement[];
+const typed = (name = 'PIN') => boxes(name).map((box) => box.value).join('');
+// Typing starts on the first box and moves on by itself.
+const typePin = (user: ReturnType<typeof userEvent.setup>, digits: string, name = 'PIN') =>
+  user.type(boxes(name)[0]!, digits);
+
+describe('PinField', () => {
+  const renderField = () => {
+    render(<PinLoginForm />);
+    return userEvent.setup();
+  };
+
+  it('has six hidden boxes that ask the phone for the number pad', () => {
+    renderField();
+
+    expect(boxes()).toHaveLength(6);
+    for (const box of boxes()) {
+      expect(box).toHaveAttribute('type', 'password');
+      expect(box).toHaveAttribute('inputmode', 'numeric');
+      expect(box).toHaveAttribute('pattern', '[0-9]*');
+    }
+  });
+
+  it('takes only 6 digits, one per box', async () => {
+    const user = renderField();
+
+    await typePin(user, 'a48-29 15999');
+
+    expect(typed()).toBe('482915');
+    expect(boxes()[5]).toHaveFocus();
+  });
+
+  it('goes back and erases with Backspace', async () => {
+    const user = renderField();
+    await typePin(user, '482');
+
+    await user.keyboard('{Backspace}');
+
+    expect(typed()).toBe('48');
+    expect(boxes()[2]).toHaveFocus();
+  });
+
+  it('replaces the digit of a box', async () => {
+    const user = renderField();
+    await typePin(user, '482915');
+
+    await user.click(boxes()[1]!);
+    await user.keyboard('7');
+
+    expect(typed()).toBe('472915');
+    expect(boxes()[2]).toHaveFocus();
+  });
+
+  // Typing the digit that is already there must still move on.
+  it('can be typed again over a filled PIN', async () => {
+    const user = renderField();
+    await typePin(user, '482916');
+
+    await user.click(boxes()[0]!);
+    await user.keyboard('482915');
+
+    expect(typed()).toBe('482915');
+  });
+
+  it('spreads a pasted PIN over the boxes', async () => {
+    const user = renderField();
+
+    await user.click(boxes()[0]!);
+    await user.paste('482 915');
+
+    expect(typed()).toBe('482915');
+  });
+});
+
+describe('PinLoginForm', () => {
+  const submitPin = async (pin: string) => {
+    const user = userEvent.setup();
+    render(<PinLoginForm />);
+    if (pin) await typePin(user, pin);
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  };
+
+  it('never sends the PIN in the address', () => {
+    const { container } = render(<PinLoginForm />);
+
+    expect(container.querySelector('form')).toHaveAttribute('method', 'post');
+  });
+
+  it.each([
+    ['', 'Escribe tu PIN.'],
+    ['123', 'El PIN tiene 6 números.'],
+  ])('does not send "%s"', async (pin, message) => {
+    await submitPin(pin);
+
+    expect(pinGroup()).toHaveAccessibleDescription(message);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the notebook', async () => {
+    fetchMock.mockResolvedValueOnce(success());
+
+    await submitPin('482915');
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mi-libreta'));
+    expect(calledPaths()).toEqual(['/api/v1/portal/login']);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe('{"pin":"482915"}');
+  });
+
+  it.each([
+    [401, 'Ese PIN no es correcto.', 'Ese PIN no es correcto.'],
+    [403, 'x', 'Pídele a tu nutrióloga un enlace nuevo.'],
+    [423, 'x', 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.'],
+  ])('explains a %i next to the field', async (status, fromApi, shown) => {
+    fetchMock.mockResolvedValueOnce(failure(status, fromApi));
+
+    await submitPin('482915');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+    expect(calledPaths()).toEqual(['/api/v1/portal/login']);
+  });
+});
+
+describe('PinLoginForm failures that are not about the PIN', () => {
+  it.each([
+    [429, 'Demasiados intentos fallidos. Espera 15 minutos.', 'Demasiados intentos fallidos.'],
+    [500, 'boom', 'Algo salió mal de nuestro lado.'],
+  ])('shows a %i without marking the field', async (status, fromApi, shown) => {
+    fetchMock.mockResolvedValueOnce(failure(status, fromApi));
+    const user = userEvent.setup();
+    render(<PinLoginForm />);
+
+    await typePin(user, '482915');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+    expect(boxes()[0]).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('CreatePinForm', () => {
+  const token = 'a'.repeat(64);
+
+  const submitPins = async (pin: string, confirmation: string) => {
+    const user = userEvent.setup();
+    render(<CreatePinForm token={token} />);
+    if (pin) await typePin(user, pin);
+    if (confirmation) await typePin(user, confirmation, 'Repite tu PIN');
+    await user.click(screen.getByRole('button', { name: 'Crear PIN' }));
+  };
+
+  it('does not send two different PINs', async () => {
+    await submitPins('482915', '482916');
+
+    expect(pinGroup('Repite tu PIN')).toHaveAccessibleDescription('Los PIN no coinciden.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not send a short PIN', async () => {
+    await submitPins('48', '48');
+
+    expect(pinGroup()).toHaveAccessibleDescription('El PIN tiene 6 números.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('creates the PIN with the link and opens the notebook', async () => {
+    fetchMock.mockResolvedValueOnce(success());
+
+    await submitPins('482915', '482915');
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mi-libreta'));
+    expect(calledPaths()).toEqual([`/api/v1/portal/invitations/${token}/accept`]);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe('{"pin":"482915"}');
+  });
+
+  it('asks for a harder PIN without spending the link', async () => {
+    fetchMock.mockResolvedValueOnce(failure(400, 'x'));
+
+    await submitPins('123456', '123456');
+
+    await waitFor(() =>
+      expect(pinGroup()).toHaveAccessibleDescription('Evita secuencias y números repetidos.'),
+    );
+    expect(screen.getByRole('button', { name: 'Crear PIN' })).toBeEnabled();
+  });
+
+  it('explains a link that no longer works and offers the way in', async () => {
+    fetchMock.mockResolvedValueOnce(failure(404, 'x'));
+
+    await submitPins('482915', '482915');
+
+    expect(await screen.findByRole('heading', { name: 'Este enlace ya no sirve' })).toBeInTheDocument();
+    expect(screen.getByText('Pídele a tu nutrióloga un enlace nuevo.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ya tengo mi PIN' })).toHaveAttribute('href', '/mi-libreta/entrar');
+  });
+});
+
+describe('PatientGuard', () => {
+  const me = { firstName: 'Ana', accessExpiresAt: '2027-01-01T00:00:00.000Z' };
+  const renderGuard = () =>
+    render(
+      <StrictMode>
+        <PatientGuard dock={<nav>dock</nav>}>
+          <p>rutina</p>
+        </PatientGuard>
+      </StrictMode>,
+    );
+
+  it('shows a skeleton, then the page', async () => {
+    fetchMock.mockImplementation(async () => success(me));
+
+    renderGuard();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+    expect(screen.queryByText('rutina')).not.toBeInTheDocument();
+    expect(await screen.findByText('rutina')).toBeInTheDocument();
+  });
+
+  it('renews an expired session once', async () => {
+    let renewed = false;
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).endsWith('/portal/refresh')) {
+        renewed = true;
+        return success();
+      }
+      return renewed ? success(me) : failure(401, 'x');
+    });
+
+    renderGuard();
+
+    expect(await screen.findByText('rutina')).toBeInTheDocument();
+    expect(calledPaths().filter((path) => path.endsWith('/portal/refresh'))).toHaveLength(1);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('asks for the PIN when the session is over', async () => {
+    fetchMock.mockImplementation(async () => failure(401, 'x'));
+
+    renderGuard();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mi-libreta/entrar'));
+    expect(screen.queryByText('rutina')).not.toBeInTheDocument();
+  });
+
+  it('says that only a new link helps when the access ended', async () => {
+    fetchMock.mockImplementation(async () => failure(403, 'x'));
+
+    renderGuard();
+
+    expect(await screen.findByRole('heading', { name: 'Tu acceso venció' })).toBeInTheDocument();
+    expect(screen.queryByText('dock')).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('does not send the patient away over a server failure', async () => {
+    let broken = true;
+    fetchMock.mockImplementation(async () => (broken ? failure(500, 'boom') : success(me)));
+
+    renderGuard();
+    const retry = await screen.findByRole('button', { name: 'Intentar de nuevo' });
+    broken = false;
+    await userEvent.click(retry);
+
+    expect(await screen.findByText('rutina')).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});

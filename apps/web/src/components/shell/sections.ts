@@ -1,0 +1,38 @@
+import {
+  BarbellIcon,
+  BooksIcon,
+  CalendarBlankIcon,
+  ClockCounterClockwiseIcon,
+  ForkKnifeIcon,
+  HouseIcon,
+  UserIcon,
+  UsersIcon,
+} from '@phosphor-icons/react/ssr';
+import type { Icon } from '@phosphor-icons/react';
+import { messages } from '@/lib/messages/es-MX';
+
+type Section = { href: string; label: string; title: string; empty: string; icon: Icon };
+
+const owner = messages.owner.sections;
+const patient = messages.patient.sections;
+
+const ownerSections = {
+  home: { href: '/inicio', icon: HouseIcon, ...owner.home },
+  patients: { href: '/pacientes', icon: UsersIcon, ...owner.patients },
+  calendar: { href: '/agenda', icon: CalendarBlankIcon, ...owner.calendar },
+  log: { href: '/libreta', icon: BarbellIcon, ...owner.log },
+  library: { href: '/biblioteca', icon: BooksIcon, ...owner.library },
+} satisfies Record<string, Section>;
+
+const patientSections = {
+  today: { href: '/mi-libreta', icon: BarbellIcon, ...patient.today },
+  week: { href: '/mi-libreta/semana', icon: CalendarBlankIcon, ...patient.week },
+  history: { href: '/mi-libreta/historial', icon: ClockCounterClockwiseIcon, ...patient.history },
+  plan: { href: '/mi-libreta/plan', icon: ForkKnifeIcon, ...patient.plan },
+  summary: { href: '/mi-libreta/resumen', icon: UserIcon, ...patient.summary },
+} satisfies Record<string, Section>;
+
+const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+export { isCurrent, ownerSections, patientSections };
+export type { Section };

@@ -1,6 +1,6 @@
 # Sistema de gestión para nutrióloga
 
-CRM web de una sola usuaria para llevar expedientes, seguimiento, planes de rutina y dieta, agenda y cobros de pacientes que se atienden a distancia. Los pacientes no tienen acceso al sistema. Se entrega como un despliegue por cliente (no es SaaS): ver la sección *Producto vendible* de la spec.
+CRM web de una sola usuaria para llevar expedientes, seguimiento, planes de rutina y dieta, agenda y cobros de pacientes que se atienden a distancia. Los pacientes solo entran a su libreta de entrenamiento, con invitación y PIN. Se entrega como un despliegue por cliente (no es SaaS): ver la sección *Producto vendible* de la spec.
 
 Diseño completo: [docs/superpowers/specs/2026-12-03-fitluz-crm-design.md](docs/superpowers/specs/2026-12-03-fitluz-crm-design.md). Pendientes: [docs/TODO.md](docs/TODO.md).
 
@@ -8,11 +8,10 @@ Diseño completo: [docs/superpowers/specs/2026-12-03-fitluz-crm-design.md](docs/
 
 ```
 apps/api         API Express 5 + TypeScript estricto (capas routes/controllers/services/models/validators/middlewares)
+apps/web         Web en Next.js 16 (App Router) + Tailwind v4: el panel de ella y la libreta del paciente
 packages/shared  Contrato de tipos compartido (@app/shared)
 docs             Spec, planes por hito y pendientes
 ```
-
-`apps/web` (Next.js) se agrega en la fase de frontend.
 
 ## Requisitos
 
@@ -24,14 +23,27 @@ docs             Spec, planes por hito y pendientes
 ```bash
 pnpm install
 cp apps/api/.env.development.example apps/api/.env.development.local
-# Edita el archivo: genera los secretos con `openssl rand -base64 48`
-pnpm --filter @app/shared build
-pnpm --filter @app/api dev
+# Edita el archivo: genera los secretos con `openssl rand -base64 48` y pon CLIENT_URL=http://localhost:3100
+pnpm --filter @app/api create-admin   # lee ADMIN_EMAIL y ADMIN_PASSWORD
+pnpm dev                              # API en el 4000 y web en el 3100
 ```
+
+- Abre la web en `http://localhost:3100`. Con `127.0.0.1`, Next bloquea sus scripts en desarrollo y nada responde.
+- `CLIENT_URL` debe ser el mismo origen de la web: si no coincide, la API rechaza los envíos.
+- La web llama a la API desde su propio origen (`/api/v1/*` se reenvía a `API_ORIGIN`), así que las cookies
+  `SameSite=strict` funcionan sin CORS.
+- Entradas: ella en `/entrar`; el paciente en `/mi-libreta/entrar` y, la primera vez, con su enlace
+  `/mi-libreta/invitacion/:token`.
 
 Verificación: `GET http://localhost:4000/api/v1/health` (vivo) y `/api/v1/health/ready` (base conectada).
 
-Scripts útiles desde la raíz: `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm audit:prod`.
+Scripts útiles desde la raíz: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm audit:prod`.
+
+## Variables de entorno (`apps/web`)
+
+| Variable | Requerida | Descripción |
+|---|---|---|
+| `API_ORIGIN` | **sí en producción** | Dónde está la API (en desarrollo, `http://127.0.0.1:4000`). Se usa al compilar (reenvío) y al correr (páginas del servidor). Solo del servidor, nunca `NEXT_PUBLIC_*` |
 
 ## Variables de entorno (`apps/api`)
 
