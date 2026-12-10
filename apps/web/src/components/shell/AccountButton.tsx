@@ -1,15 +1,17 @@
 'use client';
 
-import { CaretRightIcon, GearIcon, ShieldCheckIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon, GearIcon, ShieldCheckIcon, UserIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { messages } from '@/lib/messages/es-MX';
+import { SignOutButton } from './SignOutButton';
 
 const { account } = messages.owner;
 const row = 'flex w-full items-center gap-3.5 border-t border-border py-3.5';
 
-// The clinic name, the email and "Salir" are wired to the API with the owner's sign-in.
-const AccountButton = () => {
+type Account = { clinicName: string; email: string };
+
+const AccountButton = ({ account: { clinicName, email } }: { account: Account }) => {
   const [open, setOpen] = useState(false);
 
   return (
@@ -26,10 +28,11 @@ const AccountButton = () => {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title={account.title}
+        title={clinicName || account.title}
         className="mt-[72px] mr-[max(12px,calc((100vw-1200px)/2+24px))] mb-auto ml-auto !w-[min(340px,calc(100vw-24px))]"
       >
-        <p className={`${row} border-t-0`}>
+        <p className="pb-3 break-all text-muted">{email}</p>
+        <p className={row}>
           <ShieldCheckIcon weight="bold" size={20} aria-hidden="true" className="shrink-0 text-success" />
           <span className="text-[0.8125rem] font-semibold">{account.twoFactor}</span>
         </p>
@@ -41,14 +44,7 @@ const AccountButton = () => {
         </button>
         <p className={`${row} text-[0.8125rem] text-muted`}>{account.password}</p>
         <div className={row}>
-          <button
-            type="button"
-            disabled
-            className="flex h-11 items-center gap-2 rounded-control border-[1.5px] border-border px-4 text-sm font-semibold"
-          >
-            <SignOutIcon weight="bold" size={18} aria-hidden="true" />
-            {account.signOut}
-          </button>
+          <SignOutButton />
         </div>
       </Dialog>
     </>
@@ -56,3 +52,4 @@ const AccountButton = () => {
 };
 
 export { AccountButton };
+export type { Account };

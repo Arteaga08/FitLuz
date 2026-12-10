@@ -4,11 +4,11 @@ import { usePathname } from 'next/navigation';
 import { formatDayTitle, formatMonthTitle } from '@/lib/dates/format';
 import { useToday } from '@/lib/dates/useToday';
 import { messages } from '@/lib/messages/es-MX';
-import { AccountButton } from './AccountButton';
+import { AccountButton, type Account } from './AccountButton';
 import { Logo } from './Logo';
 import { isCurrent, ownerSections } from './sections';
 
-const OwnerHeader = () => {
+const OwnerHeader = ({ account }: { account: Account }) => {
   const pathname = usePathname();
   const day = useToday(formatDayTitle);
   const month = useToday(formatMonthTitle);
@@ -34,7 +34,7 @@ const OwnerHeader = () => {
         )}
       </div>
       <span className="flex-1" />
-      <AccountButton />
+      <AccountButton account={account} />
     </header>
   );
 };

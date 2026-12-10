@@ -1,13 +1,20 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { failure, success } from '@/test/apiResponses';
+import { router } from '@/test/navigation';
 import { AccountButton } from './AccountButton';
 import { OwnerDock } from './OwnerDock';
 import { OwnerHeader } from './OwnerHeader';
 import { PatientDock } from './PatientDock';
 
 const navigation = vi.hoisted(() => ({ pathname: '/inicio' }));
-vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
+vi.mock('next/navigation', async () => {
+  const { router } = await import('@/test/navigation');
+  return { usePathname: () => navigation.pathname, useRouter: () => router };
+});
+
+const account = { clinicName: 'Consultorio Prueba', email: 'luz@consultorio.mx' };
 
 const currentLinks = () =>
   screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
@@ -65,24 +72,59 @@ describe('owner shell', () => {
 
   it('titles the Libreta section "Tu libreta" without a subtitle', () => {
     navigation.pathname = '/libreta';
-    render(<OwnerHeader />);
+    render(<OwnerHeader account={account} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tu libreta' })).toBeInTheDocument();
     expect(screen.queryByTestId('section-subtitle')).not.toBeInTheDocument();
   });
 
-  it('opens the account panel', async () => {
+  const openAccount = async (data = account) => {
     const user = userEvent.setup();
-    render(<AccountButton />);
-
+    render(<AccountButton account={data} />);
     await user.click(screen.getByRole('button', { name: 'Tu cuenta' }));
-    const panel = within(screen.getByRole('dialog', { name: 'Tu consultorio' }));
+    return user;
+  };
 
+  it('opens the account panel with her clinic and email', async () => {
+    const user = await openAccount();
+    const panel = within(screen.getByRole('dialog', { name: 'Consultorio Prueba' }));
+
+    expect(panel.getByText('luz@consultorio.mx')).toBeInTheDocument();
     expect(panel.getByText('Verificación en dos pasos: activada')).toBeInTheDocument();
     expect(panel.getByText('Para cambiar tu contraseña, escríbele a soporte.')).toBeInTheDocument();
 
     await user.click(panel.getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('has a title while the clinic has no name', async () => {
+    await openAccount({ ...account, clinicName: '' });
+
+    expect(screen.getByRole('dialog', { name: 'Tu consultorio' })).toBeInTheDocument();
+  });
+
+  it('signs out and goes to the login', async () => {
+    const fetchMock = vi.fn(async () => success());
+    vi.stubGlobal('fetch', fetchMock);
+    const user = await openAccount();
+
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/entrar'));
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/logout', expect.objectContaining({ method: 'POST' }));
+    vi.unstubAllGlobals();
+  });
+
+  it('says so when it cannot sign out, and stays', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => failure(500, 'boom')));
+    router.replace.mockClear();
+    const user = await openAccount();
+
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cerrar tu sesión. Intenta de nuevo.');
+    expect(router.replace).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 

@@ -1,15 +1,12 @@
-import type { ReactNode } from 'react';
-import { OwnerDock } from '@/components/shell/OwnerDock';
-import { OwnerHeader } from '@/components/shell/OwnerHeader';
+import { Suspense, type ReactNode } from 'react';
+import { OwnerShell } from '@/components/shell/OwnerShell';
+import { OwnerShellSkeleton } from '@/components/shell/OwnerShellSkeleton';
 
+// The session is awaited inside Suspense: a loading.tsx would not cover the layout's own wait.
 const OwnerLayout = ({ children }: { children: ReactNode }) => (
-  <>
-    <OwnerHeader />
-    <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
-      {children}
-    </main>
-    <OwnerDock />
-  </>
+  <Suspense fallback={<OwnerShellSkeleton />}>
+    <OwnerShell>{children}</OwnerShell>
+  </Suspense>
 );
 
 export default OwnerLayout;

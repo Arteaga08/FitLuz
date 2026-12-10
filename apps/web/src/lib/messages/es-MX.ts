@@ -10,6 +10,49 @@ const messages = {
     close: 'Cerrar',
     soon: 'Pronto',
     sections: 'Secciones',
+    loading: 'Cargando',
+    dismiss: 'Quitar aviso',
+  },
+  errors: {
+    generic: 'Algo salió mal de nuestro lado. Intenta de nuevo.',
+    offline: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
+  },
+  errorPages: {
+    errorTitle: 'Algo salió mal',
+    errorText: 'No pudimos mostrar esta pantalla. Intenta de nuevo en un momento.',
+    retry: 'Intentar de nuevo',
+    notFoundTitle: 'No encontramos esa página',
+    notFoundText: 'Puede que el enlace esté mal escrito o que ya no exista.',
+    home: 'Ir al inicio',
+  },
+  auth: {
+    back: 'Volver a entrar',
+    login: {
+      title: 'Entrar',
+      email: 'Correo',
+      password: 'Contraseña',
+      submit: 'Entrar',
+      submitting: 'Entrando',
+      invalid: 'Correo o contraseña inválidos.',
+    },
+    code: {
+      title: 'Verificación en dos pasos',
+      text: 'Escribe el código de 6 números que muestra tu app de autenticación.',
+      label: 'Código',
+      submit: 'Confirmar',
+      submitting: 'Confirmando',
+      missing: 'Escribe el código de tu app.',
+      incomplete: 'El código tiene 6 números.',
+    },
+    setup: {
+      title: 'Protege tu cuenta',
+      text: 'Escanea este código con tu app de autenticación (por ejemplo, Google Authenticator) y escribe los 6 números que te muestre.',
+      qrAlt: 'Código QR para tu app de autenticación',
+      manual: 'Si no puedes escanearlo, escribe esta clave en tu app:',
+      loading: 'Preparando tu código',
+      submit: 'Activar',
+      submitting: 'Activando',
+    },
   },
   owner: {
     sections: {
@@ -35,6 +78,8 @@ const messages = {
       settings: 'Ajustes',
       password: 'Para cambiar tu contraseña, escríbele a soporte.',
       signOut: 'Salir',
+      signingOut: 'Saliendo',
+      signOutError: 'No pudimos cerrar tu sesión. Intenta de nuevo.',
     },
   },
   patient: {
