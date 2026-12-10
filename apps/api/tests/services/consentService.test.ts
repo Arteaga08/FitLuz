@@ -260,3 +260,41 @@ describe('consentService.listConsents', () => {
     await expect(consent.listConsents(new Types.ObjectId().toString())).rejects.toMatchObject({ statusCode: 404 });
   });
 });
+
+describe('consentService.createLink with a provisional notice (development only)', () => {
+  const PROVISIONAL = 'Aviso provisional de prueba. '.repeat(10).trim();
+
+  const buildProvisional = () => {
+    const audit = createTestAudit();
+    const notices = createPrivacyNoticeService({ audit });
+    const consent = createConsentService({
+      audit,
+      notices,
+      getClinicName: async () => 'Consultorio Luz',
+      clientUrl: CLIENT_URL,
+      provisionalNotice: PROVISIONAL,
+    });
+    return { notices, consent };
+  };
+
+  it('publishes it when there is none, once, and the link works', async () => {
+    const { notices, consent } = buildProvisional();
+    const patient = await seedPatient();
+
+    await consent.createLink(patient.id, TEST_ACTOR);
+    const link = await consent.createLink(patient.id, TEST_ACTOR);
+
+    expect(await notices.list()).toHaveLength(1);
+    expect((await consent.preview(tokenFromUrl(link.url))).notice.text).toBe(PROVISIONAL);
+  });
+
+  it('never replaces a published notice', async () => {
+    const { notices, consent } = buildProvisional();
+    await notices.publish(NOTICE_TEXT, TEST_ACTOR);
+    const patient = await seedPatient();
+
+    await consent.createLink(patient.id, TEST_ACTOR);
+
+    expect((await notices.getCurrent())?.text).toBe(NOTICE_TEXT);
+  });
+});

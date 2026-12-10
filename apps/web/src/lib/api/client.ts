@@ -1,4 +1,4 @@
-import type { ApiResponse } from '@app/shared';
+import type { ApiResponse, PaginationMeta } from '@app/shared';
 import { messages } from '@/lib/messages/es-MX';
 
 // Browser calls to the API, always on the web's own origin (see next.config.ts).
@@ -43,13 +43,15 @@ const send = async (method: string, path: string, body?: unknown): Promise<Respo
   }
 };
 
-const read = async <T>(response: Response): Promise<T> => {
+const readEnvelope = async <T>(response: Response): Promise<ApiResponse<T>> => {
   const envelope = (await response.json().catch(() => null)) as ApiResponse<T> | null;
-  if (response.ok && envelope) return envelope.data as T;
+  if (response.ok && envelope) return envelope;
   // The API writes its 4xx messages for the user. Server failures and the origin check are not for her eyes.
   const readable = response.status < 500 && response.status !== 403 && envelope?.message;
   throw new ApiError(readable || messages.errors.generic, response.status);
 };
+
+const read = async <T>(response: Response): Promise<T> => (await readEnvelope<T>(response)).data as T;
 
 // A refresh token works once: using it twice closes the session. Calls in this tab share one request,
 // and the lock makes other tabs wait, so they send the cookie that the first one received.
@@ -70,20 +72,42 @@ const refreshSession = (session: Session = 'owner'): Promise<void> => {
   return pendingRefreshes[session];
 };
 
-const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+// One retry after renewing the session, then whatever the API answers.
+const authorized = async (method: string, path: string, body?: unknown): Promise<Response> => {
   const response = await send(method, path, body);
-  if (response.status !== 401 || WITHOUT_REFRESH.some((prefix) => path.startsWith(prefix))) {
-    return read<T>(response);
-  }
+  if (response.status !== 401 || WITHOUT_REFRESH.some((prefix) => path.startsWith(prefix))) return response;
   await refreshSession(path.startsWith('/portal/') ? 'patient' : 'owner');
-  return read<T>(await send(method, path, body));
+  return send(method, path, body);
+};
+
+const request = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  read<T>(await authorized(method, path, body));
+
+type Page<T> = { items: T[]; meta: PaginationMeta };
+
+const page = async <T>(path: string): Promise<Page<T>> => {
+  const envelope = await readEnvelope<T[]>(await authorized('GET', path));
+  const items = envelope.data ?? [];
+  return { items, meta: envelope.meta ?? { total: items.length, page: 1, limit: items.length, pages: 1 } };
+};
+
+// For files: the body on success, the usual readable error otherwise.
+const file = async (path: string): Promise<Blob> => {
+  const response = await authorized('GET', path);
+  if (!response.ok) await readEnvelope(response);
+  return response.blob();
 };
 
 const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+  patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  delete: <T = void>(path: string) => request<T>('DELETE', path),
+  page,
+  file,
 };
 
 const toErrorMessage = (error: unknown): string => (error instanceof ApiError ? error.message : messages.errors.generic);
 
 export { api, ApiError, refreshSession, toErrorMessage };
+export type { Page };

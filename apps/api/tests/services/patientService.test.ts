@@ -164,7 +164,7 @@ describe('patientService.list', () => {
     expect(items).toHaveLength(3);
     for (const item of items) {
       expect(Object.keys(item).sort()).toEqual(
-        ['consentStatus', 'createdAt', 'email', 'firstName', 'id', 'lastName', 'phone', 'status', 'tagIds'],
+        ['consentStatus', 'createdAt', 'email', 'firstName', 'goal', 'id', 'lastName', 'phone', 'status', 'tagIds'],
       );
     }
     expect(JSON.stringify(items)).not.toMatch(/v1:|privado/);

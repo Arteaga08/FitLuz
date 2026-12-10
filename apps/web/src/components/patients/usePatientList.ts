@@ -1,0 +1,54 @@
+'use client';
+
+import type { PatientStatus } from '@app/shared';
+import { useEffect, useState } from 'react';
+import { patientsApi } from '@/lib/api/patients';
+import { useResource } from '@/lib/api/useResource';
+
+const SEARCH_DELAY_MS = 300;
+
+const usePatientList = (revision: number) => {
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const [status, setStatus] = useState<PatientStatus>('active');
+  // "Mostrar más" belongs to one search: changing it starts again from the first page.
+  const query = `${status}:${term}`;
+  const [shown, setShown] = useState({ query, pages: 1 });
+  const pages = shown.query === query ? shown.pages : 1;
+  // The header counts everyone in the filter, not the matches of a search.
+  const everyone = useResource(
+    status,
+    async () => (await patientsApi.list({ search: '', status, page: 1 })).meta.total,
+    String(revision),
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const list = useResource(
+    query,
+    async () => {
+      const loaded = await Promise.all(
+        Array.from({ length: pages }, (_, index) => patientsApi.list({ search: term, status, page: index + 1 })),
+      );
+      return { items: loaded.flatMap((page) => page.items), total: loaded[0]?.meta.total ?? 0, pages };
+    },
+    `${pages}:${revision}`,
+  );
+
+  return {
+    ...list,
+    search,
+    setSearch,
+    term,
+    status,
+    setStatus,
+    count: everyone.data ?? null,
+    loadingMore: !list.error && Boolean(list.data) && list.data!.pages < pages,
+    showMore: () => setShown({ query, pages: pages + 1 }),
+  };
+};
+
+export { usePatientList };

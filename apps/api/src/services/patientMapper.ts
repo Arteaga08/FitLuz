@@ -30,6 +30,7 @@ const toPatientSummary = (patient: PatientLike, currentVersion: number | null): 
   lastName: patient.lastName,
   phone: patient.phone,
   email: patient.email || null,
+  goal: patient.goal ?? '',
   status: patient.status as PatientStatus,
   tagIds: patient.tagIds.map((id) => id.toString()),
   consentStatus: deriveConsentStatus(acceptedConsent(patient), currentVersion),
@@ -44,7 +45,6 @@ const toPatientDetail = (patient: PatientLike, clinical: ClinicalValues, current
     birthDate: patient.birthDate.toISOString().slice(0, 10),
     sex: patient.sex as PatientSex,
     heightCm: patient.heightCm,
-    goal: patient.goal ?? '',
     consent: consent ? { noticeVersion: consent.noticeVersion, acceptedAt: consent.acceptedAt.toISOString() } : null,
   };
 };

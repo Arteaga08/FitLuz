@@ -5,6 +5,7 @@ import { formatDayTitle, formatMonthTitle } from '@/lib/dates/format';
 import { useToday } from '@/lib/dates/useToday';
 import { messages } from '@/lib/messages/es-MX';
 import { AccountButton, type Account } from './AccountButton';
+import { useCurrentSubtitle } from './headerSubtitle';
 import { Logo } from './Logo';
 import { isCurrent, ownerSections } from './sections';
 
@@ -12,6 +13,7 @@ const OwnerHeader = ({ account }: { account: Account }) => {
   const pathname = usePathname();
   const day = useToday(formatDayTitle);
   const month = useToday(formatMonthTitle);
+  const fromPage = useCurrentSubtitle();
 
   const { home, calendar, library } = ownerSections;
   const section = Object.values(ownerSections).find(({ href }) => isCurrent(pathname, href)) ?? home;
@@ -20,7 +22,7 @@ const OwnerHeader = ({ account }: { account: Account }) => {
     [calendar.href]: month,
     [library.href]: messages.owner.librarySubtitle,
   };
-  const subtitle = subtitles[section.href];
+  const subtitle = subtitles[section.href] ?? fromPage;
 
   return (
     <header className="mx-auto flex w-full max-w-[1200px] items-center gap-4 px-6 pt-[18px] pb-2">

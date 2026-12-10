@@ -34,6 +34,10 @@ pnpm dev                              # API en el 4000 y web en el 3100
   `SameSite=strict` funcionan sin CORS.
 - Entradas: ella en `/entrar`; el paciente en `/mi-libreta/entrar` y, la primera vez, con su enlace
   `/mi-libreta/invitacion/:token`.
+- Panel de ella: `/pacientes` (lista, alta y expediente). El expediente se abre con
+  `?expediente=<id>&pestana=datos|libreta|consentimiento` desde cualquier sección.
+- Páginas públicas, sin sesión: `/aviso-de-privacidad` y `/consentimiento/:token` (con
+  `Referrer-Policy: no-referrer`, igual que la invitación).
 
 Verificación: `GET http://localhost:4000/api/v1/health` (vivo) y `/api/v1/health/ready` (base conectada).
 
