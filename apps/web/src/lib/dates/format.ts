@@ -16,6 +16,13 @@ const timeFormat = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '
 
 const compactDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+const dayMonthFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const compactDayMonthFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** "1 de diciembre" from YYYY-MM-DD. */
+const formatCalendarDayMonth = (iso: string) => dayMonthFormat.format(new Date(`${iso}T00:00:00Z`));
+/** "1 dic", for table headers and chart axes. */
+const formatCompactDayMonth = (iso: string) => compactDayMonthFormat.format(new Date(`${iso}T00:00:00Z`));
 /** "14 de marzo de 1994" from YYYY-MM-DD. */
 const formatCalendarDay = (iso: string) => longDayFormat.format(new Date(`${iso}T00:00:00Z`));
 /** "14 mar 1994", for narrow columns. */
@@ -29,4 +36,14 @@ const formatInstant = (instant: string) => {
 };
 const formatPublishedDay = (instant: string) => instantDayFormat.format(new Date(instant));
 
-export { formatCalendarDay, formatCompactDay, formatDayMonth, formatDayTitle, formatInstant, formatMonthTitle, formatPublishedDay };
+export {
+  formatCalendarDay,
+  formatCalendarDayMonth,
+  formatCompactDay,
+  formatCompactDayMonth,
+  formatDayMonth,
+  formatDayTitle,
+  formatInstant,
+  formatMonthTitle,
+  formatPublishedDay,
+};

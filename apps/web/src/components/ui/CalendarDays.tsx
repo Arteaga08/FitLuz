@@ -13,6 +13,8 @@ type CalendarDaysProps = {
   autoFocus: boolean;
   onFocusDay: (iso: string) => void;
   onPick: (iso: string) => void;
+  /** Some days only, like the ones with a record. The others can be walked over but not picked. */
+  isAllowed?: ((iso: string) => boolean) | undefined;
 };
 
 const nextDay = (key: string, shift: boolean, day: string): string | null => {
@@ -39,7 +41,7 @@ const nextDay = (key: string, shift: boolean, day: string): string | null => {
 };
 
 // One month. Only the focused day is reachable with Tab; arrows move between days.
-const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPick }: CalendarDaysProps) => {
+const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPick, isAllowed }: CalendarDaysProps) => {
   const button = useRef<HTMLButtonElement>(null);
   const moved = useRef(autoFocus);
 
@@ -79,10 +81,11 @@ const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPi
                     data-autofocus={day === focused || undefined}
                     tabIndex={day === focused ? 0 : -1}
                     disabled={day < min || day > max}
+                    aria-disabled={(isAllowed && !isAllowed(day)) || undefined}
                     aria-pressed={day === selected}
                     aria-label={formatCalendarDay(day)}
-                    onClick={() => onPick(day)}
-                    className="h-10 w-full rounded-control hover:enabled:bg-border aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand"
+                    onClick={() => (!isAllowed || isAllowed(day)) && onPick(day)}
+                    className="h-10 w-full rounded-control hover:enabled:bg-border aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:opacity-45 aria-disabled:hover:bg-transparent! aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand"
                   >
                     {parts(day).day}
                   </button>

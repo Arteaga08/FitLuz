@@ -35,7 +35,7 @@ const Tabs = <T extends string>({ label, tabs, value, onChange, children }: Tabs
 
   return (
     <>
-      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-border">
+      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex justify-between overflow-x-auto border-b border-border sm:justify-start sm:gap-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -46,7 +46,7 @@ const Tabs = <T extends string>({ label, tabs, value, onChange, children }: Tabs
             aria-controls={`${id}-panel`}
             tabIndex={tab.id === value ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className="min-h-[46px] shrink-0 border-b-[2.5px] border-transparent px-3.5 font-semibold text-muted -outline-offset-4 aria-selected:border-brand aria-selected:text-ink"
+            className="min-h-[46px] shrink-0 border-b-[2.5px] border-transparent px-1.5 text-[0.8125rem] font-semibold sm:px-3.5 sm:text-[0.9375rem] text-muted -outline-offset-4 aria-selected:border-brand aria-selected:text-ink"
           >
             {tab.label}
           </button>

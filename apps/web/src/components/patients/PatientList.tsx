@@ -26,10 +26,12 @@ const PatientList = () => {
   const list = usePatientList(revision);
   const tags = useResource('tags', patientsApi.tags);
   const tagNames = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
-  useHeaderSubtitle(list.count === null ? '' : text.count[list.status](list.count));
+  // The blank keeps the header at its height until there is a count.
+  useHeaderSubtitle(list.count ? text.count[list.count.status](list.count.total) : '\u00a0');
 
   const { data, error } = list;
-  const emptyText = list.term ? text.noMatch : list.status === 'active' ? text.emptyActive : text.emptyInactive;
+  // The message belongs to what is on screen, which may still be the previous filter.
+  const emptyText = data?.term ? text.noMatch : data?.status === 'inactive' ? text.emptyInactive : text.emptyActive;
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,7 +72,11 @@ const PatientList = () => {
         <EmptyState icon={UsersIcon} text={emptyText} />
       ) : (
         <>
-          <ul aria-label={text.list} className="divide-y divide-border overflow-hidden rounded-panel bg-surface">
+          <ul
+            aria-label={text.list}
+            aria-busy={list.stale}
+            className="divide-y divide-border overflow-hidden rounded-panel bg-surface"
+          >
             {data.items.map((patient) => (
               <PatientRow
                 key={patient.id}

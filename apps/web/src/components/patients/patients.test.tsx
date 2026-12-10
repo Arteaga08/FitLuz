@@ -98,7 +98,9 @@ const show = () =>
 
 const openFile = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: /Ana López/ }));
-  return within(await screen.findByRole('dialog', { name: 'Ana López' }));
+  const file = within(await screen.findByRole('dialog', { name: 'Ana López' }));
+  await user.click(await file.findByRole('tab', { name: 'Datos' }));
+  return file;
 };
 
 beforeEach(() => {
@@ -128,6 +130,30 @@ describe('patient list', () => {
 
     await user.click(screen.getByRole('button', { name: 'Inactivos' }));
     await waitFor(() => expect(calls.at(-1)?.query.get('status')).toBe('inactive'));
+  });
+
+  it('keeps the rows and the count on screen while the other filter loads, so nothing jumps', async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    serve((call) =>
+      call.path === '/patients' && call.query.get('status') === 'inactive'
+        ? (held.then(() => page([])) as unknown as Response)
+        : undefined,
+    );
+    show();
+    await screen.findByRole('button', { name: /Ana López/ });
+    await waitFor(() => expect(screen.getByTestId('subtitle')).toHaveTextContent('1 activo'));
+
+    await user.click(screen.getByRole('button', { name: 'Inactivos' }));
+
+    expect(screen.getByRole('button', { name: /Ana López/ })).toBeInTheDocument();
+    expect(screen.getByTestId('subtitle')).toHaveTextContent('1 activo');
+    expect(screen.queryByLabelText('Cargando tus pacientes')).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByText('No tienes pacientes inactivos.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('subtitle')).toHaveTextContent('0 inactivos'));
   });
 
   it('loads the next page with "Mostrar más"', async () => {
@@ -209,6 +235,16 @@ describe('new patient', () => {
 });
 
 describe('record', () => {
+  it('opens on Seguimiento from the list', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('button', { name: /Ana López/ }));
+    const file = within(await screen.findByRole('dialog', { name: 'Ana López' }));
+
+    expect(await file.findByRole('tab', { name: 'Seguimiento' })).toHaveAttribute('aria-selected', 'true');
+    expect(window.location.search).toBe('?expediente=a1');
+  });
+
   it('shows the header with goal, states, debt and WhatsApp', async () => {
     const user = userEvent.setup();
     show();
@@ -219,7 +255,7 @@ describe('record', () => {
     expect(await file.findByText('Debe $700')).toBeInTheDocument();
     expect(file.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/525512345678');
     expect(await file.findByText('Rodilla izquierda')).toBeInTheDocument();
-    expect(window.location.search).toBe('?expediente=a1');
+    expect(window.location.search).toBe('?expediente=a1&pestana=datos');
   });
 
   it('says so when the patient does not exist', async () => {

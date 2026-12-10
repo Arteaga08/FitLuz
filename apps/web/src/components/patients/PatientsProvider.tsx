@@ -22,7 +22,7 @@ const PatientsProvider = ({ children }: { children: ReactNode }) => {
   const touch = useCallback(() => setRevision((value) => value + 1), []);
 
   const actions = useMemo(
-    () => ({ openFile: open, openNewPatient: () => setCreating(true), revision }),
+    () => ({ openFile: (id: string) => open(id), openNewPatient: () => setCreating(true), revision }),
     [open, revision],
   );
 
@@ -35,7 +35,8 @@ const PatientsProvider = ({ children }: { children: ReactNode }) => {
         onCreated={(id) => {
           setCreating(false);
           touch();
-          open(id);
+          // Just created: there is nothing to follow yet.
+          open(id, 'datos');
         }}
       />
       <PatientFileDialog patientId={patientId} tab={tab} onTab={selectTab} onClose={close} onChanged={touch} />

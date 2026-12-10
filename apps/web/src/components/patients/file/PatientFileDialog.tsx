@@ -14,6 +14,7 @@ import { ConsentTab } from './ConsentTab';
 import { DataTab } from './DataTab';
 import { FileHeader } from './FileHeader';
 import { LibraryTab } from './LibraryTab';
+import { TrackingTab } from './tracking/TrackingTab';
 
 type PatientFileDialogProps = {
   patientId: string | null;
@@ -26,6 +27,7 @@ type PatientFileDialogProps = {
 const text = messages.file;
 const tabs = [
   { id: 'datos', label: text.data },
+  { id: 'seguimiento', label: text.tracking },
   { id: 'libreta', label: text.library },
   { id: 'consentimiento', label: text.consent },
 ] as const;
@@ -57,6 +59,7 @@ const FileBody = ({ patient, tab, onTab, onClose, onChanged, editing, onEditing,
         />
       </div>
     )}
+    {tab === 'seguimiento' && <TrackingTab patient={patient} />}
     {tab === 'libreta' && <LibraryTab patient={patient} />}
     {tab === 'consentimiento' && <ConsentTab patient={patient} />}
   </Tabs>
