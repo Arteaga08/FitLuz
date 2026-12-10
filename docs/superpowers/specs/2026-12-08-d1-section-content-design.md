@@ -8,8 +8,9 @@ La maqueta fija contenido y comportamiento, no código: la app se construye desd
 
 ## 1. Mapa
 
-**Dueña.** Dock: Inicio · Pacientes · [+] · Agenda · Libreta · Biblioteca. Solo la sección actual muestra su
-nombre. En el encabezado va el botón de Cuenta. No hay sección Cobros.
+**Dueña.** Dock: Inicio · Pacientes · [+] · Agenda · Libreta · Biblioteca. Solo iconos, para que el "+" no se
+mueva al cambiar de sección (ajuste del 2026-12-09); el nombre de la sección está en el encabezado. En el encabezado
+va el botón de Cuenta. No hay sección Cobros.
 
 **Paciente.** Dock: Hoy · Semana · Historial · Mi plan · Mi resumen. No tiene "+" y nunca ve el panel de la dueña.
 

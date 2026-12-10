@@ -1,0 +1,51 @@
+/*
+ * Design tokens, grouped by theme (all dark). "Ultravioleta" is the default; other themes override this block
+ * with their own colors, fonts and corners. Only --brand, --on-brand and --brand-hover-base change per client.
+ */
+:root,
+[data-theme='ultravioleta'] {
+  color-scheme: dark;
+
+  --brand: oklch(74% 0.155 298);
+  --on-brand: oklch(16% 0.012 260); /* set at runtime: oklch(98.5% 0.003 260) or this, whichever contrasts better */
+  --brand-hover-base: white; /* set at runtime: white with dark on-brand, black with light on-brand */
+
+  --paper: oklch(15% 0.035 285);
+  --surface: oklch(20.5% 0.05 285);
+  --raised: oklch(26.5% 0.062 285);
+  --border: oklch(37% 0.07 285);
+  --field-border: oklch(54.65% 0.0415 288.5);
+  --ink: oklch(96% 0.012 290);
+  --muted: oklch(76% 0.045 290);
+  --chrome: oklch(11% 0.03 285);
+  --chrome-ink: oklch(96% 0.012 290);
+
+  --success: oklch(82% 0.11 220);
+  --warning: oklch(87% 0.14 90);
+  --error: oklch(73% 0.166 20);
+  --pending: oklch(76% 0.03 260);
+  --error-soft: color-mix(in oklab, var(--error) 14%, var(--surface));
+
+  --backdrop: oklch(5% 0.02 285 / 0.72);
+
+  --brand-strong: color-mix(in oklab, var(--brand) 55%, var(--ink));
+  --brand-hover: color-mix(in oklab, var(--brand) 88%, var(--brand-hover-base));
+  --brand-soft: color-mix(in oklab, var(--brand) 16%, var(--surface));
+
+  --font-family-body: var(--font-dm-sans), sans-serif;
+  --font-family-display: var(--font-sora), sans-serif;
+
+  --corner-control: 14px;
+  --corner-field: 20px;
+  --corner-panel: 20px;
+  --corner-check: 5px;
+
+  --shadow-menu: 0 4px 12px oklch(0% 0 0 / 0.4);
+  --shadow-dialog: 0 8px 24px oklch(0% 0 0 / 0.5);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-state: 150ms;
+  --duration-enter: 250ms;
+  --duration-exit: 200ms;
+}

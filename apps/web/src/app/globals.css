@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-border: var(--border);
+  --color-field-border: var(--field-border);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-chrome: var(--chrome);
+  --color-chrome-ink: var(--chrome-ink);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-pending: var(--pending);
+  --color-backdrop: var(--backdrop);
+
+  --animate-enter: enter var(--duration-enter) var(--ease-out);
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  --font-sans: var(--font-family-body);
+  --font-display: var(--font-family-display);
+
+  --radius-control: var(--corner-control);
+  --radius-field: var(--corner-field);
+  --radius-panel: var(--corner-panel);
+  --radius-check: var(--corner-check);
+
+  --shadow-menu: 0 4px 12px oklch(0% 0 0 / 0.4);
+  --shadow-dialog: 0 8px 24px oklch(0% 0 0 / 0.5);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    min-height: 100dvh;
+  }
+
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='switch'],
+  label[for],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid var(--brand-strong);
+    outline-offset: 2px;
+  }
+
+  /* Common rule 1: the page behind a modal never scrolls. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  dialog {
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

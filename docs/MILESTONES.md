@@ -6,7 +6,7 @@ Fuente de verdad de qué está realmente hecho. La spec completa vive en
 
 **Cómo se trabaja:** cada hito es una rama propia. Se ejecuta por bloques de tareas (contexto fresco en cada
 chat). Un chat nuevo arranca leyendo este tablero y el plan del hito; no depende de un prompt largo.
-Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre una y otra.
+En FitLuz, Claude hace commit, merge y push a `main` al aprobarse cada checkpoint (sin Co-Authored-By); las tareas se encadenan sin esperar un commit entre una y otra.
 
 | Hito | Fase | Estado | Rama | Notas |
 |---|---|---|---|---|
@@ -28,8 +28,14 @@ Los commits los hace Manuel; las tareas se encadenan sin esperar un commit entre
 | B10c-3 — Abdomen y plantilla de WhatsApp (API) | A | ✅ Hecho, revisado y mergeado a `main` (`05b4b70`, 1679 tests) | `feat/b10c-3-abdomen-whatsapp-template` | `abdomenCm` entre cintura y cadera (mismos límites 30–250 cm; CSV y PDF); la plantilla de WhatsApp debe empezar con `Hola {nombre},` al guardar. **Sin script de conversión**: el campo es opcional y las plantillas viejas se siguen usando hasta que se editen |
 | B11 — Libreta privada de la dueña (API) | A | ✅ Hecho, revisado y mergeado a `main` (1807 tests) | `feat/b11-owner-notebook` | `/me/routines` (texto plano, varias por día) y registro por rutina y día en `OwnerWorkoutLog` (cifrado `clinical`, control de versión). La vez anterior es la última vez que hizo **ese mismo ejercicio**, en cualquier rutina; el ejercicio extra no se compara. **Sin script de conversión**: las dos colecciones son nuevas |
 | B12 — Mi plan y Mi resumen del paciente (API) | A | ✅ Hecho, revisado y mergeado a `main` (1847 tests) | `feat/b12-portal-plan-summary` | `/portal/plan`, `/portal/plan/pdf` y `/portal/summary`, solo lectura. **Cambia el progreso del paciente**: cada ejercicio se compara con la última vez que hizo ese mismo ejercicio, sin importar el día ni la rutina (pop up, historial, vista de la dueña y resumen); la diferencia de peso cuenta solo los ejercicios comparados. Pendiente para F0: mensaje de ánimo cuando no hay progreso. **Sin script de conversión**: solo lectura, el progreso se calcula al leer y el enum de auditoría (`patient`) es aditivo |
-| F0–F6 — Frontend | C | ⏳ Pendiente | — | |
-| F7 — Libreta de entrenamiento (web) | C | ⏳ Pendiente | — | Prueba con 3 pacientes; los videos quedan para una segunda etapa |
+| F0 — Arranque web, shell y acceso | C | 🚧 En curso | `feat/f0-web-shell` | `apps/web`, shells de la dueña y del paciente, login + 2FA, PIN e invitación, kit UI base. Plan: `docs/superpowers/plans/2026-12-09-f0-web-shell.md` |
+| F1 — Pacientes y expediente | C | ⏳ Pendiente | — | Lista, nuevo paciente, expediente (Datos, Consentimiento, acceso a la libreta), páginas públicas de aviso y consentimiento |
+| F2 — Seguimiento | C | ⏳ Pendiente | — | Último contra el anterior, gráfica, comparar fechas, historial de medidas, CSV y PDF |
+| F3 — Biblioteca | C | ⏳ Pendiente | — | Ejercicios (foto, categoría, equipo), alimentos, plantillas de rutina y dieta |
+| F4 — Planes | C | ⏳ Pendiente | — | Pestaña Planes, editor (series por tipo, descanso, dieta), PDF y Compartir |
+| F5 — Agenda y cobros | C | ⏳ Pendiente | — | Día/Semana/Mes, cita y pendiente, detalle con estados, "¿Te pagó?", Citas y cobros, "Debe $X" |
+| F6 — Inicio, Ajustes y Cuenta | C | ⏳ Pendiente | — | Inicio, Ajustes completos (nombre, cuota, logo, color, WhatsApp, etiquetas, Telegram, aviso) y Cuenta. Tema elegible (Ultravioleta por defecto; Carmín, Tiza, Pulso): requiere un campo `theme` en la API, con permiso |
+| F7 — Libreta de entrenamiento (web) | C | ⏳ Pendiente | — | Sesión compartida, Hoy/Semana/Historial/Mi plan/Mi resumen (con mensaje de ánimo si no hubo progreso), libreta de la dueña y registros en el expediente. Prueba con 3 pacientes; los videos quedan para una segunda etapa |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 
 ---
