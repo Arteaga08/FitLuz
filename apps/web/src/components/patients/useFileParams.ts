@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useRef } from 'react';
 
-const FILE_TABS = ['datos', 'libreta', 'consentimiento'] as const;
+const FILE_TABS = ['datos', 'seguimiento', 'libreta', 'consentimiento'] as const;
 type FileTab = (typeof FILE_TABS)[number];
 
 const write = (method: 'pushState' | 'replaceState', changes: (params: URLSearchParams) => void) => {
@@ -17,15 +17,16 @@ const write = (method: 'pushState' | 'replaceState', changes: (params: URLSearch
 const useFileParams = () => {
   const params = useSearchParams();
   const asked = params.get('pestana');
-  const tab: FileTab = FILE_TABS.find((item) => item === asked) ?? 'datos';
+  const tab: FileTab = FILE_TABS.find((item) => item === asked) ?? 'seguimiento';
   // False when the record came with the address (a link or a reload): there is nothing of ours to go back to.
   const pushed = useRef(false);
 
-  const open = useCallback((id: string) => {
+  const open = useCallback((id: string, first?: FileTab) => {
     pushed.current = true;
     write('pushState', (next) => {
       next.set('expediente', id);
-      next.delete('pestana');
+      if (first) next.set('pestana', first);
+      else next.delete('pestana');
     });
   }, []);
   const selectTab = useCallback((value: FileTab) => write('replaceState', (next) => next.set('pestana', value)), []);

@@ -7,6 +7,14 @@ import { useResource } from '@/lib/api/useResource';
 
 const SEARCH_DELAY_MS = 300;
 
+// What was last on screen stays while another filter loads, so the page does not jump. A failure drops it.
+const useLastLoaded = <T>(data: T | undefined, error?: string) => {
+  const [last, setLast] = useState(data);
+  const shown = data ?? (error ? undefined : last);
+  if (shown !== last) setLast(shown);
+  return shown;
+};
+
 const usePatientList = (revision: number) => {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
@@ -18,7 +26,7 @@ const usePatientList = (revision: number) => {
   // The header counts everyone in the filter, not the matches of a search.
   const everyone = useResource(
     status,
-    async () => (await patientsApi.list({ search: '', status, page: 1 })).meta.total,
+    async () => ({ status, total: (await patientsApi.list({ search: '', status, page: 1 })).meta.total }),
     String(revision),
   );
 
@@ -33,19 +41,24 @@ const usePatientList = (revision: number) => {
       const loaded = await Promise.all(
         Array.from({ length: pages }, (_, index) => patientsApi.list({ search: term, status, page: index + 1 })),
       );
-      return { items: loaded.flatMap((page) => page.items), total: loaded[0]?.meta.total ?? 0, pages };
+      const items = loaded.flatMap((page) => page.items);
+      return { items, total: loaded[0]?.meta.total ?? 0, pages, status, term };
     },
     `${pages}:${revision}`,
   );
 
+  const data = useLastLoaded(list.data, list.error);
+  const count = useLastLoaded(everyone.data, everyone.error);
+
   return {
     ...list,
+    data,
+    stale: Boolean(data) && !list.data,
     search,
     setSearch,
-    term,
     status,
     setStatus,
-    count: everyone.data ?? null,
+    count,
     loadingMore: !list.error && Boolean(list.data) && list.data!.pages < pages,
     showMore: () => setShown({ query, pages: pages + 1 }),
   };

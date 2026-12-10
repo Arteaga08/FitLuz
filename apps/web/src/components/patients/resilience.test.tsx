@@ -85,7 +85,9 @@ const show = () =>
 
 const openFile = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: /Ana López/ }));
-  return within(await screen.findByRole('dialog', { name: 'Ana López' }));
+  const file = within(await screen.findByRole('dialog', { name: 'Ana López' }));
+  await user.click(await file.findByRole('tab', { name: 'Datos' }));
+  return file;
 };
 
 beforeEach(() => {

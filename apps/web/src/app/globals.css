@@ -50,6 +50,11 @@
 }
 
 @layer base {
+  /* The page does not shift sideways when the scrollbar comes and goes. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     background: var(--paper);
     color: var(--ink);

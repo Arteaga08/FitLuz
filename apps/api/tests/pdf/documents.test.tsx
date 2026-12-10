@@ -84,6 +84,35 @@ describe('practitioner documents', () => {
   });
 });
 
+describe('history layout', () => {
+  const table = (rows: number) => ({
+    columns: ['Fecha', 'Peso (kg)'],
+    rows: Array.from({ length: rows }, (_, index) => [`${index + 1} dic 2026`, '70']),
+    footer: ['Cambio', '-1'],
+  });
+  const render = (rows: number) =>
+    renderPdf(
+      <TrackingHistoryDocument
+        patientName="Ana López"
+        tables={[table(rows), table(rows)]}
+        branding={branding}
+        generatedOn="7 dic 2026"
+      />,
+    );
+
+  it('keeps a short history on one sheet', async () => {
+    expect(sheets(await render(3))).toBe(1);
+  });
+
+  it('moves the continuation whole to the second sheet', async () => {
+    expect(sheets(await render(15))).toBe(2);
+  });
+
+  it('starts a long continuation on its own sheet and lets it flow', async () => {
+    expect(sheets(await render(52))).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe('textOn', () => {
   it('picks the readable text color for any brand color', () => {
     expect(textOn('#1f4fd8')).toBe('#ffffff');

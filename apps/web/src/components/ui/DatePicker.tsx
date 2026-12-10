@@ -2,7 +2,7 @@
 
 import { CalendarBlankIcon } from '@phosphor-icons/react/ssr';
 import { useId, useRef, useState } from 'react';
-import { formatCalendarDay } from '@/lib/dates/format';
+import { formatCalendarDay, formatCompactDay } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
 import { CalendarPanel } from './CalendarPanel';
 import { Dialog } from './Dialog';
@@ -18,10 +18,14 @@ type DatePickerProps = {
   max: string;
   startWithYear?: boolean;
   error?: string | undefined;
+  /** Some days only; the rest show but cannot be picked. */
+  isAllowed?: (iso: string) => boolean;
+  /** "14 mar 1994", for a field half a phone wide. */
+  compact?: boolean;
 };
 
 // Our own calendar, never the system one. A small modal, so opening it does not move the form.
-const DatePicker = ({ label, value, onChange, min, max, startWithYear = false, error }: DatePickerProps) => {
+const DatePicker = ({ label, value, onChange, min, max, startWithYear = false, error, isAllowed, compact = false }: DatePickerProps) => {
   const id = useId();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -49,7 +53,7 @@ const DatePicker = ({ label, value, onChange, min, max, startWithYear = false, e
         className={`${fieldBox} flex h-11 items-center gap-2 text-left`}
       >
         <span className={`min-w-0 flex-1 truncate ${value ? '' : 'text-muted'}`}>
-          {value ? formatCalendarDay(value) : messages.ui.chooseDay}
+          {value ? (compact ? formatCompactDay : formatCalendarDay)(value) : messages.ui.chooseDay}
         </span>
         <CalendarBlankIcon weight="bold" size={18} aria-hidden="true" className="mr-1 shrink-0 text-muted" />
       </button>
@@ -60,6 +64,7 @@ const DatePicker = ({ label, value, onChange, min, max, startWithYear = false, e
           min={min}
           max={max}
           startWithYear={startWithYear}
+          isAllowed={isAllowed}
           onPick={(iso) => {
             onChange(iso);
             close();
