@@ -8,6 +8,7 @@ import { weekView, historyView } from './records.js';
 import { workoutList } from './ownerLog.js';
 import { account, settings, pickColor } from './account.js';
 import { routineForm } from './routine.js';
+import { library, libraryActions } from './library.js';
 
 const sections = [['home', 'Inicio', 'house'], ['patients', 'Pacientes', 'users'], ['calendar', 'Agenda', 'calendar-blank'], ['log', 'Libreta', 'barbell'], ['library', 'Biblioteca', 'books']];
 const subtitles = { home: 'Martes 8 de diciembre', patients: '4 activos', calendar: 'Diciembre de 2026', log: '', library: 'Ejercicios y plantillas' };
@@ -20,7 +21,6 @@ const logScreen = () => `
   <div class="log">
     ${logViews[logTab](`<div class="seg">${[['list', 'Rutinas'], ['week', 'Semana'], ['history', 'Historial']].map(([id, l]) => `<button type="button" aria-pressed="${id === logTab}" data-act="logTab" data-arg="${id}">${l}</button>`).join('')}</div>`)}
   </div>`;
-const library = () => `<div class="panel"><h2>Biblioteca</h2><p class="muted" style="margin-top:8px">Su contenido no entra en esta revisión.</p></div>`;
 const views = { home, patients, calendar: () => calendar(calView), log: logScreen, library };
 
 const render = () => {
@@ -52,6 +52,7 @@ const plusMenu = () => `
 
 const actions = {
   ...workoutActions,
+  ...libraryActions,
   go: (el) => { logTab = 'list'; go(el.dataset.arg); },
   plus: () => open($('#plus'), plusMenu()),
   account: () => open($('#account'), account()),

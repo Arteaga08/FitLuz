@@ -1,0 +1,28 @@
+.tabs.flush{padding:0}
+.search{min-width:220px}
+select.input.filter{width:auto;min-width:200px}
+@media (max-width:640px){select.input.filter{flex:1;min-width:140px}}
+.check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:.875rem;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
+.line.nowrap{flex-wrap:nowrap}
+button.line{cursor:pointer}
+.thumb{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:var(--radius-control);background:var(--brand-soft);color:var(--brand-strong);font-size:1.6rem;overflow:hidden}
+.thumb.big{width:112px;height:112px;font-size:2.75rem}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.photo{align-items:flex-start;gap:16px}
+.file-btn{cursor:pointer;position:relative}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.file-btn:focus-within{outline:2.5px solid var(--brand-strong);outline-offset:2px}
+.error{color:var(--error)}
+.error:empty{display:none}
+.d-foot .btn.push{margin-right:auto}
+.d-body.stack>*{flex:none}
+.day.filled{border-color:var(--brand-strong);box-shadow:inset 0 -4px 0 var(--brand-strong)}
+.food-lines{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:8px}
+.extra-fields{margin-top:12px}
+#editor.wide{width:min(720px,calc(100vw - 24px))}
+.centered .input{text-align:center}
+#sheet:has(.terms){height:min(640px,calc(100dvh - 24px))}
+#editor .set-lines>span,#editor .food-lines>span{text-align:center}
+#editor .set-lines input.input,#editor .food-lines input.input{text-align:center}
+.day-empty{text-align:center;max-width:none;padding:12px 0}

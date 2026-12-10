@@ -8,7 +8,6 @@ main{max-width:1200px;margin:0 auto;padding:16px 24px 130px}
 .nav{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;min-width:48px;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--muted);font-weight:700;font-size:.875rem}
 .nav i{font-size:1.4rem}.nav span{display:none}
 .nav[aria-current=page]{background:var(--brand-soft);color:var(--ink);padding:0 18px;box-shadow:inset 0 0 0 1.5px var(--brand-strong)}
-.nav[aria-current=page] span{display:inline}
 .fab{width:56px;height:56px;margin:0 6px;border:0;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:1.6rem;display:grid;place-items:center;flex:none}
 @media (max-width:420px){.nav{min-width:44px}.nav[aria-current=page]{padding:0 10px}.fab{margin:0}.top img{display:none}.top .title{border:0;padding:0}}
 
@@ -49,8 +48,10 @@ th{background:var(--raised);border:0;font-size:.8125rem}
 .day-list{display:none}
 @media (max-width:760px){.week{display:none}.day-list{display:block}}
 .top img{filter:invert(.93)}
-.side{display:flex;align-items:center;justify-content:space-evenly;gap:4px}
-@media (min-width:600px){.side{width:224px}}
+/* Both sides take the same width, so the "+" sits in the exact center. */
+.side{display:flex;align-items:center;justify-content:space-evenly;width:144px}
+@media (max-width:420px){.side{width:132px}}
+@media (min-width:640px){.side{width:224px}}
 svg.chart{display:block;max-width:640px}
 .measures :is(th,td){padding:9px 6px}
 .measures :is(th,td):not(:first-child){text-align:right;white-space:nowrap}
