@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PatientGuard } from '@/components/portal/PatientGuard';
 import { Logo } from '@/components/shell/Logo';
 import { PatientDock } from '@/components/shell/PatientDock';
 
@@ -7,10 +8,7 @@ const PatientLayout = ({ children }: { children: ReactNode }) => (
     <header className="flex items-center pt-[18px] pb-2">
       <Logo />
     </header>
-    <main id="content" className="pt-4 pb-32">
-      {children}
-    </main>
-    <PatientDock />
+    <PatientGuard dock={<PatientDock />}>{children}</PatientGuard>
   </div>
 );
 

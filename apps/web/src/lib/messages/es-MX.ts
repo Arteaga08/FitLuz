@@ -83,6 +83,31 @@ const messages = {
     },
   },
   patient: {
+    access: {
+      pin: 'PIN',
+      digit: (position: number, total: number) => `Número ${position} de ${total}`,
+      askForLink: 'Pídele a tu nutrióloga un enlace nuevo.',
+      endedTitle: 'Tu acceso venció',
+      missing: 'Escribe tu PIN.',
+      incomplete: 'El PIN tiene 6 números.',
+      login: {
+        title: 'Entra a tu libreta',
+        submit: 'Entrar',
+        submitting: 'Entrando',
+        locked: 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.',
+      },
+      create: {
+        title: 'Crea tu PIN',
+        text: 'Son 6 números. Con ellos vas a entrar a tu libreta en este celular.',
+        confirm: 'Repite tu PIN',
+        submit: 'Crear PIN',
+        submitting: 'Creando',
+        mismatch: 'Los PIN no coinciden.',
+        weak: 'Evita secuencias y números repetidos.',
+        invalidTitle: 'Este enlace ya no sirve',
+        haveOne: 'Ya tengo mi PIN',
+      },
+    },
     sections: {
       today: { label: 'Hoy', title: 'Hoy', empty: 'Aquí verás la rutina que te toca hoy.' },
       week: { label: 'Semana', title: 'Semana', empty: 'Aquí verás tu semana de entrenamiento.' },

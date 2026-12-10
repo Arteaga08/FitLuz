@@ -12,7 +12,8 @@ La maqueta fija contenido y comportamiento, no código: la app se construye desd
 mueva al cambiar de sección (ajuste del 2026-12-09); el nombre de la sección está en el encabezado. En el encabezado
 va el botón de Cuenta. No hay sección Cobros.
 
-**Paciente.** Dock: Hoy · Semana · Historial · Mi plan · Mi resumen. No tiene "+" y nunca ve el panel de la dueña.
+**Paciente.** Dock: Hoy · Semana · Historial · Mi plan · Mi resumen. Solo iconos, como el de la dueña (ajuste del
+2026-12-09). No tiene "+" y nunca ve el panel de la dueña.
 
 El contenido de Biblioteca y de la lista de Pacientes no se revisó en este documento.
 

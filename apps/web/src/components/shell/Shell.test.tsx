@@ -2,13 +2,14 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { failure, success } from '@/test/apiResponses';
-import { router } from '@/test/navigation';
 import { AccountButton } from './AccountButton';
 import { OwnerDock } from './OwnerDock';
 import { OwnerHeader } from './OwnerHeader';
 import { PatientDock } from './PatientDock';
+import { leaveTo } from '@/lib/navigation/leaveTo';
 
 const navigation = vi.hoisted(() => ({ pathname: '/inicio' }));
+vi.mock('@/lib/navigation/leaveTo', () => ({ leaveTo: vi.fn() }));
 vi.mock('next/navigation', async () => {
   const { router } = await import('@/test/navigation');
   return { usePathname: () => navigation.pathname, useRouter: () => router };
@@ -110,20 +111,20 @@ describe('owner shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Salir' }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/entrar'));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('/entrar'));
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/logout', expect.objectContaining({ method: 'POST' }));
     vi.unstubAllGlobals();
   });
 
   it('says so when it cannot sign out, and stays', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => failure(500, 'boom')));
-    router.replace.mockClear();
+    vi.mocked(leaveTo).mockClear();
     const user = await openAccount();
 
     await user.click(screen.getByRole('button', { name: 'Salir' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cerrar tu sesión. Intenta de nuevo.');
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(leaveTo).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });
@@ -141,7 +142,8 @@ describe('patient shell', () => {
       'Mi resumen',
     ]);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText('Hoy')).not.toHaveClass('sr-only');
+    // Icons only: the names are for screen readers.
+    expect(screen.getByText('Hoy')).toHaveClass('sr-only');
   });
 
   it('does not keep "Hoy" marked on other sections', () => {

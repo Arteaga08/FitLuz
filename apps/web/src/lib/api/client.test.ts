@@ -78,12 +78,20 @@ describe('api client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it.each(['/auth/login', '/auth/2fa/verify', '/auth/logout', '/portal/me'])('does not refresh for %s', async (path) => {
+  it.each(['/auth/login', '/auth/2fa/verify', '/auth/logout', '/portal/login', '/portal/invitations/x/accept'])('does not refresh for %s', async (path) => {
     fetchMock.mockResolvedValueOnce(fail(401, 'x'));
 
     await expect(api.post(path)).rejects.toMatchObject({ status: 401 });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('renews the patient session on its own route', async () => {
+    fetchMock.mockResolvedValueOnce(fail(401, 'x')).mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok({ firstName: 'Ana' }));
+
+    await expect(api.get('/portal/me')).resolves.toEqual({ firstName: 'Ana' });
+
+    expect(calledPaths()).toEqual(['/api/v1/portal/me', '/api/v1/portal/refresh', '/api/v1/portal/me']);
   });
 
   // The API revokes the whole session when a refresh token is used twice.

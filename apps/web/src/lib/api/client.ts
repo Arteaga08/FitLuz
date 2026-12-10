@@ -3,10 +3,22 @@ import { messages } from '@/lib/messages/es-MX';
 
 // Browser calls to the API, always on the web's own origin (see next.config.ts).
 const BASE = '/api/v1';
-const REFRESH_PATH = '/auth/refresh';
+// Two separate sessions, each with its own cookies and refresh route.
+const SESSIONS = {
+  owner: { refreshPath: '/auth/refresh', lock: 'owner-session-refresh' },
+  patient: { refreshPath: '/portal/refresh', lock: 'patient-session-refresh' },
+} as const;
 // On these a 401 means wrong credentials or no session at all: refreshing would not help.
-// The patient portal has its own session and refresh route.
-const WITHOUT_REFRESH = ['/auth/login', '/auth/2fa/', '/auth/refresh', '/auth/logout', '/portal/'];
+const WITHOUT_REFRESH = [
+  '/auth/login',
+  '/auth/2fa/',
+  '/auth/refresh',
+  '/auth/logout',
+  '/portal/login',
+  '/portal/invitations/',
+  '/portal/refresh',
+  '/portal/logout',
+];
 
 class ApiError extends Error {
   constructor(
@@ -41,19 +53,21 @@ const read = async <T>(response: Response): Promise<T> => {
 
 // A refresh token works once: using it twice closes the session. Calls in this tab share one request,
 // and the lock makes other tabs wait, so they send the cookie that the first one received.
-let pendingRefresh: Promise<void> | null = null;
+type Session = keyof typeof SESSIONS;
+const pendingRefreshes: Partial<Record<Session, Promise<void>>> = {};
 
-const refresh = async (): Promise<void> => {
-  const run = async () => read<void>(await send('POST', REFRESH_PATH));
+const refresh = async (session: Session): Promise<void> => {
+  const { refreshPath, lock } = SESSIONS[session];
+  const run = async () => read<void>(await send('POST', refreshPath));
   if (!navigator.locks) return run();
-  await navigator.locks.request('owner-session-refresh', run);
+  await navigator.locks.request(lock, run);
 };
 
-const refreshSession = (): Promise<void> => {
-  pendingRefresh ??= refresh().finally(() => {
-    pendingRefresh = null;
+const refreshSession = (session: Session = 'owner'): Promise<void> => {
+  pendingRefreshes[session] ??= refresh(session).finally(() => {
+    delete pendingRefreshes[session];
   });
-  return pendingRefresh;
+  return pendingRefreshes[session];
 };
 
 const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
@@ -61,7 +75,7 @@ const request = async <T>(method: string, path: string, body?: unknown): Promise
   if (response.status !== 401 || WITHOUT_REFRESH.some((prefix) => path.startsWith(prefix))) {
     return read<T>(response);
   }
-  await refreshSession();
+  await refreshSession(path.startsWith('/portal/') ? 'patient' : 'owner');
   return read<T>(await send(method, path, body));
 };
 

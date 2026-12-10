@@ -1,17 +1,16 @@
 'use client';
 
 import { SignOutIcon } from '@phosphor-icons/react/ssr';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';
 import { api } from '@/lib/api/client';
 import { messages } from '@/lib/messages/es-MX';
+import { leaveTo } from '@/lib/navigation/leaveTo';
 
 const { account } = messages.owner;
 
 const SignOutButton = () => {
-  const router = useRouter();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -20,7 +19,7 @@ const SignOutButton = () => {
     setFailed(false);
     try {
       await api.post('/auth/logout');
-      router.replace('/entrar');
+      leaveTo('/entrar');
     } catch {
       setFailed(true);
       setSending(false);

@@ -13,9 +13,9 @@ const PatientDock = () => {
   return (
     <DockBar>
       {/* "Hoy" is the root of the other patient routes, so it only matches exactly. */}
-      <DockLink section={today} current={pathname === today.href} showLabel />
+      <DockLink section={today} current={pathname === today.href} />
       {Object.values(others).map((section) => (
-        <DockLink key={section.href} section={section} current={isCurrent(pathname, section.href)} showLabel />
+        <DockLink key={section.href} section={section} current={isCurrent(pathname, section.href)} />
       ))}
     </DockBar>
   );
