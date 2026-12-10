@@ -17,6 +17,8 @@ type ListboxFieldProps = {
   multiple?: boolean;
   placeholder?: string;
   error?: string | undefined;
+  /** The label is only read aloud: what is picked already says what the control is, like a filter. */
+  hideLabel?: boolean;
 };
 
 // Our own dropdown, never the system list. It opens downwards.
@@ -28,6 +30,7 @@ const ListboxField = ({
   multiple = false,
   placeholder = messages.ui.choose,
   error,
+  hideLabel = false,
 }: ListboxFieldProps) => {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -106,7 +109,7 @@ const ListboxField = ({
 
   return (
     <div ref={root} className="relative flex flex-col gap-1.5">
-      <span id={`${id}-label`} className={fieldLabel}>
+      <span id={`${id}-label`} className={hideLabel ? 'sr-only' : fieldLabel}>
         {label}
       </span>
       <button

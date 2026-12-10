@@ -32,7 +32,10 @@ class ApiError extends Error {
 
 const send = async (method: string, path: string, body?: unknown): Promise<Response> => {
   const init: RequestInit = { method, credentials: 'same-origin' };
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    // No header here: only the browser knows the multipart boundary.
+    init.body = body;
+  } else if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' };
     init.body = JSON.stringify(body);
   }
@@ -102,6 +105,7 @@ const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
   patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  upload: <T = void>(path: string, body: FormData) => request<T>('PUT', path, body),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
   page,
   file,

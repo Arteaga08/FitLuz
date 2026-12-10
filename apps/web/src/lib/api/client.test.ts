@@ -29,6 +29,20 @@ describe('api client', () => {
     });
   });
 
+  it('sends a file as it is, so the browser writes the multipart header', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ id: '1' }));
+    const body = new FormData();
+    body.append('image', new Blob(['x'], { type: 'image/png' }), 'x.png');
+
+    await expect(api.upload('/exercises/1/image', body)).resolves.toEqual({ id: '1' });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/exercises/1/image', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      body,
+    });
+  });
+
   it.each([
     [401, 'Correo o contraseña incorrectos.'],
     [429, 'Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.'],
