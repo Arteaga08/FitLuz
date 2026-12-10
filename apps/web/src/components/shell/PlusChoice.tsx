@@ -6,7 +6,7 @@ type PlusChoiceProps = {
   icon: Icon;
   title: string;
   text: string;
-  /** Without a destination the choice is not built yet and shows as such. */
+  /** Without a destination or an action the choice is not built yet and shows as such. */
   href?: string;
   onSelect?: () => void;
 };
@@ -25,6 +25,14 @@ const PlusChoice = ({ icon: IconComponent, title, text, href, onSelect }: PlusCh
       </span>
     </>
   );
+
+  if (!href && onSelect) {
+    return (
+      <button type="button" onClick={onSelect} className={`${base} hover:bg-raised`}>
+        {content}
+      </button>
+    );
+  }
 
   if (!href) {
     return (

@@ -12,6 +12,7 @@ import { createCalendarLabelService } from '../services/calendarLabelService';
 import { createChargeService } from '../services/chargeService';
 import type { ChargeService } from '../services/chargeService';
 import { createConsentService } from '../services/consentService';
+import { PROVISIONAL_NOTICE } from './provisionalNotice';
 import { createExerciseImageService } from '../services/exerciseImageService';
 import { createExerciseService } from '../services/exerciseService';
 import type { ExerciseService } from '../services/exerciseService';
@@ -112,7 +113,7 @@ const createTrackingServices = ({ env, logger, audit }: TrackingServicesDeps) =>
 };
 
 type PatientServicesDeps = {
-  env: Pick<Env, 'encryptionKey' | 'clientUrl'>;
+  env: Pick<Env, 'encryptionKey' | 'clientUrl'> & Partial<Pick<Env, 'nodeEnv'>>;
   logger: Pick<Logger, 'error'>;
   audit: AuditService;
   // Cleanup steps owned by other modules (measurements, ...), run after a patient is deleted.
@@ -132,6 +133,7 @@ const createPatientServices = ({ env, logger, audit, cascades = [], portalAccess
     notices: privacyNoticeService,
     getClinicName: async () => (await settingsService.getPublicBranding()).clinicName,
     clientUrl: env.clientUrl,
+    provisionalNotice: env.nodeEnv === 'development' ? PROVISIONAL_NOTICE : undefined,
   });
   const currentNoticeVersion = privacyNoticeService.currentVersion;
   const patientService = createPatientService({

@@ -134,6 +134,9 @@ describe('patients', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.map((p: { firstName: string }) => p.firstName)).toEqual(['Ángela']);
     expect(res.body.meta).toEqual({ total: 1, page: 1, limit: 10, pages: 1 });
+    // The list shows the goal; clinical fields never travel in it.
+    expect(res.body.data[0].goal).toBe('Bajar de peso');
+    expect(res.body.data[0]).not.toHaveProperty('allergies');
     expect((await request(app).get(`${BASE}/patients?sort=password`).set('Cookie', cookie)).status).toBe(400);
   });
 

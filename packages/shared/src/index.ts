@@ -79,6 +79,7 @@ type PatientSummary = {
   lastName: string;
   phone: string;
   email: string | null;
+  goal: string;
   status: PatientStatus;
   tagIds: string[];
   consentStatus: ConsentStatus;
@@ -92,7 +93,6 @@ type PatientDetail = PatientSummary &
     birthDate: string;
     sex: PatientSex;
     heightCm: number;
-    goal: string;
     consent: { noticeVersion: number; acceptedAt: string } | null;
   };
 

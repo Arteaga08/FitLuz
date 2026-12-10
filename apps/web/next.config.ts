@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // The API is served from the web's own origin, so its SameSite=strict cookies keep working.
-  // The invitation token is part of the address: it must not travel to another site as the referrer.
+  // Invitation and consent tokens are part of the address: they must not travel to another site as the referrer.
   headers: async () => [
     {
       source: '/:path*',
@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       ],
     },
     { source: '/mi-libreta/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    { source: '/consentimiento/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
   ],
   rewrites: async () => [{ source: '/api/v1/:path*', destination: `${getApiOrigin()}/api/v1/:path*` }],
 };

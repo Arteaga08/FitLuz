@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import { PatientList } from '@/components/patients/PatientList';
 import { ownerSections } from '@/components/shell/sections';
-import { EmptyState } from '@/components/ui/EmptyState';
 
-const section = ownerSections.patients;
-const metadata: Metadata = { title: section.title };
+const metadata: Metadata = { title: ownerSections.patients.title };
 
-const PatientsPage = () => <EmptyState icon={section.icon} text={section.empty} />;
+const PatientsPage = () => <PatientList />;
 
 export { metadata };
 export default PatientsPage;

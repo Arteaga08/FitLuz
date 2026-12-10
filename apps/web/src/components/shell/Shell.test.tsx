@@ -62,9 +62,10 @@ describe('owner shell', () => {
     await user.click(screen.getByRole('button', { name: 'Agregar' }));
     const menu = within(screen.getByRole('dialog', { name: 'Agregar' }));
 
-    for (const name of [/Nueva cita/, /Nuevo pendiente/, /Nuevo paciente/]) {
+    for (const name of [/Nueva cita/, /Nuevo pendiente/]) {
       expect(menu.getByRole('button', { name })).toBeDisabled();
     }
+    expect(menu.getByRole('button', { name: /Nuevo paciente/ })).toBeEnabled();
     expect(menu.getByRole('link', { name: /Empezar entrenamiento/ })).toHaveAttribute('href', '/libreta');
 
     await user.keyboard('{Escape}');

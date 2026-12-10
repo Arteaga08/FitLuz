@@ -12,9 +12,11 @@ import type { PrivacyNoticeService } from './privacyNoticeService';
 
 type ConsentServiceDeps = {
   audit: Pick<AuditService, 'record'>;
-  notices: Pick<PrivacyNoticeService, 'getCurrent'>;
+  notices: Pick<PrivacyNoticeService, 'getCurrent' | 'publish'>;
   getClinicName: () => Promise<string>;
   clientUrl: string;
+  // Published when a link is asked for and there is no notice yet. Never set in production.
+  provisionalNotice?: string | undefined;
 };
 
 type AcceptInput = { noticeVersion: number; ip?: string | undefined; userAgent?: string | undefined };
@@ -26,7 +28,7 @@ const NO_NOTICE_MESSAGE = 'Publica el aviso de privacidad antes de generar enlac
 const NO_PUBLIC_NOTICE_MESSAGE = 'Todavía no hay un aviso de privacidad publicado.';
 const NOTICE_CHANGED_MESSAGE = 'El aviso cambió. Recarga la página para leer la versión vigente.';
 
-const createConsentService = ({ audit, notices, getClinicName, clientUrl }: ConsentServiceDeps) => {
+const createConsentService = ({ audit, notices, getClinicName, clientUrl, provisionalNotice }: ConsentServiceDeps) => {
   const baseUrl = clientUrl.replace(/\/+$/, '');
 
   const requirePatient = async (patientId: string): Promise<void> => {
@@ -52,7 +54,10 @@ const createConsentService = ({ audit, notices, getClinicName, clientUrl }: Cons
 
   const createLink = async (patientId: string, actor: Actor): Promise<ConsentLinkDto> => {
     await requirePatient(patientId);
-    if (!(await notices.getCurrent())) throw new AppError(NO_NOTICE_MESSAGE, 409);
+    if (!(await notices.getCurrent())) {
+      if (!provisionalNotice) throw new AppError(NO_NOTICE_MESSAGE, 409);
+      await notices.publish(provisionalNotice, actor);
+    }
     const token = generateToken(32);
     const expiresAt = new Date(Date.now() + CONSENT_TOKEN_TTL_MS);
     // Upsert by patient: the previous link, if any, stops working the moment this one exists.

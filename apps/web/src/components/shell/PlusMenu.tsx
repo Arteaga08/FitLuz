@@ -2,6 +2,7 @@
 
 import { BarbellIcon, CalendarPlusIcon, CheckSquareIcon, PlusIcon, UserPlusIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
+import { usePatientActions } from '@/components/patients/PatientsProvider';
 import { Dialog } from '@/components/ui/Dialog';
 import { messages } from '@/lib/messages/es-MX';
 import { PlusChoice } from './PlusChoice';
@@ -12,6 +13,11 @@ const { plus } = messages.owner;
 const PlusMenu = () => {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const { openNewPatient } = usePatientActions();
+  const newPatient = () => {
+    close();
+    openNewPatient();
+  };
 
   return (
     <>
@@ -27,7 +33,7 @@ const PlusMenu = () => {
       <Dialog open={open} onClose={close} title={plus.title} className="mx-auto mt-auto mb-[100px]">
         <PlusChoice icon={CalendarPlusIcon} {...plus.appointment} />
         <PlusChoice icon={CheckSquareIcon} {...plus.task} />
-        <PlusChoice icon={UserPlusIcon} {...plus.patient} />
+        <PlusChoice icon={UserPlusIcon} {...plus.patient} onSelect={newPatient} />
         <PlusChoice icon={BarbellIcon} {...plus.workout} href={ownerSections.log.href} onSelect={close} />
       </Dialog>
     </>

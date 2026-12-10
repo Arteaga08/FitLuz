@@ -2,9 +2,10 @@
 
 ## Legal / privacidad (se retoma en B2, Pacientes)
 - [ ] Texto del aviso de privacidad: lo entrega la nutrióloga o su asesor. No se inventa.
+- [ ] Mientras llega, en desarrollo se publica solo un aviso provisional (`apps/api/src/config/provisionalNotice.ts`) al generar el primer enlace. Producción sigue exigiendo el real. Borrar ese archivo cuando exista el definitivo; no vale como consentimiento de pacientes reales.
 - [ ] Preparar la lista de contenido requerido para que lo redacten: responsable, finalidades, datos sensibles, cómo ejercer ARCO, transferencias y contacto.
 - [x] Versiones inmutables del aviso con hash del texto; el consentimiento guarda versión, hash, fecha, IP y navegador (B2).
-- [ ] Casilla de aceptación sin marcar (consentimiento expreso para datos sensibles). Queda para F1: el backend ya exige `noticeVersion`.
+- [x] Casilla de aceptación sin marcar (consentimiento expreso para datos sensibles), en `/consentimiento/:token` (F1).
 - [x] Marcar "requiere nuevo consentimiento" cuando se publique una versión nueva (`renewal_required`, B2).
 - [ ] Confirmar con el asesor si los registros de consentimiento deben conservarse tras un borrado definitivo (hoy se conservan).
 
@@ -62,7 +63,7 @@
 - [ ] No se audita la lectura de datos clínicos (sí exportaciones y PDF).
 - [ ] `AuditLog` guarda IPs sin plazo de conservación.
 - [ ] La edición de pacientes tiene la misma carrera de lectura-escritura que planes y mediciones.
-- [ ] F1: las páginas de consentimiento necesitan `Referrer-Policy: no-referrer` (el token va en la URL).
+- [x] La página de consentimiento manda `Referrer-Policy: no-referrer` (F1).
 - [ ] P1: fijar la versión de la imagen base `node:22-slim`.
 - [ ] P1: poner `TRUST_PROXY_HOPS` en Railway (ahora es obligatorio) y confirmarlo con los logs.
 
@@ -77,6 +78,9 @@
 - [ ] F7: mostrar `note` y `coachComment` como texto, nunca como HTML.
 
 ## Web (revisión F0)
-- [ ] P1: la API ve la IP del servidor de Next, no la del visitante (el reenvío no agrega `X-Forwarded-For`). Definir el proxy de enfrente y `TRUST_PROXY_HOPS`, reenviar `x-forwarded-for` en `ownerSession.ts` y confirmarlo con los logs. Si no, 5 PIN fallidos de cualquiera bloquean a todos 15 minutos.
+- [ ] P1: la API ve la IP del servidor de Next, no la del visitante (el reenvío no agrega `X-Forwarded-For`). Definir el proxy de enfrente y `TRUST_PROXY_HOPS`, reenviar `x-forwarded-for` en `ownerSession.ts` y confirmarlo con los logs. Si no, 5 PIN fallidos de cualquiera bloquean a todos 15 minutos; cada consentimiento guardaría la IP de Next como evidencia, y el límite público (20 peticiones cada 15 minutos) lo compartirían todos los pacientes (unos 10 consentimientos).
 - [ ] P1: probar en el dominio real el login y el PIN. Con `CLIENT_URL` distinto del dominio (por ejemplo, con y sin `www`), el paciente leería que su acceso venció.
 - [ ] P1: si `API_ORIGIN` al correr no es el mismo con el que se compiló, el panel puede quedarse en el esqueleto.
+
+## Pruebas
+- [ ] Prueba intermitente (previa a F1): `exerciseService.test.ts`, "answers 400 for an archived or missing category or equipment". `exerciseService.create` valida categoría y equipo en paralelo, así que cuando fallan los dos puede ganar cualquiera de los mensajes.

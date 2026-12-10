@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { RestoreSession } from '@/components/auth/RestoreSession';
+import { PatientsProvider } from '@/components/patients/PatientsProvider';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import { getOwnerSession } from '@/lib/api/ownerSession';
 import { brandCss } from '@/lib/brand/brandColors';
+import { HeaderSubtitleProvider } from './headerSubtitle';
 import { OwnerDock } from './OwnerDock';
 import { OwnerHeader } from './OwnerHeader';
 
@@ -14,14 +17,20 @@ const OwnerShell = async ({ children }: { children: ReactNode }) => {
   const css = brandCss(settings.primaryColor);
 
   return (
-    <>
+    <ToastProvider>
       {css && <style>{css}</style>}
-      <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email }} />
-      <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
-        {children}
-      </main>
-      <OwnerDock />
-    </>
+      <HeaderSubtitleProvider>
+        <Suspense>
+          <PatientsProvider>
+            <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email }} />
+            <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
+              {children}
+            </main>
+            <OwnerDock />
+          </PatientsProvider>
+        </Suspense>
+      </HeaderSubtitleProvider>
+    </ToastProvider>
   );
 };
 
