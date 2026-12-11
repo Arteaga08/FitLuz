@@ -10,6 +10,9 @@ import {
 } from '@phosphor-icons/react/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import type { CSSProperties } from 'react';
+import { agendaTitle } from '@/lib/agenda/range';
+import { zonedParts } from '@/lib/dates/zonedTime';
+import { messages } from '@/lib/messages/es-MX';
 
 // The fill comes from the label's colour; the state is always said with an icon and a word.
 const tinted = 'border-transparent bg-[color-mix(in_oklab,var(--tag)_22%,var(--surface))]';
@@ -33,5 +36,13 @@ const tagStyle = (event: CalendarEventDto, labels: Labels) =>
 
 const eventName = (event: CalendarEventDto) => (event.kind === 'task' ? event.title : (event.patientName ?? event.title));
 
-export { eventName, looks, tagStyle };
+/** "Martes 8 de diciembre, 11:30 a 12:30". */
+const whenText = ({ date, allDay, startAt, endAt }: CalendarEventDto) => {
+  const time = allDay
+    ? messages.agenda.allDay.toLowerCase()
+    : [startAt, endAt].flatMap((instant) => (instant ? [zonedParts(instant).time] : [])).join(' a ');
+  return `${agendaTitle('dia', date)}, ${time}`;
+};
+
+export { eventName, looks, tagStyle, whenText };
 export type { Labels };

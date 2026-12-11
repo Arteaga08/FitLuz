@@ -1,24 +1,32 @@
 import type { CalendarEventDto } from '@app/shared';
 import { zonedParts } from '@/lib/dates/zonedTime';
 
-const FIRST_HOUR = 7;
-const LAST_HOUR = 20;
+const ROW_MINUTES = 30;
+const FIRST_ROW = (7 * 60) / ROW_MINUTES;
+const LAST_ROW = (20 * 60 + 30) / ROW_MINUTES;
 const MONTH_VISIBLE = 2;
 
-const hourOf = (event: CalendarEventDto) => Number(zonedParts(event.startAt).time.slice(0, 2));
+const rowOf = (event: CalendarEventDto) => {
+  const [hour = 0, minute = 0] = zonedParts(event.startAt).time.split(':').map(Number);
+  return Math.floor((hour * 60 + minute) / ROW_MINUTES);
+};
+
+const rowLabel = (row: number) =>
+  `${String(Math.floor((row * ROW_MINUTES) / 60)).padStart(2, '0')}:${String((row * ROW_MINUTES) % 60).padStart(2, '0')}`;
 
 // Events arrive sorted by start, and keep that order in every cell. No heights proportional to the duration.
 const gridLayout = (events: CalendarEventDto[], days: string[]) => {
   const shown = events.filter((event) => days.includes(event.date));
-  const timed = shown.filter((event) => !event.allDay).map((event) => ({ event, hour: hourOf(event) }));
-  const first = Math.min(FIRST_HOUR, ...timed.map(({ hour }) => hour));
-  const last = Math.max(LAST_HOUR, ...timed.map(({ hour }) => hour));
+  const timed = shown.filter((event) => !event.allDay).map((event) => ({ event, row: rowOf(event) }));
+  const first = Math.min(FIRST_ROW, ...timed.map(({ row }) => row));
+  const last = Math.max(LAST_ROW, ...timed.map(({ row }) => row));
 
   return {
-    hours: Array.from({ length: last - first + 1 }, (_, index) => first + index),
+    /** "07:00", "07:30"… */
+    rows: Array.from({ length: last - first + 1 }, (_, index) => rowLabel(first + index)),
     allDay: (day: string) => shown.filter((event) => event.allDay && event.date === day),
-    at: (day: string, hour: number) =>
-      timed.filter((item) => item.hour === hour && item.event.date === day).map(({ event }) => event),
+    at: (day: string, time: string) =>
+      timed.filter((item) => rowLabel(item.row) === time && item.event.date === day).map(({ event }) => event),
   };
 };
 

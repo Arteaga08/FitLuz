@@ -1,14 +1,17 @@
 'use client';
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { fieldBox } from './fieldClasses';
+import { fieldBox, fieldLabel } from './fieldClasses';
 import { useFloatingList } from './useFloatingList';
 
 type Suggestion = { id: string; label: string; hint?: string };
 
 type ComboboxProps = {
-  /** Only read aloud: the column or the row already says what the field is. */
+  /** Only read aloud unless `showLabel`: the column or the row already says what the field is. */
   label: string;
+  showLabel?: boolean;
+  /** Which suggestion she chose, when the text alone does not say it. */
+  onPick?: (suggestion: Suggestion) => void;
   value: string;
   onChange: (value: string) => void;
   suggestions: readonly Suggestion[];
@@ -23,7 +26,7 @@ type ComboboxProps = {
 const LIST_MIN_WIDTH = 240;
 
 // Free text with help: what she types stays, picking a suggestion is optional.
-const Combobox = ({ label, value, onChange, suggestions, onOpenChange, placeholder, maxLength, invalid, describedBy }: ComboboxProps) => {
+const Combobox = ({ label, showLabel = false, onPick, value, onChange, suggestions, onOpenChange, placeholder, maxLength, invalid, describedBy }: ComboboxProps) => {
   const id = useId();
   const [open, setOpen] = useState(false);
   /** -1: nothing highlighted, so Enter keeps what was typed. */
@@ -44,6 +47,7 @@ const Combobox = ({ label, value, onChange, suggestions, onOpenChange, placehold
     const found = suggestions[index];
     if (!found) return;
     onChange(found.label);
+    onPick?.(found);
     show(false);
   };
 
@@ -67,10 +71,16 @@ const Combobox = ({ label, value, onChange, suggestions, onOpenChange, placehold
 
   return (
     <div className="relative min-w-0">
+      {showLabel && (
+        <label htmlFor={`${id}-input`} className={`${fieldLabel} mb-1.5 block cursor-text`}>
+          {label}
+        </label>
+      )}
       <input
+        id={`${id}-input`}
         ref={field}
         role="combobox"
-        aria-label={label}
+        aria-label={showLabel ? undefined : label}
         aria-expanded={shown}
         aria-controls={shown ? `${id}-list` : undefined}
         aria-autocomplete="list"
@@ -89,7 +99,7 @@ const Combobox = ({ label, value, onChange, suggestions, onOpenChange, placehold
         onKeyDown={onKeyDown}
         // However the focus leaves: Tab, a tap elsewhere or the arrows of a phone keyboard.
         onBlur={() => show(false)}
-        className={`${fieldBox} h-11 min-w-0 !px-2 text-center`}
+        className={`${fieldBox} h-11 min-w-0 ${showLabel ? '' : '!px-2 text-center'}`}
       />
       {shown && (
         <ul

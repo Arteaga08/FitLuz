@@ -69,8 +69,8 @@ describe('agenda', () => {
     expect(await screen.findByText('Prueba Ana')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '7 al 13 de diciembre' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mar 8 · Hoy' })).toBeInTheDocument();
-    expect(slot('2026-12-08 11:00').getByText('11:30 · Seguimiento')).toBeInTheDocument();
-    expect(slot('2026-12-08 11:00').getByText('Por confirmar')).toBeInTheDocument();
+    expect(slot('2026-12-08 11:30').getByText('Seguimiento')).toBeInTheDocument();
+    expect(slot('2026-12-08 11:30').getByText('Por confirmar')).toBeInTheDocument();
     expect(slot('2026-12-08 todo').getByText('Pedir báscula')).toHaveClass('line-through');
     expect(asked()).toEqual(['/api/v1/calendar-events?from=2026-12-07&to=2026-12-13']);
   });

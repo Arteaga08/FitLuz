@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
+import { AgendaProvider } from '@/components/agenda/AgendaProvider';
 import { RestoreSession } from '@/components/auth/RestoreSession';
 import { PatientsProvider } from '@/components/patients/PatientsProvider';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -21,13 +22,15 @@ const OwnerShell = async ({ children }: { children: ReactNode }) => {
       {css && <style>{css}</style>}
       <HeaderSubtitleProvider>
         <Suspense>
-          <PatientsProvider>
-            <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email }} />
-            <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
-              {children}
-            </main>
-            <OwnerDock />
-          </PatientsProvider>
+          <AgendaProvider>
+            <PatientsProvider>
+              <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email }} />
+              <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
+                {children}
+              </main>
+              <OwnerDock />
+            </PatientsProvider>
+          </AgendaProvider>
         </Suspense>
       </HeaderSubtitleProvider>
     </ToastProvider>
