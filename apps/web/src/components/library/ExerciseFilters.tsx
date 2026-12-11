@@ -1,13 +1,11 @@
 'use client';
 
 import type { LibraryTermDto } from '@app/shared';
-import { MagnifyingGlassIcon } from '@phosphor-icons/react/ssr';
 import type { ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { fieldBox } from '@/components/ui/fieldClasses';
 import { Select } from '@/components/ui/Select';
-import { LIBRARY_SEARCH_MAX } from '@/lib/library/limits';
 import { messages } from '@/lib/messages/es-MX';
+import { SearchBox } from './SearchBox';
 import type { Filters } from './useExerciseList';
 
 type ExerciseFiltersProps = {
@@ -33,23 +31,7 @@ const toOptions = (all: string, terms: LibraryTermDto[]) => [
 const ExerciseFilters = ({ search, onSearch, filters, onFilter, categories, equipment, children }: ExerciseFiltersProps) => (
   <>
     <div className="flex flex-wrap gap-3">
-      <div className="relative min-w-[220px] flex-1">
-        <MagnifyingGlassIcon
-          weight="bold"
-          size={18}
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
-        />
-        <input
-          type="search"
-          aria-label={text.search}
-          placeholder={text.search}
-          maxLength={LIBRARY_SEARCH_MAX}
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          className={`${fieldBox} h-11 pl-10`}
-        />
-      </div>
+      <SearchBox label={text.search} value={search} onChange={onSearch} />
       <div className="min-w-[140px] flex-1 sm:w-[200px] sm:flex-none">
         <Select
           label={text.category}

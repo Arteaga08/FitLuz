@@ -1,10 +1,9 @@
 'use client';
 
-import { ForkKnifeIcon } from '@phosphor-icons/react/ssr';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { Tabs } from '@/components/ui/Tabs';
 import { messages } from '@/lib/messages/es-MX';
 import { ExerciseList } from './ExerciseList';
+import { FoodList } from './FoodList';
 import { useLibraryTab } from './useLibraryTab';
 
 const text = messages.library;
@@ -18,7 +17,7 @@ const LibraryView = () => {
 
   return (
     <Tabs label={text.sections} tabs={tabs} value={tab} onChange={selectTab}>
-      {tab === 'ejercicios' ? <ExerciseList /> : <EmptyState icon={ForkKnifeIcon} text={text.foodsSoon} />}
+      {tab === 'ejercicios' ? <ExerciseList /> : <FoodList />}
     </Tabs>
   );
 };
