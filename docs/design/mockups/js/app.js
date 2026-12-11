@@ -9,6 +9,7 @@ import { workoutList } from './ownerLog.js';
 import { account, settings, pickColor } from './account.js';
 import { routineForm } from './routine.js';
 import { library, libraryActions } from './library.js';
+import { planActions } from './planFile.js';
 
 const sections = [['home', 'Inicio', 'house'], ['patients', 'Pacientes', 'users'], ['calendar', 'Agenda', 'calendar-blank'], ['log', 'Libreta', 'barbell'], ['library', 'Biblioteca', 'books']];
 const subtitles = { home: 'Martes 8 de diciembre', patients: '4 activos', calendar: 'Diciembre de 2026', log: '', library: 'Ejercicios y plantillas' };
@@ -53,6 +54,7 @@ const plusMenu = () => `
 const actions = {
   ...workoutActions,
   ...libraryActions,
+  ...planActions,
   go: (el) => { logTab = 'list'; go(el.dataset.arg); },
   plus: () => open($('#plus'), plusMenu()),
   account: () => open($('#account'), account()),

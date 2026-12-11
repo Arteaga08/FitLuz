@@ -26,3 +26,9 @@ button.line{cursor:pointer}
 #editor .set-lines>span,#editor .food-lines>span{text-align:center}
 #editor .set-lines input.input,#editor .food-lines input.input{text-align:center}
 .day-empty{text-align:center;max-width:none;padding:12px 0}
+.plan-top{gap:8px;padding:8px 0}
+.plan-actions{gap:8px;margin-top:12px}
+.plan-seg{align-self:flex-start}
+.d-foot .error.spacer{align-self:center}
+.reviewer{margin-top:24px;padding-top:12px;border-top:1px dashed var(--border)}
+@media (max-width:640px){.draft-row{gap:8px}.draft-row>.spacer{flex-basis:100%}}
