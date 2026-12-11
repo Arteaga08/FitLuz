@@ -2,6 +2,7 @@
 
 import type { PatientDetail } from '@app/shared';
 import { useState } from 'react';
+import { useAgendaActions } from '@/components/agenda/AgendaProvider';
 import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
@@ -12,6 +13,7 @@ import { LoadError } from '../LoadError';
 import type { FileTab } from '../useFileParams';
 import { ConsentTab } from './ConsentTab';
 import { DataTab } from './DataTab';
+import { AppointmentsTab } from './appointments/AppointmentsTab';
 import { FileHeader } from './FileHeader';
 import { LibraryTab } from './LibraryTab';
 import { PlansTab } from './plans/PlansTab';
@@ -31,6 +33,7 @@ const tabs = [
   { id: 'seguimiento', label: text.tracking },
   { id: 'planes', label: text.plans },
   { id: 'libreta', label: text.library },
+  { id: 'citas', label: text.visits },
   { id: 'consentimiento', label: text.consent },
 ] as const;
 
@@ -64,6 +67,7 @@ const FileBody = ({ patient, tab, onTab, onClose, onChanged, editing, onEditing,
     {tab === 'seguimiento' && <TrackingTab patient={patient} />}
     {tab === 'planes' && <PlansTab patient={patient} />}
     {tab === 'libreta' && <LibraryTab patient={patient} />}
+    {tab === 'citas' && <AppointmentsTab patient={patient} />}
     {tab === 'consentimiento' && <ConsentTab patient={patient} />}
   </Tabs>
 );
@@ -73,7 +77,9 @@ const FileContent = ({ patientId, ...props }: PatientFileDialogProps & { patient
   // The patient may have accepted on their phone since the record opened.
   const onConsent = props.tab === 'consentimiento' ? 'consent' : '';
   const patient = useResource(patientId, () => patientsApi.get(patientId), onConsent);
-  const balance = useResource(patientId, () => patientsApi.balance(patientId));
+  const { revision } = useAgendaActions();
+  // An appointment marked attended or paid changes what is owed.
+  const balance = useResource(patientId, () => patientsApi.balance(patientId), String(revision));
   const [editing, setEditing] = useState(false);
   const { data, error } = patient;
 

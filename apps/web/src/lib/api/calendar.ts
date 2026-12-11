@@ -2,6 +2,9 @@ import type { CalendarEventDto, CalendarLabelDto, EventStatus, PaymentStatus, Wh
 import type { EventChanges, NewEventBody } from '@/lib/agenda/eventForm';
 import { api } from './client';
 
+// High enough that every upcoming appointment comes in the first page.
+const PATIENT_EVENTS_PAGE = 50;
+
 const one = (id: string) => `/calendar-events/${encodeURIComponent(id)}`;
 
 const calendarApi = {
@@ -9,6 +12,9 @@ const calendarApi = {
   events: (from: string, to: string) => api.get<CalendarEventDto[]>(`/calendar-events?${new URLSearchParams({ from, to })}`),
   /** Archived ones too: older events keep their colour. */
   labels: () => api.get<CalendarLabelDto[]>('/calendar-labels?includeArchived=true'),
+  /** Everything of one patient, tasks too, newest first. */
+  patientEvents: (patientId: string, page: number) =>
+    api.page<CalendarEventDto>(`/patients/${encodeURIComponent(patientId)}/events?page=${page}&limit=${PATIENT_EVENTS_PAGE}`),
   create: (body: NewEventBody) => api.post<CalendarEventDto>('/calendar-events', body),
   update: (id: string, changes: EventChanges) => api.patch<CalendarEventDto>(one(id), changes),
   setStatus: (id: string, status: EventStatus) => api.post<CalendarEventDto>(`${one(id)}/status`, { status }),

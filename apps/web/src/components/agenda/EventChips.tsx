@@ -14,9 +14,18 @@ const statusTone: Partial<Record<CalendarEventDto['status'], string>> = {
 };
 
 // Label, state and, for appointments, what it costs and whether it was paid.
+const StatusChip = ({ status }: { status: CalendarEventDto['status'] }) => {
+  const StatusIcon = looks[status].icon;
+  return (
+    <span className={`${chip} ${statusTone[status] ?? ''}`}>
+      <StatusIcon weight="bold" size={14} aria-hidden="true" />
+      {messages.agenda.status[status]}
+    </span>
+  );
+};
+
 const EventChips = ({ event, labels }: { event: CalendarEventDto; labels: Labels }) => {
   const label = labels.get(event.labelId);
-  const StatusIcon = looks[event.status].icon;
 
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -26,10 +35,7 @@ const EventChips = ({ event, labels }: { event: CalendarEventDto; labels: Labels
           {label.name}
         </span>
       )}
-      <span className={`${chip} ${statusTone[event.status] ?? ''}`}>
-        <StatusIcon weight="bold" size={14} aria-hidden="true" />
-        {messages.agenda.status[event.status]}
-      </span>
+      <StatusChip status={event.status} />
       {event.kind === 'appointment' && <span className={chip}>{formatMoney(event.feeCents ?? 0)}</span>}
       {event.paymentStatus === 'paid' && (event.feeCents ?? 0) > 0 && <Chip tone="ok">{messages.agenda.appointment.paid}</Chip>}
       {owesPayment(event) && <Chip tone="bad">{messages.agenda.appointment.unpaid}</Chip>}
@@ -37,4 +43,4 @@ const EventChips = ({ event, labels }: { event: CalendarEventDto; labels: Labels
   );
 };
 
-export { EventChips };
+export { EventChips, StatusChip };

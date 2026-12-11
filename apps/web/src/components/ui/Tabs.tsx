@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 type Tab<T extends string> = { id: T; label: string };
 
@@ -16,6 +16,11 @@ type TabsProps<T extends string> = {
 const Tabs = <T extends string>({ label, tabs, value, onChange, children }: TabsProps<T>) => {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
+
+  // On a phone the open tab may be past the edge, when the address or another screen chose it.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [value]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const current = tabs.findIndex((tab) => tab.id === value);

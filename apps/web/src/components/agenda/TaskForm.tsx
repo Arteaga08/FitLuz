@@ -23,7 +23,9 @@ const TaskForm = ({ event, ...form }: FormProps & { event?: CalendarEventDto }) 
   const { min, max } = scheduleLimits();
   const before = event ? formWhen(event) : { day: min, time: '' };
   const [title, setTitle] = useState(event?.title ?? '');
-  const [patientId, setPatientId] = useState<string | null>(null);
+  const [patient, setPatient] = useState<{ id: string | null; typed: string }>({ id: null, typed: '' });
+  // Optional, but a name typed and never picked must not be lost without a word.
+  const unpicked = !patient.id && patient.typed.trim() !== '';
   const [day, setDay] = useState(before.day);
   const [time, setTime] = useState(before.time);
   const [tried, setTried] = useState(false);
@@ -32,13 +34,14 @@ const TaskForm = ({ event, ...form }: FormProps & { event?: CalendarEventDto }) 
   const errors = {
     title: tried && !title.trim() ? text.writeTitle : undefined,
     label: (tried && !label.value ? text.pickLabel : undefined) ?? label.loadError,
+    patient: tried && unpicked ? text.pickPatient : undefined,
   };
 
   const prepare = () => {
     setTried(true);
-    if (!title.trim() || !label.value) return null;
+    if (!title.trim() || !label.value || unpicked) return null;
     const fields = { title, labelId: label.value, day, time };
-    if (!event) return () => calendarApi.create(newTaskBody({ ...fields, patientId }));
+    if (!event) return () => calendarApi.create(newTaskBody({ ...fields, patientId: patient.id }));
     const changes = taskChanges(event, fields);
     return Object.keys(changes).length > 0 ? () => calendarApi.update(event.id, changes) : async () => event;
   };
@@ -59,7 +62,7 @@ const TaskForm = ({ event, ...form }: FormProps & { event?: CalendarEventDto }) 
           <span className="flex min-h-11 items-center text-muted">{event.patientName ?? text.noPatient}</span>
         </div>
       ) : (
-        <PatientPicker label={text.optionalPatient} onChange={setPatientId} />
+        <PatientPicker label={text.optionalPatient} onChange={(id, typed) => setPatient({ id, typed })} error={errors.patient} />
       )}
       <Select label={text.label} value={label.value} onChange={label.onChange} options={label.options} error={errors.label} />
       <DatePicker label={text.day} value={day} onChange={setDay} min={min} max={max} />

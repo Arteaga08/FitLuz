@@ -4,12 +4,14 @@ import type { CalendarEventDto } from '@app/shared';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { openRecord } from '@/components/patients/useFileParams';
 import { EventDetailDialog } from './EventDetailDialog';
-import { EventFormDialog, type FormTarget } from './EventFormDialog';
+import { EventFormDialog, type AppointmentPreset, type FormTarget } from './EventFormDialog';
 
 type AgendaActions = {
-  newAppointment: (at?: { day: string; time: string }) => void;
+  newAppointment: (preset?: AppointmentPreset) => void;
   newTask: () => void;
   openEvent: (event: CalendarEventDto) => void;
+  /** For a change made outside these dialogs. */
+  changed: () => void;
   /** Grows every time an event changes, so the views load again. */
   revision: number;
 };
@@ -20,6 +22,7 @@ const AgendaContext = createContext<AgendaActions>({
   newAppointment: () => {},
   newTask: () => {},
   openEvent: () => {},
+  changed: () => {},
   revision: 0,
 });
 
@@ -27,21 +30,22 @@ const AgendaContext = createContext<AgendaActions>({
 const AgendaProvider = ({ children }: { children: ReactNode }) => {
   const [open, setOpen] = useState<Open | null>(null);
   const [revision, setRevision] = useState(0);
+  const touch = useCallback(() => setRevision((value) => value + 1), []);
 
   const actions = useMemo(
     () => ({
-      newAppointment: (at?: { day: string; time: string }) => setOpen({ type: 'appointment', ...at }),
+      newAppointment: (preset?: AppointmentPreset) => setOpen({ type: 'appointment', ...preset }),
       newTask: () => setOpen({ type: 'task' }),
       openEvent: (event: CalendarEventDto) => setOpen({ type: 'detail', event }),
+      changed: touch,
       revision,
     }),
-    [revision],
+    [revision, touch],
   );
 
   // A dialog that closes because another one takes its place must not close that one too.
   const closeForm = useCallback(() => setOpen((current) => (current?.type === 'detail' ? current : null)), []);
   const closeDetail = useCallback(() => setOpen((current) => (current?.type === 'detail' ? null : current)), []);
-  const touch = () => setRevision((value) => value + 1);
 
   return (
     <AgendaContext value={actions}>
