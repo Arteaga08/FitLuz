@@ -26,11 +26,12 @@ type CalendarEventLike = {
 const iso = (date: Date | null | undefined): string | null => (date ? date.toISOString() : null);
 
 // Needs the decrypted content: the document only carries it encrypted.
-const toCalendarEventDto = (doc: CalendarEventLike, content: EventContent): CalendarEventDto => ({
+const toCalendarEventDto = (doc: CalendarEventLike, content: EventContent, patientName: string | null): CalendarEventDto => ({
   id: doc._id.toString(),
   kind: doc.kind as CalendarEventKind,
   labelId: doc.labelId.toString(),
   patientId: doc.patientId?.toString() ?? null,
+  patientName,
   title: content.title,
   notes: content.notes,
   startAt: doc.startAt.toISOString(),
