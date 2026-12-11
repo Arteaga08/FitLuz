@@ -9,6 +9,7 @@ import { useResource } from '@/lib/api/useResource';
 import { useToday } from '@/lib/dates/useToday';
 import { zonedParts } from '@/lib/dates/zonedTime';
 import { messages } from '@/lib/messages/es-MX';
+import { useAgendaActions } from './AgendaProvider';
 import { AgendaToolbar } from './AgendaToolbar';
 import { MonthGrid } from './MonthGrid';
 import { TimeGrid } from './TimeGrid';
@@ -21,9 +22,10 @@ const zonedDay = (date: Date) => zonedParts(date).day;
 const AgendaBoard = ({ today }: { today: string }) => {
   const { view, day, views, go } = useAgendaParams(today);
   const { revision } = usePatientActions();
+  const { newAppointment, openEvent, revision: agendaRevision } = useAgendaActions();
   const { from, to, days } = agendaRange(view, day);
-  // A patient renamed or deleted changes what the events show.
-  const events = useResource(`agenda:${from}:${to}`, () => calendarApi.events(from, to), String(revision));
+  // A saved event, or a patient renamed or deleted, changes what is shown.
+  const events = useResource(`agenda:${from}:${to}`, () => calendarApi.events(from, to), `${revision}:${agendaRevision}`);
   const labels = useResource('calendar-labels', calendarApi.labels);
 
   const error = events.error ?? labels.error;
@@ -67,9 +69,17 @@ const AgendaBoard = ({ today }: { today: string }) => {
               events={events.data!}
               labels={byId}
               onOpenDay={(next) => go({ vista: 'dia', dia: next })}
+              onOpenEvent={openEvent}
             />
           ) : (
-            <TimeGrid days={days} today={today} events={events.data!} labels={byId} />
+            <TimeGrid
+              days={days}
+              today={today}
+              events={events.data!}
+              labels={byId}
+              onSlot={(day, time) => newAppointment({ day, time })}
+              onOpenEvent={openEvent}
+            />
           )}
         </>
       )}

@@ -44,8 +44,13 @@ const ListboxField = ({
   useDismiss(root, open, close);
   useFloatingList(trigger, list, open);
 
+  // A long list opens on what is picked. Only the list scrolls, not the dialog around it.
   useEffect(() => {
-    if (open) list.current?.focus({ preventScroll: true });
+    const element = list.current;
+    if (!open || !element) return;
+    element.focus({ preventScroll: true });
+    const current = element.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (current) element.scrollTop = current.offsetTop - (element.clientHeight - current.offsetHeight) / 2;
   }, [open]);
 
   const highlight = (index: number) => {

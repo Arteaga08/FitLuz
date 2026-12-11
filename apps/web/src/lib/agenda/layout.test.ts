@@ -14,27 +14,33 @@ const event = (id: string, day: string, time: string | null): CalendarEventDto =
 const ids = (events: CalendarEventDto[] = []) => events.map((item) => item.id);
 
 describe('gridLayout', () => {
-  it('goes from 07:00 to 20:00 when nothing falls outside', () => {
-    const { hours } = gridLayout([], ['2026-12-08']);
-    expect([hours.at(0), hours.at(-1), hours.length]).toEqual([7, 20, 14]);
+  it('has a row every half hour from 07:00 to 20:30 when nothing falls outside', () => {
+    const { rows } = gridLayout([], ['2026-12-08']);
+    expect([rows.at(0), rows.at(1), rows.at(-1), rows.length]).toEqual(['07:00', '07:30', '20:30', 28]);
   });
 
-  it('puts each event in the row of its hour and the ones without time on top', () => {
-    const events = [event('todo', '2026-12-08', null), event('a', '2026-12-08', '11:00'), event('b', '2026-12-08', '11:45')];
+  it('puts each event in the row of its half hour and the ones without time on top', () => {
+    const events = [
+      event('todo', '2026-12-08', null),
+      event('a', '2026-12-08', '11:00'),
+      event('b', '2026-12-08', '11:15'),
+      event('c', '2026-12-08', '11:45'),
+    ];
     const grid = gridLayout(events, ['2026-12-08']);
     expect(ids(grid.allDay('2026-12-08'))).toEqual(['todo']);
-    expect(ids(grid.at('2026-12-08', 11))).toEqual(['a', 'b']);
-    expect(grid.at('2026-12-08', 12)).toEqual([]);
+    expect(ids(grid.at('2026-12-08', '11:00'))).toEqual(['a', 'b']);
+    expect(ids(grid.at('2026-12-08', '11:30'))).toEqual(['c']);
+    expect(grid.at('2026-12-08', '12:00')).toEqual([]);
   });
 
   it('grows to show an event before or after the usual hours', () => {
-    const { hours } = gridLayout([event('a', '2026-12-08', '06:15'), event('b', '2026-12-09', '22:00')], ['2026-12-08', '2026-12-09']);
-    expect([hours.at(0), hours.at(-1)]).toEqual([6, 22]);
+    const { rows } = gridLayout([event('a', '2026-12-08', '06:45'), event('b', '2026-12-09', '22:00')], ['2026-12-08', '2026-12-09']);
+    expect([rows.at(0), rows.at(-1)]).toEqual(['06:30', '22:00']);
   });
 
   it('ignores events of days that are not on screen', () => {
-    const { hours } = gridLayout([event('a', '2026-12-09', '06:00')], ['2026-12-08']);
-    expect(hours.at(0)).toBe(7);
+    const { rows } = gridLayout([event('a', '2026-12-09', '06:00')], ['2026-12-08']);
+    expect(rows.at(0)).toBe('07:00');
   });
 });
 

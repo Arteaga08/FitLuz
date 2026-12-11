@@ -16,10 +16,11 @@ type MonthGridProps = {
   events: CalendarEventDto[];
   labels: Labels;
   onOpenDay: (day: string) => void;
+  onOpenEvent: (event: CalendarEventDto) => void;
 };
 
 // On a phone there is no room for names: the day shows how many there are.
-const MonthGrid = ({ days, month, today, events, labels, onOpenDay }: MonthGridProps) => (
+const MonthGrid = ({ days, month, today, events, labels, onOpenDay, onOpenEvent }: MonthGridProps) => (
   <div className="grid grid-cols-7 overflow-hidden rounded-panel bg-surface">
     {messages.ui.weekdayNames.map((name) => (
       <div key={name} aria-hidden="true" className="bg-raised py-2.5 text-center text-sm font-semibold">
@@ -50,7 +51,7 @@ const MonthGrid = ({ days, month, today, events, labels, onOpenDay }: MonthGridP
           </button>
           <div className="flex flex-col gap-[3px] max-[760px]:hidden">
             {visible.map((event) => (
-              <EventChip key={event.id} event={event} labels={labels} compact />
+              <EventChip key={event.id} event={event} labels={labels} onOpen={onOpenEvent} compact />
             ))}
             {more > 0 && <span className="text-[0.8125rem] text-muted">{text.more(more)}</span>}
           </div>
