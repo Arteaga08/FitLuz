@@ -1,8 +1,8 @@
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--paper);color:var(--ink);font:400 .9375rem/1.5 'DM Sans',sans-serif}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:400 .9375rem/1.5 var(--font-body)}
 body{font-variant-numeric:tabular-nums;min-height:100dvh}
 h1,h2,h3{margin:0;line-height:1.15}
-h1,.display{font-family:'Sora',sans-serif;font-weight:600;font-size:1.875rem;letter-spacing:-.025em}
+h1,.display{font-family:var(--font-display);font-weight:600;font-size:1.875rem;letter-spacing:-.025em}
 h2{font-size:1.125rem;font-weight:600}
 h3{font-size:.9375rem;font-weight:600}
 p{margin:0;max-width:70ch}
@@ -69,7 +69,7 @@ select.input{padding:0 14px}
 select::picker-icon{content:'';flex:none;width:7px;height:7px;margin-right:2px;border:solid var(--muted);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
 select:open::picker-icon{transform:translateY(2px) rotate(225deg)}
 ::picker(select){background:var(--raised);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-control);padding:6px;margin-block:6px;box-shadow:var(--shadow-dialog);min-width:max(anchor-size(width),180px)}
-select option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:.9375rem;font-weight:500;background:transparent}
+select option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;font-family:var(--font-body);font-size:.9375rem;font-weight:500;background:transparent}
 select option:hover,select option:focus-visible{background:var(--surface)}
 select option:checked{background:var(--brand-soft);font-weight:700}
 select option::checkmark{order:1;color:var(--ink)}

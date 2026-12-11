@@ -1,5 +1,5 @@
 import { $, icon, closeBtn, toast, open, dockItem } from './ui.js';
-import { home } from './home.js';
+import { home, homeActions } from './home.js';
 import { patients } from './patients.js';
 import { showFile, patientForm } from './file.js';
 import { calendar } from './calendar.js';
@@ -8,7 +8,8 @@ import { TODAY } from './agendaData.js';
 import { ownerSession, workoutActions } from './workout.js';
 import { weekView, historyView } from './records.js';
 import { workoutList } from './ownerLog.js';
-import { account, settings, pickColor } from './account.js';
+import { account, settings, accountActions } from './account.js';
+import { panelActions } from './settingsPanels.js';
 import { routineForm } from './routine.js';
 import { library, libraryActions } from './library.js';
 import { planActions } from './planFile.js';
@@ -59,6 +60,9 @@ const actions = {
   ...workoutActions,
   ...libraryActions,
   ...planActions,
+  ...accountActions,
+  ...panelActions,
+  ...homeActions(() => render()),
   ...agendaActions({ sheet: (html) => sheet(html), refresh: () => render() }),
   calDay: (el) => { calDay = Number(el.dataset.arg); calView = 'day'; render(); },
   calToday: () => { calDay = TODAY; render(); },
@@ -73,7 +77,6 @@ const actions = {
   saved: (el) => { $('#sheet').close(); toast(el.dataset.arg); },
   logTab: (el) => { logTab = el.dataset.arg; render(); },
   calView: (el) => { calView = el.dataset.arg; render(); },
-  color: pickColor,
   routine: (el) => sheet(routineForm(el.dataset.arg)),
   start: (el) => { workoutId = el.dataset.arg; logTab = 'session'; render(); scrollTo(0, 0); },
   toggleDay: (el) => el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'),
