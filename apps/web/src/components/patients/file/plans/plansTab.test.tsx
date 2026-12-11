@@ -24,6 +24,12 @@ const plan = (id: string, status: PlanSummary['status'], extra: Partial<PlanSumm
   ...extra,
 });
 
+const detail = {
+  ...plan('9', 'draft'),
+  routine: { baseWeek: [], overrides: [] },
+  diet: { days: [], notes: '' },
+};
+
 type Call = { method: string; path: string; body: Record<string, unknown> };
 
 let calls: Call[] = [];
@@ -39,7 +45,10 @@ const serve = (override: (call: Call) => Response | undefined = () => undefined)
         body: init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
       };
       calls.push(call);
-      return override(call) ?? success(call.method === 'GET' ? plans : undefined);
+      const created = call.method === 'POST' ? plan('9', 'draft') : undefined;
+      // The editor that opens after creating asks for the whole plan.
+      const one = call.path.startsWith('/plans/') ? detail : plans;
+      return override(call) ?? success(call.method === 'GET' ? one : created);
     }),
   );
 };

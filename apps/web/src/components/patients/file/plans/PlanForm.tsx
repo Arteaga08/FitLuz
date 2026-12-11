@@ -1,6 +1,6 @@
 'use client';
 
-import type { PlanSummary } from '@app/shared';
+import type { PlanDetail, PlanSummary } from '@app/shared';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
@@ -20,7 +20,7 @@ type PlanFormProps = {
   /** The plan being copied, or null for an empty one. */
   source: PlanSummary | null;
   onCancel: () => void;
-  onCreated: () => void;
+  onCreated: (plan: PlanDetail) => void;
 };
 
 const text = messages.plans.form;
@@ -50,9 +50,9 @@ const PlanForm = ({ patientId, source, onCancel, onCreated }: PlanFormProps) => 
     setSaving(true);
     try {
       const input = { ...values, title: values.title.trim() };
-      await (source ? plansApi.duplicate(source.id, input) : plansApi.create(patientId, input));
+      const created = await (source ? plansApi.duplicate(source.id, input) : plansApi.create(patientId, input));
       notify(text.done);
-      onCreated();
+      onCreated(created);
     } catch (error) {
       setFailure(toErrorMessage(error));
     } finally {

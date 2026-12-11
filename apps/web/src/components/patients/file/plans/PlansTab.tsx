@@ -15,6 +15,7 @@ import { ActivePlanCard } from './ActivePlanCard';
 import { DraftPlans } from './DraftPlans';
 import { PastPlans } from './PastPlans';
 import { PlanConfirm, type PlanQuestion } from './PlanConfirm';
+import { PlanEditorDialog } from './PlanEditorDialog';
 import { PlanForm } from './PlanForm';
 
 const text = messages.plans;
@@ -27,6 +28,7 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
   const plans = useResource(patient.id, () => plansApi.list(patient.id), String(version));
   const [creating, setCreating] = useState<Creating>(null);
   const [question, setQuestion] = useState<PlanQuestion | null>(null);
+  const [editing, setEditing] = useState<PlanSummary | null>(null);
   const reload = () => setVersion((value) => value + 1);
   const { data, error } = plans;
 
@@ -64,15 +66,19 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
               {text.duplicateLast}
             </Button>
           </div>
-          <ActivePlanCard plan={active} />
-          {drafts.length > 0 && (
-            <DraftPlans
-              plans={drafts}
-              onActivate={(plan) => setQuestion({ kind: 'activate', plan })}
-              onRemove={(plan) => setQuestion({ kind: 'remove', plan })}
-            />
-          )}
-          {past.length > 0 && <PastPlans plans={past} />}
+          {/* The cards measure themselves to shorten their buttons. */}
+          <div className="@container flex flex-col gap-3">
+            <ActivePlanCard plan={active} onEdit={setEditing} />
+            {drafts.length > 0 && (
+              <DraftPlans
+                plans={drafts}
+                onEdit={setEditing}
+                onActivate={(plan) => setQuestion({ kind: 'activate', plan })}
+                onRemove={(plan) => setQuestion({ kind: 'remove', plan })}
+              />
+            )}
+            {past.length > 0 && <PastPlans plans={past} />}
+          </div>
         </>
       ) : (
         <EmptyState
@@ -92,12 +98,14 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
           patientId={patient.id}
           source={source}
           onCancel={() => setCreating(null)}
-          onCreated={() => {
+          onCreated={(plan) => {
             setCreating(null);
+            setEditing(plan);
             reload();
           }}
         />
       </Dialog>
+      <PlanEditorDialog plan={editing} onClose={() => setEditing(null)} onSaved={reload} />
       <PlanConfirm question={question} current={active} onClose={() => setQuestion(null)} onSettled={reload} />
     </div>
   );
