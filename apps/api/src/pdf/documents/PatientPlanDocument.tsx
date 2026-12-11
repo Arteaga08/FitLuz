@@ -25,7 +25,7 @@ const PatientPlanDocument = ({ view, branding }: { view: PatientPlanView; brandi
           facts={view.facts}
         />
         <ProgressSection progress={view.progress} />
-        <PageFooter generatedOn={view.generatedOn} />
+        <PageFooter generatedOn={view.generatedOn} dateOnly />
       </Page>
       {view.diet ? (
         <Page size="LETTER" orientation="landscape" style={calendarPage}>
@@ -35,7 +35,7 @@ const PatientPlanDocument = ({ view, branding }: { view: PatientPlanView; brandi
             subtitle={[view.patientName, calories, view.range].filter(Boolean).join(' · ')}
           />
           <DietSection diet={view.diet} />
-          <PageFooter generatedOn={view.generatedOn} inset={36} />
+          <PageFooter generatedOn={view.generatedOn} inset={36} dateOnly />
         </Page>
       ) : null}
       {view.routine ? (
@@ -46,7 +46,7 @@ const PatientPlanDocument = ({ view, branding }: { view: PatientPlanView; brandi
             subtitle={`${view.patientName} · ${view.planTitle} · series × repeticiones`}
           />
           <RoutineSection routine={view.routine} />
-          <PageFooter generatedOn={view.generatedOn} inset={36} />
+          <PageFooter generatedOn={view.generatedOn} inset={36} dateOnly />
         </Page>
       ) : null}
     </Document>

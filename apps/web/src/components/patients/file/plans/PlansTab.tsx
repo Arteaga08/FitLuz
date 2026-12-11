@@ -17,6 +17,7 @@ import { PastPlans } from './PastPlans';
 import { PlanConfirm, type PlanQuestion } from './PlanConfirm';
 import { PlanEditorDialog } from './PlanEditorDialog';
 import { PlanForm } from './PlanForm';
+import { PlanViewerDialog } from './PlanViewerDialog';
 
 const text = messages.plans;
 
@@ -29,6 +30,7 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
   const [creating, setCreating] = useState<Creating>(null);
   const [question, setQuestion] = useState<PlanQuestion | null>(null);
   const [editing, setEditing] = useState<PlanSummary | null>(null);
+  const [viewing, setViewing] = useState<PlanSummary | null>(null);
   const reload = () => setVersion((value) => value + 1);
   const { data, error } = plans;
 
@@ -68,7 +70,7 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
           </div>
           {/* The cards measure themselves to shorten their buttons. */}
           <div className="@container flex flex-col gap-3">
-            <ActivePlanCard plan={active} onEdit={setEditing} />
+            <ActivePlanCard plan={active} patient={patient} onEdit={setEditing} />
             {drafts.length > 0 && (
               <DraftPlans
                 plans={drafts}
@@ -77,7 +79,7 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
                 onRemove={(plan) => setQuestion({ kind: 'remove', plan })}
               />
             )}
-            {past.length > 0 && <PastPlans plans={past} />}
+            {past.length > 0 && <PastPlans plans={past} onView={setViewing} />}
           </div>
         </>
       ) : (
@@ -105,6 +107,15 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
           }}
         />
       </Dialog>
+      <PlanViewerDialog
+        plan={viewing}
+        patient={patient}
+        onClose={() => setViewing(null)}
+        onDuplicate={(plan) => {
+          setViewing(null);
+          setCreating(plan);
+        }}
+      />
       <PlanEditorDialog plan={editing} onClose={() => setEditing(null)} onSaved={reload} />
       <PlanConfirm question={question} current={active} onClose={() => setQuestion(null)} onSettled={reload} />
     </div>

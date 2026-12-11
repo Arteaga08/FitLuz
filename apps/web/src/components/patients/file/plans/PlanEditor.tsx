@@ -2,6 +2,7 @@
 
 import type { PlanDetail } from '@app/shared';
 import { useState, type FormEvent } from 'react';
+import { DietEditor } from '@/components/plans/DietEditor';
 import { RoutineEditor } from '@/components/plans/RoutineEditor';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
@@ -17,6 +18,7 @@ import { useResource } from '@/lib/api/useResource';
 import { addMonths, toIso } from '@/lib/dates/calendar';
 import { PLAN_TITLE_MAX } from '@/lib/library/limits';
 import { messages } from '@/lib/messages/es-MX';
+import { findDietProblem, type DietProblem } from '@/lib/plans/dietProblem';
 import { toPlanChanges, toPlanDraft, type PlanDraft } from '@/lib/plans/planDraft';
 import { lastDay, validatePlanForm, type PlanFormErrors } from '@/lib/plans/planForm';
 
@@ -43,6 +45,7 @@ const PlanEditor = ({ plan, onDirty, onCancel, onSaved }: PlanEditorProps) => {
   const [saved] = useState(() => snapshot(toPlanDraft(plan)));
   const [section, setSection] = useState<Section>('routine');
   const [errors, setErrors] = useState<PlanFormErrors>({});
+  const [problem, setProblem] = useState<DietProblem | null>(null);
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
   // Only to mark what is archived: without it the plan edits the same.
@@ -66,6 +69,12 @@ const PlanEditor = ({ plan, onDirty, onCancel, onSaved }: PlanEditorProps) => {
     if (Object.keys(found).length > 0) {
       // The name and the dates are at the top, out of sight after a long routine.
       (event.currentTarget as HTMLElement).scrollIntoView?.({ block: 'start' });
+      return;
+    }
+    const inDiet = findDietProblem(draft.diet);
+    setProblem(inDiet);
+    if (inDiet) {
+      setSection('diet');
       return;
     }
     setSaving(true);
@@ -138,7 +147,14 @@ const PlanEditor = ({ plan, onDirty, onCancel, onSaved }: PlanEditorProps) => {
       {section === 'routine' ? (
         <RoutineEditor value={draft.routine} archivedIds={archivedIds} onChange={(routine) => change({ routine })} />
       ) : (
-        <p className="py-3 text-center text-muted">{text.dietSoon}</p>
+        <DietEditor
+          value={draft.diet}
+          problem={problem}
+          onChange={(diet) => {
+            setProblem(null);
+            change({ diet });
+          }}
+        />
       )}
       {/* Stays at the bottom of the box, however long the day is. */}
       <div className="sticky -bottom-5 z-[5] -mx-5 -mb-5 flex flex-col gap-2 bg-surface px-5 pt-3 pb-5">
