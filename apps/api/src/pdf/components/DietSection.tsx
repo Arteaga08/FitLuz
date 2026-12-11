@@ -1,39 +1,45 @@
 import { Text, View } from '@react-pdf/renderer';
+import { cellWidth } from '../../services/pdfViewModels/dietFit';
 import type { DietCalendar } from '../../services/pdfViewModels/planSections';
 import { fitWord } from '../textFit';
 import { COLORS, bold, display, px } from '../theme';
 
-const LABEL_WIDTH = px(92);
-// "Postentrenamiento" must not run over Monday.
-const LABEL_BOX = { width: 86, size: 18, minSize: 10.5, charWidth: 0.46 };
+const DAY_WIDTH = px(92);
+// Short or long, whatever a cell says sits in its middle.
+const CELL = { flex: 1, paddingVertical: px(8), paddingHorizontal: px(7), justifyContent: 'center', textAlign: 'center' } as const;
+const DIVIDER = { borderLeftWidth: 0.75, borderLeftColor: COLORS.rule };
 
-const Label = ({ name }: { name: string }) => {
-  const { size, split } = fitWord(name, LABEL_BOX);
+// "Postentrenamiento" must not run over the next column.
+const MealTitle = ({ name, columns }: { name: string; columns: number }) => {
+  // fitWord measures in theme px, the column width comes in points.
+  const { size, split } = fitWord(name, { width: cellWidth(columns) / px(1), size: 17, minSize: 10.5, charWidth: 0.46 });
   return (
-    <Text hyphenationCallback={split} style={{ ...display(size), width: LABEL_WIDTH, paddingTop: px(8), paddingRight: px(6) }}>
-      {name}
-    </Text>
+    <View style={{ ...CELL, paddingVertical: px(6) }}>
+      <Text hyphenationCallback={split} style={display(size, 600)}>
+        {name}
+      </Text>
+    </View>
   );
 };
 
 const Row = ({ row }: { row: DietCalendar['rows'][number] }) => (
-  <View wrap={false} style={{ flexDirection: 'row', minHeight: px(row.minHeight), borderBottomWidth: 0.75, borderBottomColor: COLORS.rule }}>
-    <Label name={row.name} />
+  <View
+    wrap={false}
+    style={{
+      flexDirection: 'row',
+      minHeight: px(row.minHeight),
+      borderBottomWidth: 0.75,
+      borderBottomColor: COLORS.rule,
+      ...(row.weekend ? { backgroundColor: COLORS.tint } : {}),
+    }}
+  >
+    <View style={{ width: DAY_WIDTH, justifyContent: 'center', alignItems: 'center' }}>
+      <Text style={{ ...display(18), textAlign: 'center' }}>{row.name}</Text>
+    </View>
     {row.cells.map((cell, index) => (
-      <View
-        key={index}
-        style={{
-          flex: 1,
-          paddingVertical: px(8),
-          paddingHorizontal: px(7),
-          borderLeftWidth: 0.75,
-          borderLeftColor: COLORS.rule,
-          // Weekend columns.
-          ...(index >= 5 ? { backgroundColor: COLORS.tint } : {}),
-        }}
-      >
+      <View key={index} style={{ ...CELL, ...DIVIDER }}>
         {cell.items.map((item, position) => (
-          <Text key={position} style={{ marginBottom: px(5) }}>
+          <Text key={position} style={{ marginBottom: position < cell.items.length - 1 || cell.notes ? px(5) : 0 }}>
             {item}
           </Text>
         ))}
@@ -43,16 +49,15 @@ const Row = ({ row }: { row: DietCalendar['rows'][number] }) => (
   </View>
 );
 
+// Days down the side, meals across the top; the meal titles repeat on every sheet the table reaches.
 const DietSection = ({ diet }: { diet: DietCalendar }) => (
   <View style={{ paddingHorizontal: px(36), fontSize: px(diet.fontSize) }}>
     {diet.rows.length > 0 ? (
       <View>
         <View fixed style={{ flexDirection: 'row', backgroundColor: COLORS.ink, color: COLORS.white }}>
-          <View style={{ width: LABEL_WIDTH }} />
-          {diet.days.map((day) => (
-            <Text key={day} style={{ ...display(17, 600), flex: 1, paddingVertical: px(6), paddingHorizontal: px(7) }}>
-              {day}
-            </Text>
+          <View style={{ width: DAY_WIDTH }} />
+          {diet.meals.map((meal, index) => (
+            <MealTitle key={index} name={meal} columns={diet.meals.length} />
           ))}
         </View>
         {diet.rows.map((row, index) => (

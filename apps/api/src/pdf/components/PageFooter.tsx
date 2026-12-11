@@ -1,7 +1,9 @@
 import { Text, View } from '@react-pdf/renderer';
 import { COLORS, px } from '../theme';
 
-const PageFooter = ({ generatedOn, inset = 48 }: { generatedOn: string; inset?: number }) => (
+type PageFooterProps = { generatedOn: string; inset?: number; dateOnly?: boolean };
+
+const PageFooter = ({ generatedOn, inset = 48, dateOnly = false }: PageFooterProps) => (
   <View
     fixed
     style={{
@@ -15,7 +17,7 @@ const PageFooter = ({ generatedOn, inset = 48 }: { generatedOn: string; inset?: 
       fontSize: px(11),
     }}
   >
-    <Text>Generado el {generatedOn}</Text>
+    <Text>{dateOnly ? generatedOn : `Generado el ${generatedOn}`}</Text>
     <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
   </View>
 );

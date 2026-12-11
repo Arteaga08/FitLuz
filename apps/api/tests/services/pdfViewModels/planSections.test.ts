@@ -81,13 +81,13 @@ describe('buildRoutineCalendar', () => {
 });
 
 describe('buildDietCalendar', () => {
-  it('puts one row per meal and one cell per day', () => {
+  it('puts one row per day and one column per meal', () => {
     const calendar = buildDietCalendar(plan.diet);
-    expect(calendar?.days).toHaveLength(7);
-    expect(calendar?.rows).toHaveLength(1);
-    expect(calendar?.rows[0]?.name).toBe('Desayuno');
-    expect(calendar?.rows[0]?.cells[0]).toEqual({ items: ['Avena, 1 taza'], notes: 'Sin azúcar' });
-    expect(calendar?.rows[0]?.cells[1]).toEqual({ items: [], notes: '' });
+    expect(calendar?.meals).toEqual(['Desayuno']);
+    expect(calendar?.rows.map((row) => row.name)).toEqual(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
+    expect(calendar?.rows.map((row) => row.weekend)).toEqual([false, false, false, false, false, true, true]);
+    expect(calendar?.rows[0]?.cells).toEqual([{ items: ['Avena, 1 taza'], notes: 'Sin azúcar' }]);
+    expect(calendar?.rows[1]?.cells).toEqual([{ items: [], notes: '' }]);
     expect(calendar?.notes).toBe('Tomar agua');
   });
 
@@ -100,13 +100,13 @@ describe('buildDietCalendar', () => {
       ],
       notes: '',
     });
-    expect(calendar?.rows.map((row) => row.name)).toEqual(['Desayuno', 'Colación', 'Comida', 'Cena']);
-    expect(calendar?.rows[1]?.cells.map((cell) => cell.items.join())).toEqual(['', 'Colación', '', '', '', '', 'Fruta']);
+    expect(calendar?.meals).toEqual(['Desayuno', 'Colación', 'Comida', 'Cena']);
+    expect(calendar?.rows.map((row) => row.cells[1]?.items.join())).toEqual(['', 'Colación', '', '', '', '', 'Fruta']);
   });
 
   it('keeps two meals with the same name on the same day apart', () => {
     const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals: [meal('Colación', 'A'), meal('Colación', 'B')] }], notes: '' });
-    expect(calendar?.rows.map((row) => row.cells[0]?.items[0])).toEqual(['A', 'B']);
+    expect(calendar?.rows[0]?.cells.map((cell) => cell.items[0])).toEqual(['A', 'B']);
   });
 
   it('writes the fractions the font cannot draw', () => {
@@ -117,12 +117,17 @@ describe('buildDietCalendar', () => {
 
   it('cuts a huge meal into continuation rows so no row is taller than a sheet', () => {
     const items = Array.from({ length: 20 }, (_, index) => ({ foodName: `Alimento número ${index + 1} con un nombre muy largo`, portion: '1 taza' }));
-    const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals: [{ name: 'Comida', items, notes: 'Al final' }] }], notes: '' });
-    expect(calendar!.rows.length).toBeGreaterThan(1);
-    expect(calendar!.rows[0]?.name).toBe('Comida');
-    expect(calendar!.rows[1]?.name).toBe('Comida (sigue)');
+    const meals = [{ name: 'Comida', items, notes: 'Al final' }, meal('Desayuno'), meal('Colación'), meal('Merienda'), meal('Cena')];
+    const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals }], notes: '' });
+    expect(calendar!.rows.length).toBeGreaterThan(7);
+    expect(calendar!.rows[0]?.name).toBe('Lunes');
+    expect(calendar!.rows[1]?.name).toBe('Lunes (sigue)');
     expect(calendar!.rows.flatMap((row) => row.cells[0]!.items)).toHaveLength(20);
     expect(calendar!.rows.map((row) => row.cells[0]!.notes).join('')).toBe('Al final');
+  });
+
+  it('has indications and no table when there are no meals', () => {
+    expect(buildDietCalendar({ days: [], notes: 'Tomar agua' })?.rows).toEqual([]);
   });
 
   it('is null when there is no diet', () => {
