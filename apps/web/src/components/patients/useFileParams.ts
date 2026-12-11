@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useRef } from 'react';
 
-const FILE_TABS = ['datos', 'seguimiento', 'libreta', 'consentimiento'] as const;
+const FILE_TABS = ['datos', 'seguimiento', 'planes', 'libreta', 'consentimiento'] as const;
 type FileTab = (typeof FILE_TABS)[number];
 
 const write = (method: 'pushState' | 'replaceState', changes: (params: URLSearchParams) => void) => {
