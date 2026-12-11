@@ -29,6 +29,7 @@ const isOverride = (entry: Record<string, unknown>): boolean =>
   (entry.session === null || (isRecord(entry.session) && isSession(entry.session)));
 const isMeal = (entry: Record<string, unknown>): boolean =>
   isString(entry.name) &&
+  (entry.dish === undefined || isString(entry.dish)) &&
   isString(entry.notes) &&
   everyRecord(entry.items, (item) => isString(item.foodName) && isString(item.portion));
 

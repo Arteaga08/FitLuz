@@ -89,6 +89,30 @@ describe('plan detail, edit and delete', () => {
     expect(archived.body.message).toBe('Este plan está archivado; duplícalo para usarlo de nuevo.');
   });
 
+  it('saves the dish of a meal, keeps it in a copy and leaves it out when empty', async () => {
+    const { call, createPlan } = await setup();
+    const plan = await createPlan();
+    const meal = (name: string, dish: string) => ({ name, dish, items: [], notes: '' });
+    const diet = { days: [{ weekday: 'mon', meals: [meal('Desayuno', '  Avocado toast '), meal('Cena', '')] }], notes: '' };
+    expect((await call('patch', `/plans/${plan.id}`, { diet })).status).toBe(200);
+    const copy = await call('post', `/plans/${plan.id}/duplicate`, buildPlanInput());
+    for (const id of [plan.id, copy.body.data.id]) {
+      const [breakfast, dinner] = (await call('get', `/plans/${id}`)).body.data.diet.days[0].meals;
+      expect(breakfast.dish).toBe('Avocado toast');
+      expect(dinner).not.toHaveProperty('dish');
+    }
+    const long = { days: [{ weekday: 'mon', meals: [meal('Cena', 'x'.repeat(81))] }], notes: '' };
+    expect((await call('patch', `/plans/${plan.id}`, { diet: long })).body.message).toContain('platillo');
+  });
+
+  it('keeps the dish in a diet template', async () => {
+    const { call, createPlan } = await setup();
+    const days = [{ weekday: 'mon', meals: [{ name: 'Cena', dish: 'Quesadilla', items: [] }] }];
+    const template = await call('post', '/diet-templates', { name: 'Base', days });
+    const plan = await createPlan({ dietTemplateId: template.body.data.id });
+    expect((await call('get', `/plans/${plan.id}`)).body.data.diet.days[0].meals[0].dish).toBe('Quesadilla');
+  });
+
   it('saves a routine with sets of every type and reads it back', async () => {
     const { call, createPlan, exercise } = await setup();
     const plan = await createPlan();

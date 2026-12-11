@@ -20,3 +20,9 @@ describe('findDietProblem', () => {
     expect(findDietProblem(diet)).toEqual({ day: 'tue', meal: 0, item: 0 });
   });
 });
+
+describe('findDietProblem and the dish', () => {
+  it('asks for the name of a meal that only has a dish', () => {
+    expect(findDietProblem({ days: { mon: { meals: [meal({ name: '', dish: 'Avocado toast' })] } }, notes: '' })).toEqual({ day: 'mon', meal: 0 });
+  });
+});

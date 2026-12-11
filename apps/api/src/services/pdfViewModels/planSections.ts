@@ -2,7 +2,7 @@ import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession
 import { formatCalendarDay, parseCalendarDay } from '../../utils/calendarDay';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatRest, formatShortDay, printable } from '../../utils/pdfFormat';
 import { weekRange, weekdayOf } from '../../utils/planWeeks';
-import { cellWidth, fitRows } from './dietFit';
+import { CELL_SIDES, columnWidths, fitRows } from './dietFit';
 import { fitRoutine } from './routineFit';
 import type { RoutineLayout } from './routineFit';
 
@@ -12,10 +12,10 @@ type RoutineDayView = { label: string; title: string; exercises: ExerciseView[] 
 type RoutineChange = { when: string; summary: string };
 type RoutineCalendar = { days: RoutineDayView[]; changes: RoutineChange[] } & RoutineLayout;
 
-type DietCell = { items: string[]; notes: string };
+type DietCell = { dish?: string; items: string[]; notes: string };
 // One row per day, one cell per meal column.
 type DietRow = { name: string; weekend: boolean; cells: DietCell[] };
-type DietCalendar = { meals: string[]; rows: (DietRow & { minHeight: number })[]; notes: string; fontSize: number };
+type DietCalendar = { meals: string[]; widths: number[]; rows: (DietRow & { minHeight: number })[]; notes: string; fontSize: number };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Rough measure of a diet cell: points taken by one character, and 24 lines fit comfortably on a sheet.
@@ -115,14 +115,15 @@ const keyedMeals = (meals: readonly DietMeal[]): { key: string; meal: DietMeal }
 };
 
 const toCell = (meal: DietMeal | undefined): DietCell => ({
+  ...(meal?.dish ? { dish: printable(meal.dish) } : {}),
   items: (meal?.items ?? []).map((item) => printable([item.foodName, item.portion].filter(Boolean).join(', '))),
   notes: printable(meal?.notes ?? ''),
 });
 
 // react-pdf cannot split a row of columns reliably, so a huge meal becomes several rows that each fit.
-const splitCell = ({ items, notes }: DietCell, charsPerLine: number): DietCell[] => {
-  const parts: DietCell[] = [{ items: [], notes: '' }];
-  let lines = 0;
+const splitCell = ({ dish, items, notes }: DietCell, charsPerLine: number): DietCell[] => {
+  const parts: DietCell[] = [{ ...(dish ? { dish } : {}), items: [], notes: '' }];
+  let lines = Math.ceil((dish?.length ?? 0) / charsPerLine);
   const take = (text: string): DietCell => {
     const size = Math.ceil(text.length / charsPerLine);
     if (lines + size > LINES_PER_ROW && lines > 0) {
@@ -137,9 +138,10 @@ const splitCell = ({ items, notes }: DietCell, charsPerLine: number): DietCell[]
   return parts;
 };
 
-const splitDay = ({ name, weekend, cells }: DietRow): DietRow[] => {
-  const charsPerLine = Math.floor(cellWidth(cells.length) / POINTS_PER_CHAR);
-  const columns = cells.map((cell) => splitCell(cell, charsPerLine));
+const splitDay = ({ name, weekend, cells }: DietRow, widths: number[]): DietRow[] => {
+  const columns = cells.map((cell, index) =>
+    splitCell(cell, Math.max(1, Math.floor(((widths[index] as number) - CELL_SIDES) / POINTS_PER_CHAR))),
+  );
   const height = Math.max(...columns.map((parts) => parts.length));
   return Array.from({ length: height }, (_, index) => ({
     name: index === 0 ? name : `${name} (sigue)`,
@@ -162,16 +164,16 @@ const buildDietCalendar = (diet: DietContent): DietCalendar | null => {
     }
   }
   const notes = printable(diet.notes);
-  const rows = columns.length
-    ? WEEKDAY_ORDER.flatMap((weekday, index) =>
-        splitDay({
-          name: WEEKDAY_LABELS[weekday],
-          weekend: weekday === 'sat' || weekday === 'sun',
-          cells: columns.map(({ key }) => toCell(week[index]?.find((candidate) => candidate.key === key)?.meal)),
-        }),
-      )
+  const days = columns.length
+    ? WEEKDAY_ORDER.map((weekday, index) => ({
+        name: WEEKDAY_LABELS[weekday],
+        weekend: weekday === 'sat' || weekday === 'sun',
+        cells: columns.map(({ key }) => toCell(week[index]?.find((candidate) => candidate.key === key)?.meal)),
+      }))
     : [];
-  return { meals: columns.map((column) => column.name), notes, ...fitRows(rows, notes) };
+  const widths = columnWidths(days);
+  const rows = days.flatMap((day) => splitDay(day, widths));
+  return { meals: columns.map((column) => column.name), widths, notes, ...fitRows(rows, notes, widths) };
 };
 
 export { buildDietCalendar, buildRoutineCalendar };

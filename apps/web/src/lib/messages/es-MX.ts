@@ -540,6 +540,8 @@ const messages = {
     maxMeals: (max: number) => `Un día puede tener hasta ${max} comidas.`,
     mealName: 'Nombre de la comida',
     mealPlaceholder: 'Ej. Colación',
+    dish: 'Platillo',
+    dishPlaceholder: 'Ej. Avocado toast (opcional)',
     removeMeal: (meal: number) => `Quitar comida ${meal}`,
     food: 'Alimento',
     amount: 'Cantidad',
