@@ -6,6 +6,7 @@ import { messages } from '@/lib/messages/es-MX';
 import { fieldBox, fieldLabel } from './fieldClasses';
 import { InlineError } from './InlineError';
 import { useDismiss } from './useDismiss';
+import { useFloatingList } from './useFloatingList';
 
 type Option = { value: string; label: string };
 
@@ -41,12 +42,10 @@ const ListboxField = ({
 
   const close = useCallback(() => setOpen(false), []);
   useDismiss(root, open, close);
+  useFloatingList(trigger, list, open);
 
   useEffect(() => {
-    if (!open) return;
-    list.current?.focus();
-    // Inside a scrolling dialog the list may open below the fold.
-    list.current?.scrollIntoView?.({ block: 'nearest' });
+    if (open) list.current?.focus({ preventScroll: true });
   }, [open]);
 
   const highlight = (index: number) => {

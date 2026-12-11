@@ -1,16 +1,15 @@
 'use client';
 
 import type { Weekday } from '@app/shared';
-import { EraserIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
 import { MAX_EXERCISES_PER_SESSION, SESSION_TITLE_MAX } from '@/lib/library/limits';
 import { messages } from '@/lib/messages/es-MX';
 import { routineReducer, type RoutineAction, type RoutineDraft } from '@/lib/plans/routineDraft';
 import { WEEKDAYS } from '@/lib/plans/weekdays';
-import { DayPicker, dayName } from './DayPicker';
+import { DayHeader } from './DayHeader';
+import { DayPicker } from './DayPicker';
 import { ExerciseBlock } from './ExerciseBlock';
 import { ExercisePicker } from './ExercisePicker';
 import { WideButton } from './WideButton';
@@ -39,15 +38,7 @@ const RoutineEditor = ({ value, onChange, archivedIds }: RoutineEditorProps) => 
   return (
     <div className="flex flex-col gap-4">
       <DayPicker value={day} filled={WEEKDAYS.filter((item) => hasContent(value, item))} onChange={setDay} />
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">{dayName(day)}</h3>
-        {value[day] && (
-          <Button variant="ghost" onClick={() => dispatch({ day, type: 'clearDay' })}>
-            <EraserIcon weight="bold" size={18} aria-hidden="true" />
-            {text.clearDay}
-          </Button>
-        )}
-      </div>
+      <DayHeader day={day} onClear={value[day] ? () => dispatch({ day, type: 'clearDay' }) : undefined} />
       <TextField
         label={text.dayTitle}
         placeholder={text.dayTitlePlaceholder}
