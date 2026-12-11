@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
-const FILE_TABS = ['datos', 'seguimiento', 'planes', 'libreta', 'consentimiento'] as const;
+const FILE_TABS = ['datos', 'seguimiento', 'planes', 'libreta', 'citas', 'consentimiento'] as const;
 type FileTab = (typeof FILE_TABS)[number];
 
 const write = (method: 'pushState' | 'replaceState', changes: (params: URLSearchParams) => void) => {
@@ -17,8 +17,10 @@ const write = (method: 'pushState' | 'replaceState', changes: (params: URLSearch
 let pushed = false;
 
 const openRecord = (id: string, first?: FileTab) => {
-  pushed = true;
-  write('pushState', (next) => {
+  // From inside the same record (an appointment's "Expediente") only the tab changes: "back" must still close it.
+  const already = new URL(window.location.href).searchParams.get('expediente') === id;
+  if (!already) pushed = true;
+  write(already ? 'replaceState' : 'pushState', (next) => {
     next.set('expediente', id);
     if (first) next.set('pestana', first);
     else next.delete('pestana');

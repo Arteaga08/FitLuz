@@ -11,8 +11,11 @@ import { TaskForm } from './TaskForm';
 
 const text = messages.agenda.form;
 
+/** What a new appointment already knows: the tapped slot, or the patient whose record is open. */
+type AppointmentPreset = { day?: string; time?: string; patient?: { id: string; name: string } };
+
 type FormTarget =
-  | { type: 'appointment'; day?: string; time?: string }
+  | ({ type: 'appointment' } & AppointmentPreset)
   | { type: 'task' }
   | { type: 'edit'; event: CalendarEventDto }
   | { type: 'reschedule'; event: CalendarEventDto };
@@ -49,7 +52,7 @@ const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => 
       }
       keepOnBackdrop
     >
-      {target?.type === 'appointment' && <NewAppointmentForm day={target.day} time={target.time} {...form} />}
+      {target?.type === 'appointment' && <NewAppointmentForm day={target.day} time={target.time} patient={target.patient} {...form} />}
       {target?.type === 'task' && <TaskForm {...form} />}
       {edited?.kind === 'task' && <TaskForm event={edited} {...form} />}
       {edited?.kind === 'appointment' && <EditAppointmentForm event={edited} {...form} />}
@@ -59,4 +62,4 @@ const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => 
 };
 
 export { EventFormDialog };
-export type { FormTarget };
+export type { AppointmentPreset, FormTarget };

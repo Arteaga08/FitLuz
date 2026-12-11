@@ -19,11 +19,15 @@ import { useLabelChoice } from './useLabelChoice';
 const text = messages.agenda.form;
 const USUAL_TIME = '10:00';
 
-type NewAppointmentFormProps = FormProps & { day?: string | undefined; time?: string | undefined };
+type NewAppointmentFormProps = FormProps & {
+  day?: string | undefined;
+  time?: string | undefined;
+  patient?: { id: string; name: string } | undefined;
+};
 
-const NewAppointmentForm = ({ day: askedDay, time: askedTime, ...form }: NewAppointmentFormProps) => {
+const NewAppointmentForm = ({ day: askedDay, time: askedTime, patient, ...form }: NewAppointmentFormProps) => {
   const { min, max } = scheduleLimits();
-  const [patientId, setPatientId] = useState<string | null>(null);
+  const [patientId, setPatientId] = useState<string | null>(patient?.id ?? null);
   const [day, setDay] = useState(askedDay ?? min);
   const [time, setTime] = useState(askedTime ?? USUAL_TIME);
   const [minutes, setMinutes] = useState<number>(DEFAULT_MINUTES);
@@ -49,7 +53,7 @@ const NewAppointmentForm = ({ day: askedDay, time: askedTime, ...form }: NewAppo
 
   return (
     <FormShell prepare={prepare} saved={text.appointmentSaved} {...form}>
-      <PatientPicker label={text.patient} onChange={setPatientId} error={errors.patient} />
+      <PatientPicker label={text.patient} initialName={patient?.name} onChange={setPatientId} error={errors.patient} />
       <Select label={text.label} value={label.value} onChange={label.onChange} options={label.options} error={errors.label} />
       <DatePicker label={text.day} value={day} onChange={setDay} min={min} max={max} />
       <TimeSelect label={text.time} value={time} onChange={setTime} />

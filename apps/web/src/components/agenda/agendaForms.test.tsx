@@ -182,6 +182,17 @@ describe('new appointment', () => {
 });
 
 describe('tasks', () => {
+  it('does not drop a patient she typed but never picked', async () => {
+    const user = await show();
+    await user.click(screen.getByRole('button', { name: 'más pendiente' }));
+    const form = dialog('Nuevo pendiente');
+    await user.type(form.getByLabelText('Qué hay que hacer'), 'Mandar dieta');
+    await user.type(form.getByRole('combobox', { name: /^Paciente/ }), 'ana');
+    await user.click(form.getByRole('button', { name: 'Guardar' }));
+    expect(form.getByText('Elige un paciente de la lista.')).toBeInTheDocument();
+    expect(sent('POST')).toEqual([]);
+  });
+
   it('saves a new one for the whole day', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'más pendiente' }));
