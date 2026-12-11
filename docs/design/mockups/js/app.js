@@ -2,7 +2,9 @@ import { $, icon, closeBtn, toast, open, dockItem } from './ui.js';
 import { home } from './home.js';
 import { patients } from './patients.js';
 import { showFile, patientForm } from './file.js';
-import { calendar, eventDetail, paidQuestion, eventForm } from './calendar.js';
+import { calendar } from './calendar.js';
+import { agendaActions } from './agendaActions.js';
+import { TODAY } from './agendaData.js';
 import { ownerSession, workoutActions } from './workout.js';
 import { weekView, historyView } from './records.js';
 import { workoutList } from './ownerLog.js';
@@ -15,14 +17,16 @@ const sections = [['home', 'Inicio', 'house'], ['patients', 'Pacientes', 'users'
 const subtitles = { home: 'Martes 8 de diciembre', patients: '4 activos', calendar: 'Diciembre de 2026', log: '', library: 'Ejercicios y plantillas' };
 let logTab = 'list';
 let workoutId = 'legs';
-let calView = 'week';
+// Week on a laptop, day on a phone.
+let calView = globalThis.matchMedia?.('(max-width:760px)').matches ? 'day' : 'week';
+let calDay = TODAY;
 
 const logViews = { list: workoutList, session: () => ownerSession(workoutId), week: (tabs) => weekView(tabs, true), history: historyView };
 const logScreen = () => `
   <div class="log">
     ${logViews[logTab](`<div class="seg">${[['list', 'Rutinas'], ['week', 'Semana'], ['history', 'Historial']].map(([id, l]) => `<button type="button" aria-pressed="${id === logTab}" data-act="logTab" data-arg="${id}">${l}</button>`).join('')}</div>`)}
   </div>`;
-const views = { home, patients, calendar: () => calendar(calView), log: logScreen, library };
+const views = { home, patients, calendar: () => calendar(calView, calDay), log: logScreen, library };
 
 const render = () => {
   const id = location.hash.slice(1) in views ? location.hash.slice(1) : 'home';
@@ -55,18 +59,17 @@ const actions = {
   ...workoutActions,
   ...libraryActions,
   ...planActions,
+  ...agendaActions({ sheet: (html) => sheet(html), refresh: () => render() }),
+  calDay: (el) => { calDay = Number(el.dataset.arg); calView = 'day'; render(); },
+  calToday: () => { calDay = TODAY; render(); },
   go: (el) => { logTab = 'list'; go(el.dataset.arg); },
   plus: () => open($('#plus'), plusMenu()),
   account: () => open($('#account'), account()),
   settings: () => sheet(settings()),
   close: (el) => el.closest('dialog').close(),
   file: (el) => { $('#sheet').close(); showFile($('#file'), el.dataset.arg); },
-  newAppointment: () => sheet(eventForm('appointment')),
-  newTask: () => sheet(eventForm('task')),
   newPatient: () => sheet(patientForm()),
   created: () => { $('#sheet').close(); showFile($('#file'), 'data'); toast('Paciente guardado.'); },
-  event: (el) => sheet(eventDetail(el.dataset.arg)),
-  attended: () => sheet(paidQuestion()),
   saved: (el) => { $('#sheet').close(); toast(el.dataset.arg); },
   logTab: (el) => { logTab = el.dataset.arg; render(); },
   calView: (el) => { calView = el.dataset.arg; render(); },
