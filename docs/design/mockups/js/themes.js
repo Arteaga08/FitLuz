@@ -1,11 +1,11 @@
 import { icon } from './ui.js';
 
-// id, name, preview: page, ink, line, theme brand, display font, corner
+// id, name, preview: page, ink, line, theme brand, corner
 const THEMES = [
-  ['ultravioleta', 'Ultravioleta', 'oklch(15% .035 285)', 'oklch(96% .012 290)', 'oklch(37% .07 285)', 'oklch(74% .155 298)', "'Sora'", '14px'],
-  ['carmin', 'Carmín', 'oklch(14% .008 20)', 'oklch(96% .006 40)', 'oklch(35% .018 20)', 'oklch(55% .22 20)', "'Barlow Condensed'", '4px'],
-  ['tiza', 'Tiza', 'oklch(16.5% .004 250)', 'oklch(95% .006 85)', 'oklch(37% .008 250)', 'oklch(93% .012 85)', "'Space Grotesk'", '3px'],
-  ['pulso', 'Pulso', 'oklch(17% .012 330)', 'oklch(96% .006 330)', 'oklch(35% .02 330)', 'oklch(57% .23 350)', "'Big Shoulders Display'", '999px'],
+  ['ultravioleta', 'Ultravioleta', 'oklch(15% .035 285)', 'oklch(96% .012 290)', 'oklch(37% .07 285)', 'oklch(74% .155 298)', '14px'],
+  ['carmin', 'Carmín', 'oklch(14% .008 20)', 'oklch(96% .006 40)', 'oklch(35% .018 20)', 'oklch(55% .22 20)', '4px'],
+  ['tiza', 'Tiza', 'oklch(16.5% .004 250)', 'oklch(95% .006 85)', 'oklch(37% .008 250)', 'oklch(93% .012 85)', '3px'],
+  ['pulso', 'Pulso', 'oklch(17% .012 330)', 'oklch(96% .006 330)', 'oklch(35% .02 330)', 'oklch(57% .23 350)', '999px'],
 ];
 
 // Brand colors a client can pick on top of any theme (all pass 3:1 on the four themes). null = the theme's own.
@@ -31,9 +31,9 @@ const applyLook = () => {
 const saveLook = () => localStorage.setItem('look', JSON.stringify(look));
 const restoreLook = () => { Object.assign(look, { theme: 'ultravioleta', brand: null }, read()); applyLook(); };
 
-const themeCards = () => THEMES.map(([id, name, paper, ink, line, brand, font, corner]) => `
+const themeCards = () => THEMES.map(([id, name, paper, ink, line, brand, corner]) => `
   <button type="button" class="theme-card" data-act="theme" data-arg="${id}" aria-pressed="${id === look.theme}">
-    <span class="demo" style="--p:${paper};--k:${ink};--l:${line};--b:${brand};--f:${font};--cr:${corner}" aria-hidden="true"><b>Aa</b><span></span></span>
+    <span class="demo" style="--p:${paper};--k:${ink};--l:${line};--b:${brand};--cr:${corner}" aria-hidden="true"><b>Aa</b><span></span></span>
     <span class="name">${id === look.theme ? icon('check') : ''}${name}</span>
   </button>`).join('');
 

@@ -1,0 +1,54 @@
+AVISO DE PRIVACIDAD
+
+1. Quién es responsable de tus datos
+[NOMBRE COMPLETO O RAZÓN SOCIAL] ([NOMBRE DEL CONSULTORIO]), con domicilio en [CALLE, NÚMERO, COLONIA, CIUDAD, ESTADO Y CÓDIGO POSTAL], es responsable del uso y la protección de tus datos personales. Correo de contacto para privacidad: [CORREO]. Teléfono: [TELÉFONO].
+
+2. Qué datos guardamos
+Datos de identificación y contacto: nombre, teléfono, correo, fecha de nacimiento y sexo.
+Datos de tu consulta: estatura, objetivo, citas, pendientes relacionados contigo, el costo de cada consulta y si está pagada.
+Datos de tu aceptación: fecha, hora, dirección IP y navegador con los que aceptaste este aviso.
+
+Datos personales sensibles (sobre tu salud): peso y medidas corporales, composición corporal, lesiones, alergias, padecimientos, notas de la consulta, planes de alimentación, rutinas de ejercicio y el registro de tus entrenamientos (series, repeticiones, peso, esfuerzo y comentarios).
+
+3. Para qué los usamos
+Estas finalidades son necesarias para atenderte:
+- Llevar tu expediente y dar seguimiento a tu avance.
+- Preparar tus planes de alimentación y de ejercicio.
+- Permitirte registrar tus entrenamientos y consultar tu plan.
+- Agendar tus citas, recordártelas y registrar su pago.
+
+No usamos tus datos para publicidad ni para otras finalidades distintas de estas.
+
+4. Con quién se comparten
+No vendemos tus datos. Para dar el servicio usamos proveedores que los tratan por encargo nuestro y solo para eso, algunos con servidores fuera de México:
+- Alojamiento de la aplicación y de la base de datos: [PROVEEDORES Y PAÍS].
+- Telegram: recibe tu nombre, tu teléfono y el horario de tus citas para avisarnos de ellas.
+- WhatsApp: cuando te escribimos o te mandamos tu plan, el mensaje viaja por ese servicio.
+No transferimos tus datos a terceros para sus propios fines, salvo cuando la ley lo exija.
+
+5. Cómo limitar el uso o la divulgación de tus datos
+Puedes pedirnos en cualquier momento que no te enviemos recordatorios o mensajes, o que limitemos el uso de tus datos, escribiendo a [CORREO].
+
+6. Tus derechos ARCO y cómo retirar tu consentimiento
+Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su uso, y también retirar tu consentimiento. Envía tu solicitud a [CORREO] o entrégala en el domicilio indicado, con:
+- Tu nombre y un domicilio o medio para recibir la respuesta.
+- Copia de una identificación oficial (o los documentos de tu representante).
+- Qué derecho quieres ejercer y sobre qué datos (para acceso no hace falta detallar los datos).
+- Cualquier información que ayude a localizar tus datos.
+Te responderemos en un máximo de 20 días y, si procede, lo haremos efectivo en los 15 días siguientes. Estos plazos pueden ampliarse una sola vez por un periodo igual cuando el caso lo justifique. Ejercer estos derechos es gratuito.
+
+Retirar tu consentimiento no tiene efectos hacia atrás y puede impedir que sigamos atendiéndote.
+
+7. Cuánto tiempo conservamos tus datos
+Conservamos tus datos mientras seas paciente y hasta [PLAZO] después de tu última consulta. El registro de que aceptaste este aviso se conserva como comprobante durante [PLAZO].
+
+8. Cómo protegemos tus datos
+Aplicamos medidas de seguridad administrativas y técnicas; entre ellas, tus datos de salud se guardan cifrados y el acceso al sistema pide contraseña y un segundo paso de verificación.
+
+9. Cambios a este aviso
+Si este aviso cambia, publicaremos la versión nueva en [DIRECCIÓN DEL SITIO] y te pediremos que la leas y la aceptes de nuevo antes de seguir usando tus datos conforme a ella.
+
+10. Consentimiento
+Al marcar la casilla de aceptación declaras que leíste este aviso y que consientes de forma expresa el tratamiento de tus datos personales, incluidos los datos sensibles de salud, para las finalidades descritas.
+
+Última actualización: [FECHA].

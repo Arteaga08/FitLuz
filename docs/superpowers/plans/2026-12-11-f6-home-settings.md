@@ -34,7 +34,7 @@ Pruebas primero en `tests/{models/Settings,validators/settingsValidators,service
 3. **Ajustes, general** (`lib/settings/settingsForm.ts` 🧪): pesos a centavos, solo se manda lo cambiado, "Hola {nombre}," fijo (vacío = mensaje por defecto), `router.refresh()` al guardar, errores junto al campo.
 4. **Logo:** JPEG, PNG o WebP de 2 MB; vista y Quitar. En desarrollo la API usa su stub y la imagen no se ve.
 5. **Color:** "Color del tema" (`null`) y las muestras que pasan contraste contra el tema activo.
-6. **Tema:** bloques en `app/tokens.css` (colores, fuentes, esquinas); `OwnerShell` lo aplica en el servidor con `html:has([data-owner-theme='…'])`; fuentes con `next/font` y `preload: false` fuera del tema por defecto; selector con 4 vistas previas.
+6. **Tema:** bloques en `app/tokens.css` (colores y esquinas; **la tipografía es la misma en los cuatro**, Sora y DM Sans); `OwnerShell` lo aplica en el servidor con `html:has([data-owner-theme='…'])`; selector con 4 vistas previas.
 7. **Etiquetas de la agenda:** `calendarApi.createLabel` y `updateLabel`; las archivadas siguen pintando los eventos viejos.
 8. **Telegram:** sin configurar, sin vincular o vinculado; Vincular (enlace de 10 min), Desvincular con confirmación; hora del resumen (0–23) y aviso (5–120 min).
 9. **Aviso de privacidad:** versión y fecha, "Ver aviso", "Publicar versión nueva" (50–50 000) con "Todos tus pacientes tendrán que volver a aceptarlo."
@@ -47,7 +47,7 @@ Pruebas primero en `tests/{models/Settings,validators/settingsValidators,service
 - **Bloque 1 — Maqueta (checkpoint de diseño).** Temas y selector, color filtrado por contraste, Etiquetas, Telegram, Aviso, casillas, vacíos y errores de Inicio, Cuenta sin 2FA. Puerto libre (no 3000, 3100 ni 4000).
 - **Bloque 2 — Inicio.** `lib/home/homeSections.ts` 🧪, `lib/api/overview.ts`, `components/home/`, `messages.home`.
 - **Bloque 3 — Cuenta y Ajustes generales.** `SettingsDialog`, `lib/settings/{settingsForm,waTemplate}.ts` 🧪, `lib/brand/swatches.ts` 🧪, `settingsApi.update/uploadLogo/removeLogo`.
-- **Bloque 4 — Tema (API + web).** `theme` con pruebas primero, tokens y fuentes, `ThemePicker`, revisión en los 4 temas con un color de marca oscuro.
+- **Bloque 4 — Tema (API + web).** `theme` con pruebas primero, tokens, `ThemePicker`, revisión en los 4 temas con un color de marca oscuro.
 - **Bloque 5 — Etiquetas, Telegram, Aviso y cierre.** Tablero y plan al día, `requesting-code-review`, `verification-before-completion`, build, suite de la API y recorrido en el navegador.
 
 ## Cuándo abrir otro chat

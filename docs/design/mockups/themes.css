@@ -7,7 +7,7 @@ html[data-theme=carmin]{
   --ink:oklch(96% .006 40);--muted:oklch(74% .015 30);--chrome:oklch(10% .006 20);--chrome-ink:oklch(96% .006 40);
   --success:oklch(80% .1 225);--warning:oklch(88% .16 100);--error:oklch(77% .147 48);--pending:oklch(74% .04 260);
   --radius-control:10px;--radius-field:10px;--radius-panel:10px;
-  --font-body:'Barlow',sans-serif;--font-display:'Barlow Condensed',sans-serif;--backdrop:oklch(5% .006 20 / .75)}
+  --backdrop:oklch(5% .006 20 / .75)}
 
 html[data-theme=tiza]{
   --brand:oklch(93% .012 85);--on-brand:oklch(16% .012 260);--brand-hover-base:white;
@@ -15,7 +15,7 @@ html[data-theme=tiza]{
   --ink:oklch(95% .006 85);--muted:oklch(73% .008 250);--chrome:oklch(12% .003 250);--chrome-ink:oklch(95% .006 85);
   --success:oklch(79% .11 230);--warning:oklch(86% .16 92);--error:oklch(71% .18 22);--pending:oklch(74% .05 290);
   --radius-control:8px;--radius-field:8px;--radius-panel:8px;
-  --font-body:'IBM Plex Sans',sans-serif;--font-display:'Space Grotesk',sans-serif;--backdrop:oklch(5% .003 250 / .78)}
+  --backdrop:oklch(5% .003 250 / .78)}
 
 html[data-theme=pulso]{
   --brand:oklch(57% .23 350);--on-brand:oklch(98.5% .003 260);--brand-hover-base:black;
@@ -23,18 +23,12 @@ html[data-theme=pulso]{
   --ink:oklch(96% .006 330);--muted:oklch(74% .02 330);--chrome:oklch(12% .012 330);--chrome-ink:oklch(96% .006 330);
   --success:oklch(80% .11 205);--warning:oklch(86% .16 98);--error:oklch(72% .17 18);--pending:oklch(76% .05 260);
   --radius-control:999px;--radius-field:14px;--radius-panel:14px;
-  --font-body:'Manrope',sans-serif;--font-display:'Big Shoulders Display',sans-serif;--backdrop:oklch(5% .012 330 / .75)}
+  --backdrop:oklch(5% .012 330 / .75)}
 
 /* Derived colors have to be recomputed where the theme is set. */
 html[data-theme]{--brand-strong:color-mix(in oklab,var(--brand) 55%,var(--ink));--brand-hover:color-mix(in oklab,var(--brand) 88%,var(--brand-hover-base));--brand-soft:color-mix(in oklab,var(--brand) 16%,var(--surface));--error-soft:color-mix(in oklab,var(--error) 14%,var(--surface))}
 
 dialog::backdrop{background:var(--backdrop)}
-/* Display type of each theme: titles only. */
-html[data-theme=carmin] :is(h1,h2,.display){font-family:var(--font-display);font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.005em}
-html[data-theme=carmin] h2{font-size:1.35rem}
-html[data-theme=pulso] :is(h1,h2,.display){font-family:var(--font-display);font-weight:800;text-transform:uppercase;letter-spacing:.005em}
-html[data-theme=pulso] h2{font-size:1.35rem}
-html[data-theme=tiza] :is(h1,h2,.display){font-family:var(--font-display);font-weight:700;letter-spacing:-.03em}
 /* Tiza has no tonal step between page and panel: panels are drawn with a line. */
 html[data-theme=tiza] :is(.panel,.week,.month,dialog,.seg){border:1px solid var(--border)}
 /* Pill buttons in Pulso, but boxes that hold more than one line keep soft corners. */
@@ -46,7 +40,7 @@ html[data-theme=pulso] :is(textarea.input,.choice,.choice i,.quick .btn,.theme-c
 .theme-card{display:flex;flex-direction:column;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:var(--radius-control);background:none;text-align:left}
 .theme-card[aria-pressed=true]{border-color:var(--brand-strong);box-shadow:inset 0 0 0 1px var(--brand-strong)}
 .theme-card .demo{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:var(--p);color:var(--k);border:1px solid var(--l)}
-.theme-card .demo b{font-family:var(--f);font-size:1.35rem;line-height:1}
+.theme-card .demo b{font-family:var(--font-display);font-size:1.35rem;line-height:1}
 .theme-card .demo span{display:block;height:12px;border-radius:var(--cr);background:var(--b)}
 .theme-card .name{display:flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600}
 
