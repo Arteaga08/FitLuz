@@ -1,0 +1,61 @@
+/* The four themes of the D1 board. Ultravioleta lives in ../tokens.css; the rest only override. */
+:root{--font-body:'DM Sans',sans-serif;--font-display:'Sora',sans-serif;--backdrop:oklch(5% .02 285 / .72)}
+
+html[data-theme=carmin]{
+  --brand:oklch(55% .22 20);--on-brand:oklch(98.5% .003 260);--brand-hover-base:black;
+  --paper:oklch(14% .008 20);--surface:oklch(19% .01 20);--raised:oklch(24.5% .013 20);--border:oklch(35% .018 20);--field-border:oklch(53% .0125 27.8);
+  --ink:oklch(96% .006 40);--muted:oklch(74% .015 30);--chrome:oklch(10% .006 20);--chrome-ink:oklch(96% .006 40);
+  --success:oklch(80% .1 225);--warning:oklch(88% .16 100);--error:oklch(77% .147 48);--pending:oklch(74% .04 260);
+  --radius-control:10px;--radius-field:10px;--radius-panel:10px;
+  --font-body:'Barlow',sans-serif;--font-display:'Barlow Condensed',sans-serif;--backdrop:oklch(5% .006 20 / .75)}
+
+html[data-theme=tiza]{
+  --brand:oklch(93% .012 85);--on-brand:oklch(16% .012 260);--brand-hover-base:white;
+  --paper:oklch(16.5% .004 250);--surface:oklch(16.5% .004 250);--raised:oklch(25% .006 250);--border:oklch(37% .008 250);--field-border:oklch(53.23% .0066 250);
+  --ink:oklch(95% .006 85);--muted:oklch(73% .008 250);--chrome:oklch(12% .003 250);--chrome-ink:oklch(95% .006 85);
+  --success:oklch(79% .11 230);--warning:oklch(86% .16 92);--error:oklch(71% .18 22);--pending:oklch(74% .05 290);
+  --radius-control:8px;--radius-field:8px;--radius-panel:8px;
+  --font-body:'IBM Plex Sans',sans-serif;--font-display:'Space Grotesk',sans-serif;--backdrop:oklch(5% .003 250 / .78)}
+
+html[data-theme=pulso]{
+  --brand:oklch(57% .23 350);--on-brand:oklch(98.5% .003 260);--brand-hover-base:black;
+  --paper:oklch(17% .012 330);--surface:oklch(21.5% .014 330);--raised:oklch(26% .017 330);--border:oklch(35% .02 330);--field-border:oklch(55% .02 330);
+  --ink:oklch(96% .006 330);--muted:oklch(74% .02 330);--chrome:oklch(12% .012 330);--chrome-ink:oklch(96% .006 330);
+  --success:oklch(80% .11 205);--warning:oklch(86% .16 98);--error:oklch(72% .17 18);--pending:oklch(76% .05 260);
+  --radius-control:999px;--radius-field:14px;--radius-panel:14px;
+  --font-body:'Manrope',sans-serif;--font-display:'Big Shoulders Display',sans-serif;--backdrop:oklch(5% .012 330 / .75)}
+
+/* Derived colors have to be recomputed where the theme is set. */
+html[data-theme]{--brand-strong:color-mix(in oklab,var(--brand) 55%,var(--ink));--brand-hover:color-mix(in oklab,var(--brand) 88%,var(--brand-hover-base));--brand-soft:color-mix(in oklab,var(--brand) 16%,var(--surface));--error-soft:color-mix(in oklab,var(--error) 14%,var(--surface))}
+
+dialog::backdrop{background:var(--backdrop)}
+/* Display type of each theme: titles only. */
+html[data-theme=carmin] :is(h1,h2,.display){font-family:var(--font-display);font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.005em}
+html[data-theme=carmin] h2{font-size:1.35rem}
+html[data-theme=pulso] :is(h1,h2,.display){font-family:var(--font-display);font-weight:800;text-transform:uppercase;letter-spacing:.005em}
+html[data-theme=pulso] h2{font-size:1.35rem}
+html[data-theme=tiza] :is(h1,h2,.display){font-family:var(--font-display);font-weight:700;letter-spacing:-.03em}
+/* Tiza has no tonal step between page and panel: panels are drawn with a line. */
+html[data-theme=tiza] :is(.panel,.week,.month,dialog,.seg){border:1px solid var(--border)}
+/* Pill buttons in Pulso, but boxes that hold more than one line keep soft corners. */
+html[data-theme=pulso] :is(textarea.input,.choice,.choice i,.quick .btn,.theme-card){border-radius:18px}
+
+.themes{border:0;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.themes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.themes legend{font-size:.8125rem;font-weight:600;margin-bottom:6px;padding:0}
+.theme-card{display:flex;flex-direction:column;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:var(--radius-control);background:none;text-align:left}
+.theme-card[aria-pressed=true]{border-color:var(--brand-strong);box-shadow:inset 0 0 0 1px var(--brand-strong)}
+.theme-card .demo{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:var(--p);color:var(--k);border:1px solid var(--l)}
+.theme-card .demo b{font-family:var(--f);font-size:1.35rem;line-height:1}
+.theme-card .demo span{display:block;height:12px;border-radius:var(--cr);background:var(--b)}
+.theme-card .name{display:flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600}
+
+.error{color:var(--error)}
+.hint{margin-top:2px;font-weight:400}
+.logo-prev{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo-prev img{height:44px;max-width:140px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;filter:invert(.93)}
+.task{min-height:56px;cursor:pointer}
+.task input{width:22px;height:22px;accent-color:var(--brand)}
+.task:has(input:checked) .spacer{text-decoration:line-through;color:var(--muted)}
+.notice-text{max-height:260px;overflow:auto;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-field);white-space:pre-wrap;font-weight:400}
+textarea.long{min-height:220px;resize:vertical}
