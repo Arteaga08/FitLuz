@@ -12,6 +12,8 @@ import type { Branding } from '../types';
 // Letter: the consultation upright, then the two weekly calendars sideways. An empty section has no page.
 const PatientPlanDocument = ({ view, branding }: { view: PatientPlanView; branding: Branding }) => {
   const calendarPage = { ...page, paddingTop: px(24) };
+  // A week of dishes and foods needs the height: shorter band and less room for the footer.
+  const dietPage = { ...calendarPage, paddingBottom: px(36) };
   const calories = view.progress?.dailyCalories ? `${view.progress.dailyCalories} kcal al día` : '';
 
   return (
@@ -28,8 +30,9 @@ const PatientPlanDocument = ({ view, branding }: { view: PatientPlanView; brandi
         <PageFooter generatedOn={view.generatedOn} dateOnly />
       </Page>
       {view.diet ? (
-        <Page size="LETTER" orientation="landscape" style={calendarPage}>
+        <Page size="LETTER" orientation="landscape" style={dietPage}>
           <SectionBand
+            compact
             branding={branding}
             title="Tu dieta de la semana"
             subtitle={[view.patientName, calories, view.range].filter(Boolean).join(' · ')}

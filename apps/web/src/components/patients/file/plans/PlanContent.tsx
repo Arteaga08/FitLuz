@@ -25,6 +25,7 @@ const ExerciseText = ({ exercise }: { exercise: RoutineExercise }) => (
 const MealText = ({ meal }: { meal: DietMeal }) => (
   <div className="py-3">
     <h4 className="font-semibold break-words">{meal.name}</h4>
+    {meal.dish && <p className="font-semibold break-words">{meal.dish}</p>}
     {meal.items.map((item, index) => (
       <p key={index} className={line}>
         <span className="min-w-0 break-words">{item.foodName}</span>

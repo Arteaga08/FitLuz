@@ -6,7 +6,7 @@ import { useId } from 'react';
 import { fieldBox } from '@/components/ui/fieldClasses';
 import { InlineError } from '@/components/ui/InlineError';
 import { TextField } from '@/components/ui/TextField';
-import { MAX_ITEMS_PER_MEAL, MEAL_NAME_MAX, MEAL_NOTES_MAX } from '@/lib/library/limits';
+import { MAX_ITEMS_PER_MEAL, MEAL_DISH_MAX, MEAL_NAME_MAX, MEAL_NOTES_MAX } from '@/lib/library/limits';
 import { messages } from '@/lib/messages/es-MX';
 import type { DietAction } from '@/lib/plans/dietDraft';
 import type { DietProblem } from '@/lib/plans/dietProblem';
@@ -53,6 +53,14 @@ const MealBlock = ({ day, index, meal, problem, dispatch }: MealBlockProps) => {
         </button>
       </div>
       {noName && <InlineError id={`${id}-name`}>{text.errors.mealName}</InlineError>}
+      <TextField
+        label={text.dish}
+        maxLength={MEAL_DISH_MAX}
+        placeholder={text.dishPlaceholder}
+        autoComplete="off"
+        value={meal.dish ?? ''}
+        onChange={(event) => dispatch({ ...at, type: 'setMeal', changes: { dish: event.target.value } })}
+      />
       <div className="@container flex flex-col gap-3 @min-[520px]:gap-1.5">
         <div aria-hidden="true" className={`${columns} text-center text-[0.8125rem] text-muted @max-[519px]:hidden`}>
           <span>{text.food}</span>

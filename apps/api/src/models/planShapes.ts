@@ -4,6 +4,7 @@ import {
   FOOD_NAME_MAX,
   FOOD_PORTION_MAX,
   LOAD_MAX,
+  MEAL_DISH_MAX,
   MEAL_NAME_MAX,
   MEAL_NOTES_MAX,
   REPS_MAX,
@@ -52,6 +53,7 @@ const dietItemSchema = new Schema(
 const dietMealSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: MEAL_NAME_MAX },
+    dish: text(MEAL_DISH_MAX),
     items: { type: [dietItemSchema], default: [] },
     notes: text(MEAL_NOTES_MAX),
   },

@@ -17,7 +17,7 @@ type RawExercise = {
   notes: string;
 };
 type RawRoutineDay = { weekday: string; title: string; exercises: readonly RawExercise[] };
-type RawMeal = { name: string; notes: string; items: ReadonlyArray<{ foodName: string; portion: string }> };
+type RawMeal = { name: string; dish?: string | null | undefined; notes: string; items: ReadonlyArray<{ foodName: string; portion: string }> };
 type RawDietDay = { weekday: string; meals: readonly RawMeal[] };
 
 type PlanLike = {
@@ -51,6 +51,7 @@ const toDietDays = (days: readonly RawDietDay[]): DietDay[] =>
     weekday: day.weekday as Weekday,
     meals: day.meals.map((meal) => ({
       name: meal.name,
+      ...(meal.dish ? { dish: meal.dish } : {}),
       items: meal.items.map((item) => ({ foodName: item.foodName, portion: item.portion })),
       notes: meal.notes,
     })),

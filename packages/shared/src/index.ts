@@ -201,7 +201,8 @@ type RoutineOverride = { weekNumber: number; weekday: Weekday; session: RoutineS
 type RoutineContent = { baseWeek: RoutineDay[]; overrides: RoutineOverride[] };
 
 type DietItem = { foodName: string; portion: string };
-type DietMeal = { name: string; items: DietItem[]; notes: string };
+// dish: what the meal is ("Avocado toast"). Optional: plans saved before it do not have it.
+type DietMeal = { name: string; dish?: string; items: DietItem[]; notes: string };
 type DietDay = { weekday: Weekday; meals: DietMeal[] };
 type DietContent = { days: DietDay[]; notes: string };
 

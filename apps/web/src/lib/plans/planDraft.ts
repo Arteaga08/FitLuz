@@ -67,7 +67,7 @@ const toDietDays = ({ days }: DietDraft): DietContent['days'] =>
   WEEKDAYS.flatMap((weekday) => {
     const meals = (days[weekday]?.meals ?? [])
       .map((meal) => ({ ...meal, items: meal.items.filter((item) => item.foodName.trim() || item.portion.trim()) }))
-      .filter((meal) => meal.name.trim() || meal.notes.trim() || meal.items.length);
+      .filter((meal) => meal.name.trim() || meal.dish?.trim() || meal.notes.trim() || meal.items.length);
     return meals.length ? [{ weekday, meals }] : [];
   });
 

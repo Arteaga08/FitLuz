@@ -10,7 +10,7 @@ type DietAction =
       | { type: 'clearDay' }
       | { type: 'addMeal' }
       | { type: 'removeMeal'; meal: number }
-      | { type: 'setMeal'; meal: number; changes: Partial<Pick<DietMeal, 'name' | 'notes'>> }
+      | { type: 'setMeal'; meal: number; changes: Partial<Pick<DietMeal, 'name' | 'dish' | 'notes'>> }
       | { type: 'addItem'; meal: number }
       | { type: 'removeItem'; meal: number; item: number }
       | { type: 'setItem'; meal: number; item: number; changes: Partial<DietItem> }

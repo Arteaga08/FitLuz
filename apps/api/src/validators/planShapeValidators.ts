@@ -8,6 +8,7 @@ import {
   MAX_EXERCISES_PER_SESSION,
   MAX_ITEMS_PER_MEAL,
   MAX_MEALS_PER_DAY,
+  MEAL_DISH_MAX,
   MEAL_NAME_MAX,
   MEAL_NOTES_MAX,
   PLAN_MAX_WEEKS,
@@ -125,6 +126,7 @@ const itemSchema = Joi.object({
 
 const mealSchema = Joi.object({
   name: text(MEAL_NAME_MAX, 'el nombre de la comida', { required: true }),
+  dish: text(MEAL_DISH_MAX, 'el platillo'),
   items: Joi.array()
     .items(itemSchema)
     .max(MAX_ITEMS_PER_MEAL)

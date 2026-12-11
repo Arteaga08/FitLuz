@@ -116,7 +116,7 @@ describe('buildDietCalendar', () => {
   });
 
   it('cuts a huge meal into continuation rows so no row is taller than a sheet', () => {
-    const items = Array.from({ length: 20 }, (_, index) => ({ foodName: `Alimento número ${index + 1} con un nombre muy largo`, portion: '1 taza' }));
+    const items = Array.from({ length: 20 }, (_, index) => ({ foodName: `Alimento número ${index + 1} con un nombre muy largo, muy largo, muy largo, muy largo, muy largo, muy largo`, portion: '1 taza' }));
     const meals = [{ name: 'Comida', items, notes: 'Al final' }, meal('Desayuno'), meal('Colación'), meal('Merienda'), meal('Cena')];
     const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals }], notes: '' });
     expect(calendar!.rows.length).toBeGreaterThan(7);
@@ -128,6 +128,22 @@ describe('buildDietCalendar', () => {
 
   it('has indications and no table when there are no meals', () => {
     expect(buildDietCalendar({ days: [], notes: 'Tomar agua' })?.rows).toEqual([]);
+  });
+
+  it('keeps the dish of a meal apart from its foods, only in its first row', () => {
+    const items = Array.from({ length: 20 }, (_, index) => ({ foodName: `Alimento número ${index + 1} con un nombre muy largo, muy largo, muy largo, muy largo, muy largo, muy largo`, portion: '1 taza' }));
+    const meals = [{ name: 'Comida', dish: 'Carne con verduras ⅓', items, notes: '' }, meal('Desayuno'), meal('Colación'), meal('Merienda'), meal('Cena')];
+    const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals }], notes: '' });
+    expect(calendar?.rows[0]?.cells[0]?.dish).toBe('Carne con verduras 1/3');
+    expect(calendar?.rows[1]?.cells[0]?.dish).toBeUndefined();
+  });
+
+  it('gives more room to the columns that have more to say', () => {
+    const long = { name: 'Comida', items: [{ foodName: 'Pechuga de pollo a la plancha con verduras al vapor', portion: '150 g' }], notes: '' };
+    const calendar = buildDietCalendar({ days: [{ weekday: 'mon', meals: [long, meal('Cena', 'Pan')] }], notes: '' });
+    const [wide, narrow] = calendar!.widths;
+    expect(wide).toBeGreaterThan(narrow!);
+    expect(wide! + narrow!).toBeCloseTo(682);
   });
 
   it('is null when there is no diet', () => {

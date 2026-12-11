@@ -14,7 +14,7 @@ type SessionInput = { title?: string; exercises: ExerciseInput[] };
 type BaseWeekInput = Array<SessionInput & { weekday: Weekday }>;
 type OverrideInput = { weekNumber: number; weekday: Weekday; session: SessionInput | null };
 type RoutineInput = { baseWeek: BaseWeekInput; overrides: OverrideInput[] };
-type MealInput = { name: string; items: Array<{ foodName: string; portion?: string }>; notes?: string };
+type MealInput = { name: string; dish?: string; items: Array<{ foodName: string; portion?: string }>; notes?: string };
 type DietDaysInput = Array<{ weekday: Weekday; meals: MealInput[] }>;
 type DietInput = { days: DietDaysInput; notes?: string };
 type FoodOwner = { planId: string } | { templateId: string };
@@ -133,6 +133,7 @@ const createPlanContent = ({ exercises, foods, logger }: PlanContentDeps) => {
         weekday: day.weekday,
         meals: day.meals.map((meal) => ({
           name: meal.name,
+          ...(meal.dish ? { dish: meal.dish } : {}),
           items: meal.items.map((item) => ({ foodName: item.foodName, portion: item.portion ?? '' })),
           notes: meal.notes ?? '',
         })),
