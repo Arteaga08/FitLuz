@@ -88,8 +88,22 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     return doc;
   };
 
-  const toDto = (doc: Parameters<typeof toCalendarEventDto>[0] & { id: string; content: string }): CalendarEventDto =>
-    toCalendarEventDto(doc, codec.decrypt(doc.id, doc.content));
+  // One query for any number of events. A patient that no longer exists is missing from the map.
+  const patientNames = async (docs: { patientId?: { toString: () => string } | null }[]): Promise<Map<string, string>> => {
+    const ids = docs.flatMap((doc) => (doc.patientId ? [doc.patientId.toString()] : []));
+    if (ids.length === 0) return new Map();
+    const found = await Patient.find({ _id: { $in: ids } }).select('firstName lastName').lean();
+    return new Map(found.map((patient) => [String(patient._id), `${patient.firstName} ${patient.lastName}`]));
+  };
+
+  type StoredEvent = Parameters<typeof toCalendarEventDto>[0] & { id: string; content: string };
+
+  const toDto = (doc: StoredEvent, names: Map<string, string>): CalendarEventDto => {
+    const name = doc.patientId ? (names.get(doc.patientId.toString()) ?? null) : null;
+    return toCalendarEventDto(doc, codec.decrypt(doc.id, doc.content), name);
+  };
+
+  const present = async (doc: StoredEvent): Promise<CalendarEventDto> => toDto(doc, await patientNames([doc]));
 
   const ownerFields = (doc: { kind: string; patientId?: { toString: () => string } | null }) => ({
     kind: doc.kind,
@@ -130,10 +144,10 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       throw new AppError(PATIENT_NOT_FOUND, 404);
     }
     await record(actor, 'created', doc.id, ownerFields(doc));
-    return toDto(doc);
+    return present(doc);
   };
 
-  const get = async (id: string): Promise<CalendarEventDto> => toDto(await findEvent(id));
+  const get = async (id: string): Promise<CalendarEventDto> => present(await findEvent(id));
 
   // Concurrent edits of the blob: the last one wins (single user, see TODO).
   const update = async (id: string, input: CalendarEventUpdateInput, actor: Actor): Promise<CalendarEventDto> => {
@@ -170,7 +184,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     await doc.save();
     const fields = (['labelId', 'title', 'notes', 'feeCents', 'date', 'startAt'] as const).filter((field) => input[field] !== undefined);
     await record(actor, 'updated', doc.id, { fields });
-    return toDto(doc);
+    return present(doc);
   };
 
   const remove = async (id: string, actor: Actor): Promise<void> => {
@@ -178,14 +192,6 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     await sealPortalAccess(doc);
     await doc.deleteOne();
     await record(actor, 'deleted', doc.id, ownerFields(doc));
-  };
-
-  // Same rule as findEvent, with one query for the whole range.
-  const withoutOrphans = async <T extends { patientId?: Types.ObjectId | null }>(docs: T[]): Promise<T[]> => {
-    const ids = docs.flatMap((doc) => (doc.patientId ? [doc.patientId] : []));
-    const found = await Patient.find({ _id: { $in: ids } }).select('_id').lean();
-    const alive = new Set(found.map((patient) => patient._id.toString()));
-    return docs.filter((doc) => !doc.patientId || alive.has(doc.patientId.toString()));
   };
 
   // Both days included, in calendar days of the app time zone.
@@ -202,7 +208,9 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       filter.patientId = patientId;
     }
     const docs = await CalendarEvent.find(filter).sort({ startAt: 1, _id: 1 }).limit(RANGE_MAX_EVENTS);
-    return (await withoutOrphans(docs)).map(toDto);
+    const names = await patientNames(docs);
+    // Same rule as findEvent: an event whose patient is gone is not shown.
+    return docs.filter((doc) => !doc.patientId || names.has(doc.patientId.toString())).map((doc) => toDto(doc, names));
   };
 
   const listForPatient = async (
@@ -215,7 +223,8 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
       CalendarEvent.find({ patientId }).sort({ startAt: -1, _id: -1 }).skip(skip).limit(limit),
       CalendarEvent.countDocuments({ patientId }),
     ]);
-    return { items: docs.map(toDto), meta: buildMeta(total, page, limit) };
+    const names = await patientNames(docs);
+    return { items: docs.map((doc) => toDto(doc, names)), meta: buildMeta(total, page, limit) };
   };
 
   // Cascade step for patientService.remove.
@@ -223,7 +232,7 @@ const createCalendarEventService = ({ codec, audit, labels, getDefaultFeeCents, 
     await CalendarEvent.deleteMany({ patientId });
   };
 
-  return { create, get, update, remove, listRange, listForPatient, purgeForPatient, findEvent, toDto, record, sealPortalAccess };
+  return { create, get, update, remove, listRange, listForPatient, purgeForPatient, findEvent, present, record, sealPortalAccess };
 };
 
 type CalendarEventService = ReturnType<typeof createCalendarEventService>;

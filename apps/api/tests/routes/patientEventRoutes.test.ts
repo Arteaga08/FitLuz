@@ -60,6 +60,8 @@ describe('GET /patients/:id/events', () => {
     expect(res.body.message).toBe('Historial cargado.');
     expect(res.body.data.map((event: { title: string }) => event.title)).toEqual(['Nueva', 'Media', 'Vieja']);
     expect(res.body.data[0]).not.toHaveProperty('content');
+    const name = `${patient.firstName} ${patient.lastName}`;
+    expect(res.body.data.map((event: { patientName: string }) => event.patientName)).toEqual([name, name, name]);
     expect(res.body.meta).toMatchObject({ total: 3, page: 1 });
     const page = await call('get', `/patients/${patient.id}/events?limit=2&page=2`);
     expect(page.body.data).toHaveLength(1);

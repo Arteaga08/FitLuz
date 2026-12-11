@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import { AgendaView } from '@/components/agenda/AgendaView';
 import { ownerSections } from '@/components/shell/sections';
-import { EmptyState } from '@/components/ui/EmptyState';
 
-const section = ownerSections.calendar;
-const metadata: Metadata = { title: section.title };
+const metadata: Metadata = { title: ownerSections.calendar.title };
 
-const CalendarPage = () => <EmptyState icon={section.icon} text={section.empty} />;
+const CalendarPage = () => <AgendaView />;
 
 export { metadata };
 export default CalendarPage;

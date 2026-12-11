@@ -247,6 +247,8 @@ type CalendarEventDto = {
   kind: CalendarEventKind;
   labelId: string;
   patientId: string | null;
+  // Full name of the patient; null when the event has none.
+  patientName: string | null;
   title: string;
   notes: string;
   // UTC instants (ISO 8601). A task without a time is allDay: startAt is midnight of its day in the app time zone.

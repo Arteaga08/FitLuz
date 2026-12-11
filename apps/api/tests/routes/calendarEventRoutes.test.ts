@@ -145,6 +145,39 @@ describe('GET /calendar-events (range)', () => {
   });
 });
 
+describe('patientName in every event', () => {
+  it('names the patient on create, read, edit and range', async () => {
+    const { call, patient, appointment } = await setup();
+    const name = `${patient.firstName} ${patient.lastName}`;
+    const created = await appointment({ startAt: '2026-12-10T16:00:00Z', endAt: '2026-12-10T17:00:00Z' });
+    const { id } = created.body.data;
+    expect(created.body.data.patientName).toBe(name);
+    expect((await call('get', `/calendar-events/${id}`)).body.data.patientName).toBe(name);
+    expect((await call('patch', `/calendar-events/${id}`, { title: 'Otro' })).body.data.patientName).toBe(name);
+    expect((await call('get', '/calendar-events?from=2026-12-01&to=2026-12-31')).body.data[0].patientName).toBe(name);
+  });
+
+  it('names the patient after a status change, a reschedule and a payment', async () => {
+    const { call, patient, appointment, inFuture } = await setup();
+    const name = `${patient.firstName} ${patient.lastName}`;
+    const { id } = (await appointment()).body.data;
+    expect((await call('post', `/calendar-events/${id}/status`, { status: 'confirmed' })).body.data.patientName).toBe(name);
+    expect((await call('post', `/calendar-events/${id}/reschedule`, inFuture(5))).body.data.patientName).toBe(name);
+    expect((await call('post', `/calendar-events/${id}/payment`, { status: 'paid' })).body.data.patientName).toBe(name);
+  });
+
+  it('is null for a task without a patient, also next to events that have one', async () => {
+    const { call, patient, appointment, task } = await setup();
+    await appointment({ startAt: '2026-12-11T16:00:00Z', endAt: '2026-12-11T17:00:00Z' });
+    expect((await task()).body.data.patientName).toBeNull();
+    const res = await call('get', '/calendar-events?from=2026-12-01&to=2026-12-31');
+    expect(res.body.data.map((event: { patientName: string | null }) => event.patientName)).toEqual([
+      null,
+      `${patient.firstName} ${patient.lastName}`,
+    ]);
+  });
+});
+
 describe('GET, PATCH and DELETE /calendar-events/:id', () => {
   it('reads, edits and deletes an event', async () => {
     const { call, appointment } = await setup();

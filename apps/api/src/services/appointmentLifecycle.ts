@@ -9,7 +9,7 @@ import { assertNotPastDay, buildAppointmentWindow } from './calendarEventTime';
 import type { CalendarEventService } from './calendarEventService';
 
 type AppointmentLifecycleDeps = {
-  events: Pick<CalendarEventService, 'findEvent' | 'toDto' | 'record' | 'sealPortalAccess'>;
+  events: Pick<CalendarEventService, 'findEvent' | 'present' | 'record' | 'sealPortalAccess'>;
   // Injectable so the "already started" rule and paidAt can be tested without touching the clock.
   now?: () => Date;
 };
@@ -33,7 +33,7 @@ const createAppointmentLifecycle = ({ events, now = () => new Date() }: Appointm
   ): Promise<CalendarEventDto> => {
     const updated = await CalendarEvent.findOneAndUpdate({ _id: id, ...expected }, changes, { returnDocument: 'after' });
     if (!updated) throw new AppError(RACE_MESSAGE, 409);
-    return events.toDto(updated);
+    return events.present(updated);
   };
 
   const changeStatus = async (id: string, status: EventStatus, actor: Actor): Promise<CalendarEventDto> => {
