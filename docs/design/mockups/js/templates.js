@@ -2,7 +2,7 @@ import { $, icon, btn, closeBtn, field, open, toast } from './ui.js';
 import { exercises, foods, routines, diets } from './libraryData.js';
 import { SET_TYPES, DAYS } from './sessions.js';
 
-const state = { kind: 'routine', search: '', draft: null, source: null, day: 0, picking: '' };
+const state = { kind: 'routine', search: '', draft: null, source: null, day: 0, picking: '', frame: null };
 const store = () => (state.kind === 'routine' ? routines : diets);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -85,18 +85,24 @@ const currentDay = () => state.draft.days[state.day] ?? emptyDay();
 // A day only exists in the template once something is written in it.
 const ownDay = () => (state.draft.days[state.day] ??= emptyDay());
 
-const editor = () => `
+// Days of the week and what the chosen one holds: shared by the template editor and the plan editor.
+const dayArea = () => `
+    <fieldset class="days"><legend>Día de la semana</legend>${DAYS.map((d, i) => `<button type="button" class="day ${state.draft.days[i] ? 'filled' : ''}" data-act="templateDay" data-arg="${i}" aria-label="${d}${state.draft.days[i] ? ', con contenido' : ''}" aria-pressed="${i === state.day}">${d.slice(0, 3)}</button>`).join('')}</fieldset>
+    <div class="row"><h3 class="spacer">${DAYS[state.day]}</h3>${state.draft.days[state.day] ? btn('Vaciar este día', { kind: 'ghost', ico: 'eraser', act: 'clearDay' }) : ''}</div>
+    ${state.kind === 'routine' ? routineDay(currentDay()) : dietDay(currentDay())}`;
+
+const templateEditor = () => `
   <div class="d-head"><h2 class="spacer">${state.source ? 'Editar' : 'Nueva'} plantilla de ${state.kind === 'routine' ? 'rutina' : 'dieta'}</h2>${closeBtn}</div>
   <div class="d-body stack">
     <div>${field('Nombre', `data-input="templateName" value="${state.draft.name}" maxlength="80" placeholder="Ej. Fuerza 3 días"`)}<p class="error small" id="templateError" role="alert"></p></div>
-    <fieldset class="days"><legend>Día de la semana</legend>${DAYS.map((d, i) => `<button type="button" class="day ${state.draft.days[i] ? 'filled' : ''}" data-act="templateDay" data-arg="${i}" aria-label="${d}${state.draft.days[i] ? ', con contenido' : ''}" aria-pressed="${i === state.day}">${d.slice(0, 3)}</button>`).join('')}</fieldset>
-    <div class="row"><h3 class="spacer">${DAYS[state.day]}</h3>${state.draft.days[state.day] ? btn('Vaciar este día', { kind: 'ghost', ico: 'eraser', act: 'clearDay' }) : ''}</div>
-    ${state.kind === 'routine' ? routineDay(currentDay()) : dietDay(currentDay())}
+    ${dayArea()}
   </div>
   <div class="d-foot">
     ${state.source ? btn('Borrar', { kind: 'danger push', ico: 'trash', act: 'askDeleteTemplate' }) : ''}
     ${btn('Cancelar', { act: 'close' })}${btn('Guardar plantilla', { kind: 'primary', act: 'saveTemplate' })}
   </div>`;
+
+const editor = () => (state.frame ? state.frame(dayArea()) : templateEditor());
 
 const redraw = () => {
   const scroll = $('#editor .d-body')?.scrollTop ?? 0;
@@ -104,10 +110,21 @@ const redraw = () => {
   $('#editor .d-body').scrollTop = scroll;
 };
 
+const firstDay = () => Number(Object.keys(state.draft.days)[0] ?? 0);
+
+// The plan editor brings its own header and footer around the same days.
+const editDays = (kind, section, frame) => {
+  const changed = state.draft !== section;
+  Object.assign(state, { kind, draft: section, source: null, frame });
+  if (changed) state.day = firstDay();
+  redraw();
+};
+
 const show = (source) => {
+  state.frame = null;
   state.source = source;
   state.draft = source ? structuredClone(source) : { name: '', days: {}, notes: '' };
-  state.day = Number(Object.keys(state.draft.days)[0] ?? 0);
+  state.day = firstDay();
   redraw();
 };
 
@@ -195,4 +212,4 @@ const templateActions = (refresh, confirmForm) => ({
   },
 });
 
-export { templatesView, templateActions, templateInputs };
+export { templatesView, templateActions, templateInputs, editDays };

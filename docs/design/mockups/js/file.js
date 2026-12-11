@@ -1,5 +1,6 @@
 import { icon, btn, closeBtn, field, open } from './ui.js';
 import { progressChip } from './progress.js';
+import { plansTab } from './planFile.js';
 
 const chart = `
 <svg class="chart" viewBox="0 0 600 160" width="100%" role="img" aria-label="Peso: de 74.2 kg en septiembre a 68.4 kg en diciembre">
@@ -27,12 +28,7 @@ const tabs = {
       <div class="row" style="justify-content:space-between;margin-bottom:8px">${btn('Anteriores', { kind: 'ghost', ico: 'caret-left' })}<button type="button" class="btn ghost" disabled>Recientes${icon('caret-right')}</button></div>
       <table class="measures"><tr><th scope="col">Medida</th><th scope="col">1 dic</th><th scope="col">3 nov</th><th scope="col">5 oct</th><th scope="col">7 sep</th></tr>
       <tr><th scope="row">Peso</th><td>68.4 <small>kg</small></td><td>70.0 <small>kg</small></td><td>72.1 <small>kg</small></td><td>74.2 <small>kg</small></td></tr><tr><th scope="row">Grasa corporal</th><td>28.1 <small>%</small></td><td>29.3 <small>%</small></td><td>30.8 <small>%</small></td><td>32.0 <small>%</small></td></tr><tr><th scope="row">Grasa visceral</th><td>6</td><td>7</td><td>8</td><td>9</td></tr><tr><th scope="row">IMC</th><td>25.4</td><td>26.0</td><td>26.8</td><td>27.6</td></tr><tr><th scope="row">Músculo</th><td>27.4 <small>%</small></td><td>26.9 <small>%</small></td><td>26.3 <small>%</small></td><td>25.8 <small>%</small></td></tr><tr><th scope="row">Metabolismo basal</th><td>1,431 <small>kcal</small></td><td>1,443 <small>kcal</small></td><td>1,458 <small>kcal</small></td><td>1,476 <small>kcal</small></td></tr><tr><th scope="row">Cintura</th><td>76 <small>cm</small></td><td>78 <small>cm</small></td><td>81 <small>cm</small></td><td>83 <small>cm</small></td></tr><tr><th scope="row">Abdomen</th><td>84 <small>cm</small></td><td>87 <small>cm</small></td><td>90 <small>cm</small></td><td>93 <small>cm</small></td></tr><tr><th scope="row">Cadera</th><td>98 <small>cm</small></td><td>99 <small>cm</small></td><td>101 <small>cm</small></td><td>103 <small>cm</small></td></tr></table></div>`],
-  plans: ['Planes', () => `
-    ${actions('Nuevo plan', btn('Duplicar anterior', { ico: 'copy' }), btn('Aplicar plantilla'))}
-    <div class="block"><div class="row wrap"><div class="spacer"><h3>Definición · Fase 2</h3><p class="muted small">16 de noviembre al 12 de diciembre</p></div><span class="chip ok">${icon('check')}Activo</span></div>
-      <div class="row wrap" style="gap:8px;margin-top:12px">${btn('Editar', { ico: 'pencil-simple' })}${btn('PDF', { ico: 'file-pdf' })}${btn('Compartir', { ico: 'share-network' })}</div></div>
-    <div class="block"><h3>Borradores</h3><div class="line"><span class="spacer">Definición · Fase 3</span>${btn('Editar', { kind: 'ghost' })}</div></div>
-    <div class="block"><h3>Anteriores</h3><div class="line"><span class="spacer">Definición · Fase 1<br><span class="muted small">12 de octubre al 15 de noviembre</span></span>${btn('Ver', { kind: 'ghost' })}</div></div>`],
+  plans: ['Planes', () => plansTab()],
   log: ['Libreta', () => `
     <div class="block row wrap"><span class="chip ok">${icon('check')}Acceso activo</span><span class="muted small">Vence el 29 de diciembre, con su siguiente cita</span><span class="spacer"></span>${btn('Revocar acceso', { kind: 'danger' })}</div>
     <div class="block"><h3>Lunes 7 de diciembre · Pierna</h3>
