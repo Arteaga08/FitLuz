@@ -15,7 +15,7 @@ const home = () => `
     <section class="panel">
       <header><h2>Citas de hoy</h2><span class="muted small">3 citas</span></header>
       ${appointment('09:00', 'Ana López', 'Seguimiento', 'oklch(75% .13 220)', '<span class="chip ok">' + icon('check') + 'Atendida</span>', btn('Ver expediente', { kind: 'ghost', act: 'file', arg: 'follow' }))}
-      ${appointment('11:30', 'Carlos Ruiz', 'Primera consulta', 'oklch(74% .155 298)', '<span class="chip">Confirmada</span>', btn('Atendida', { ico: 'check', act: 'attended' }) + btn('WhatsApp', { ico: 'whatsapp-logo', kind: 'ghost' }) + btn('Ver expediente', { kind: 'ghost', act: 'file', arg: 'follow' }))}
+      ${appointment('11:30', 'Carlos Ruiz', 'Primera consulta', 'oklch(74% .155 298)', '<span class="chip">Confirmada</span>', btn('Atendida', { ico: 'check', act: 'attended', arg: 'a3' }) + btn('WhatsApp', { ico: 'whatsapp-logo', kind: 'ghost' }) + btn('Ver expediente', { kind: 'ghost', act: 'file', arg: 'follow' }))}
       ${appointment('17:00', 'Marta Gil', 'Actualizar dieta', 'oklch(80% .13 70)', '<span class="chip warn">' + icon('clock') + 'Por confirmar</span>', btn('Confirmar', { kind: 'primary' }) + btn('WhatsApp', { ico: 'whatsapp-logo', kind: 'ghost' }) + btn('Ver expediente', { kind: 'ghost', act: 'file', arg: 'follow' }))}
     </section>
   </div>

@@ -39,10 +39,10 @@ const tabs = {
       <div class="row" style="justify-content:flex-end;margin-top:8px">${btn('Guardar comentario')}</div></div>
     <div class="block"><button type="button" class="line" data-act="demo"><span class="spacer">Viernes 4 de diciembre · Empuje</span>${icon('caret-right')}</button></div>`],
   visits: ['Citas y cobros', () => `
-    ${actions('Nueva cita')}
-    <div class="block"><h3>Próximas</h3><div class="line"><span class="spacer">29 de diciembre, 09:00<br><span class="muted small">Seguimiento</span></span><span class="chip warn">${icon('clock')}Por confirmar</span><span class="strong">$700</span></div></div>
+    <div class="row" style="padding:8px 0">${btn('Nueva cita', { kind: 'primary', ico: 'plus', act: 'newAppointment', arg: 'Ana López' })}</div>
+    <div class="block"><h3>Próximas</h3><button type="button" class="line" data-act="event" data-arg="a9"><span class="spacer">29 de diciembre, 09:00<br><span class="muted small">Seguimiento</span></span><span class="chip warn">${icon('clock')}Por confirmar</span><span class="strong">$700</span></button></div>
     <div class="block"><h3>Pasadas</h3>
-      <div class="line"><span class="spacer">8 de diciembre, 09:00</span><span class="chip">Atendida</span><span class="chip ok">${icon('check')}Pagada</span><span class="strong">$700</span></div>
+      <button type="button" class="line" data-act="event" data-arg="a2"><span class="spacer">8 de diciembre, 09:00</span><span class="chip">Atendida</span><span class="chip ok">${icon('check')}Pagada</span><span class="strong">$700</span></button>
       <div class="line"><span class="spacer">1 de diciembre, 09:00</span><span class="chip">Atendida</span><span class="chip bad">${icon('warning')}Pendiente</span><span class="strong">$700</span>${btn('Marcar pagada')}</div></div>`],
   consent: ['Consentimiento', () => `
     ${actions('Generar enlace')}
