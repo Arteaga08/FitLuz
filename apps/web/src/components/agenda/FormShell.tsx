@@ -17,11 +17,12 @@ type FormShellProps = FormProps & {
   /** The request to send, or null when something is missing (each field says what). */
   prepare: () => (() => Promise<CalendarEventDto>) | null;
   saved: string;
+  submitText?: string;
   children: ReactNode;
 };
 
 // Two columns of fields, and what the API answered next to the button that asked.
-const FormShell = ({ prepare, saved, onCancel, onSaved, children }: FormShellProps) => {
+const FormShell = ({ prepare, saved, submitText = text.save, onCancel, onSaved, children }: FormShellProps) => {
   const notify = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,7 +57,7 @@ const FormShell = ({ prepare, saved, onCancel, onSaved, children }: FormShellPro
           {messages.common.cancel}
         </Button>
         <Button type="submit" loading={busy} loadingText={text.saving}>
-          {text.save}
+          {submitText}
         </Button>
       </div>
     </form>

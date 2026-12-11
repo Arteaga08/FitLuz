@@ -235,3 +235,131 @@ describe('tasks', () => {
     expect(sent('PATCH')).toEqual([['/calendar-events/e1', { title: 'Pedir cinta' }]]);
   });
 });
+
+describe('appointment detail', () => {
+  const appointment = (changes: Partial<CalendarEventDto> = {}) =>
+    event({
+      kind: 'appointment',
+      labelId: 'l2',
+      patientId: 'p1',
+      patientName: 'Prueba Ana',
+      title: '',
+      startAt: '2026-12-08T16:00:00.000Z',
+      endAt: '2026-12-08T17:00:00.000Z',
+      allDay: false,
+      status: 'confirmed',
+      feeCents: 70000,
+      paymentStatus: 'pending',
+      ...changes,
+    });
+  const attended = appointment({ status: 'attended' });
+  const openDetail = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: /Prueba Ana/ }));
+    return dialog('Prueba Ana');
+  };
+
+  it('asks if she was paid, with yes ready, and notes it', async () => {
+    events = [appointment()];
+    const user = await show();
+    answer = (method, url) => {
+      if (method !== 'POST') return undefined;
+      return success(url.endsWith('/payment') ? appointment({ status: 'attended', paymentStatus: 'paid' }) : attended);
+    };
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'Atendida' }));
+    const yes = dialog('¿Te pagó la consulta?').getByRole('button', { name: 'Sí, me pagó' });
+    expect(yes).toHaveFocus();
+    await user.click(yes);
+    expect(await detail.findByText('Pagada')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '¿Te pagó la consulta?' })).not.toBeInTheDocument();
+    expect(sent('POST')).toEqual([
+      ['/calendar-events/e1/status', { status: 'attended' }],
+      ['/calendar-events/e1/payment', { status: 'paid' }],
+    ]);
+  });
+
+  it('keeps it attended when only the payment fails, and retries just that', async () => {
+    events = [appointment()];
+    const user = await show();
+    let down = true;
+    answer = (method, url) => {
+      if (method !== 'POST') return undefined;
+      if (url.endsWith('/status')) return success(attended);
+      return down ? failure(500, 'Algo salió mal.') : success(appointment({ status: 'attended', paymentStatus: 'paid' }));
+    };
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'Atendida' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, me pagó' }));
+    expect(await screen.findByText('La cita quedó atendida, pero no pudimos marcar el pago.')).toBeInTheDocument();
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Reintentar el pago' }));
+    expect(await detail.findByText('Pagada')).toBeInTheDocument();
+    expect(sent('POST').map(([url]) => url)).toEqual([
+      '/calendar-events/e1/status',
+      '/calendar-events/e1/payment',
+      '/calendar-events/e1/payment',
+    ]);
+  });
+
+  it('asks before cancelling and shows a refusal next to the button', async () => {
+    events = [appointment()];
+    const user = await show();
+    answer = (method) => (method === 'POST' ? failure(409, 'La cita cambió mientras la editabas.') : undefined);
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'Cancelar cita' }));
+    const question = dialog('¿Cancelar la cita?');
+    expect(sent('POST')).toEqual([]);
+    await user.click(question.getByRole('button', { name: 'Cancelar cita' }));
+    expect(await question.findByText('La cita cambió mientras la editabas.')).toBeInTheDocument();
+  });
+
+  it('moves it keeping its length and goes back to the detail', async () => {
+    events = [appointment()];
+    const user = await show();
+    answer = (method) =>
+      method === 'POST' ? success(appointment({ status: 'pending_confirmation' })) : undefined;
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'Reagendar' }));
+    await choose(user, /^Hora/, '16:30');
+    await user.click(screen.getByRole('button', { name: 'Cambiar la cita' }));
+    expect(await screen.findByRole('dialog', { name: 'Prueba Ana' })).toHaveTextContent('Por confirmar');
+    expect(sent('POST')).toEqual([
+      ['/calendar-events/e1/reschedule', { startAt: '2026-12-08T16:30-06:00', endAt: '2026-12-08T17:30-06:00' }],
+    ]);
+  });
+
+  it('edits it and goes back to the detail', async () => {
+    events = [appointment()];
+    const user = await show();
+    answer = (method) => (method === 'PATCH' ? success(appointment({ feeCents: 80000 })) : undefined);
+    await openDetail(user);
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    const fee = dialog('Editar cita').getByLabelText('Cuota (pesos)');
+    await user.clear(fee);
+    await user.type(fee, '800');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('dialog', { name: 'Prueba Ana' })).toHaveTextContent('$800');
+  });
+
+  it('opens the WhatsApp window on the tap and then sends it to the chat', async () => {
+    events = [appointment()];
+    const user = await show();
+    const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+    const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    answer = (_, url) => (url.endsWith('/whatsapp-link') ? success({ url: 'https://wa.me/52?text=hola' }) : undefined);
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'WhatsApp' }));
+    expect(opened).toHaveBeenCalledWith('', '_blank');
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith('https://wa.me/52?text=hola'));
+    opened.mockRestore();
+  });
+
+  it('opens the patient record', async () => {
+    events = [appointment()];
+    const user = await show();
+    const detail = await openDetail(user);
+    await user.click(detail.getByRole('button', { name: 'Expediente' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.search).toBe('?expediente=p1');
+  });
+});

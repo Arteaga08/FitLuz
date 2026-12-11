@@ -54,6 +54,13 @@ const newAppointmentBody = ({ patientId, labelId, day, time, minutes, fee }: App
   };
 };
 
+/** The new time of an appointment: it lasts what it lasted. */
+const rescheduleBody = (event: CalendarEventDto, day: string, time: string) => {
+  const startAt = toZonedInstant(day, time);
+  const minutes = event.endAt ? (Date.parse(event.endAt) - Date.parse(event.startAt)) / 60_000 : DEFAULT_MINUTES;
+  return { startAt, endAt: endOf(startAt, minutes) };
+};
+
 const whenOf = (day: string, time: string) => (time ? { startAt: toZonedInstant(day, time) } : { date: day });
 
 const newTaskBody = ({ title, patientId, labelId, day, time }: TaskFields) => ({
@@ -96,6 +103,7 @@ export {
   newAppointmentBody,
   newTaskBody,
   pesosToCents,
+  rescheduleBody,
   taskChanges,
   timeOptions,
 };

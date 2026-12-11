@@ -8,7 +8,6 @@ const text = messages.agenda;
 type EventChipProps = {
   event: CalendarEventDto;
   labels: Labels;
-  /** Appointments get their own detail later: only tasks open for now. */
   onOpen?: (event: CalendarEventDto) => void;
   /** One line, for the month. */
   compact?: boolean;
@@ -28,12 +27,11 @@ const EventChip = ({ event, labels, onOpen, compact = false }: EventChipProps) =
     </span>
   );
 
-  const opens = onOpen && event.kind === 'task';
-  const Box = opens ? 'button' : 'div';
+  const Box = onOpen ? 'button' : 'div';
 
   return (
     <Box
-      {...(opens ? { type: 'button' as const, onClick: () => onOpen(event) } : {})}
+      {...(onOpen ? { type: 'button' as const, onClick: () => onOpen(event) } : {})}
       style={tagStyle(event, labels)}
       title={compact ? `${eventName(event)}, ${time || text.allDay.toLowerCase()}, ${status}` : undefined}
       className={`block w-full min-w-0 overflow-hidden text-left rounded-[10px] border-[1.5px] px-[7px] text-xs leading-[1.3] ${compact ? 'py-1' : 'py-[5px]'} ${className}`}

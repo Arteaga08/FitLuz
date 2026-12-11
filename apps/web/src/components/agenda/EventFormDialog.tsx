@@ -6,6 +6,7 @@ import { messages } from '@/lib/messages/es-MX';
 import { EditAppointmentForm } from './EditAppointmentForm';
 import { eventName, whenText } from './eventLook';
 import { NewAppointmentForm } from './NewAppointmentForm';
+import { RescheduleForm } from './RescheduleForm';
 import { TaskForm } from './TaskForm';
 
 const text = messages.agenda.form;
@@ -13,7 +14,8 @@ const text = messages.agenda.form;
 type FormTarget =
   | { type: 'appointment'; day?: string; time?: string }
   | { type: 'task' }
-  | { type: 'edit'; event: CalendarEventDto };
+  | { type: 'edit'; event: CalendarEventDto }
+  | { type: 'reschedule'; event: CalendarEventDto };
 
 type EventFormDialogProps = {
   target: FormTarget | null;
@@ -22,6 +24,7 @@ type EventFormDialogProps = {
 };
 
 const titleOf = (target: FormTarget | null) => {
+  if (target?.type === 'reschedule') return messages.agenda.reschedule.title;
   if (target?.type === 'edit') return target.event.kind === 'task' ? text.editTask : text.editAppointment;
   return target?.type === 'task' ? text.newTask : text.newAppointment;
 };
@@ -29,6 +32,8 @@ const titleOf = (target: FormTarget | null) => {
 const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => {
   const form = { onCancel: onClose, onSaved };
   const edited = target?.type === 'edit' ? target.event : undefined;
+  const moved = target?.type === 'reschedule' ? target.event : undefined;
+  const appointment = moved ?? (edited?.kind === 'appointment' ? edited : undefined);
 
   return (
     <Dialog
@@ -36,7 +41,11 @@ const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => 
       onClose={onClose}
       title={titleOf(target)}
       header={
-        edited?.kind === 'appointment' && <p className="text-muted">{`${eventName(edited)} · ${whenText(edited)}`}</p>
+        appointment && (
+          <p className="text-muted">
+            {`${eventName(appointment)} · ${moved ? messages.agenda.reschedule.now(whenText(moved)) : whenText(appointment)}`}
+          </p>
+        )
       }
       keepOnBackdrop
     >
@@ -44,6 +53,7 @@ const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => 
       {target?.type === 'task' && <TaskForm {...form} />}
       {edited?.kind === 'task' && <TaskForm event={edited} {...form} />}
       {edited?.kind === 'appointment' && <EditAppointmentForm event={edited} {...form} />}
+      {moved && <RescheduleForm event={moved} {...form} />}
     </Dialog>
   );
 };

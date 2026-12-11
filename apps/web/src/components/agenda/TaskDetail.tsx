@@ -11,10 +11,9 @@ import { calendarApi } from '@/lib/api/calendar';
 import { toErrorMessage } from '@/lib/api/client';
 import { useResource } from '@/lib/api/useResource';
 import { messages } from '@/lib/messages/es-MX';
-import { looks, tagStyle } from './eventLook';
+import { EventChips } from './EventChips';
 
 const text = messages.agenda.task;
-const chip = 'inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[0.8125rem] font-semibold';
 
 type TaskDetailProps = {
   event: CalendarEventDto;
@@ -30,9 +29,7 @@ const TaskDetail = ({ event, onChanged, onEdit }: TaskDetailProps) => {
   useDialogLock(busy);
 
   const byId = new Map((labels.data ?? []).map((label) => [label.id, label]));
-  const label = byId.get(event.labelId);
   const done = event.status === 'done';
-  const StatusIcon = looks[event.status].icon;
 
   const toggle = async () => {
     setError('');
@@ -50,18 +47,7 @@ const TaskDetail = ({ event, onChanged, onEdit }: TaskDetailProps) => {
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap gap-1.5">
-        {label && (
-          <span className={chip}>
-            <span aria-hidden="true" style={tagStyle(event, byId)} className="size-2.5 rounded-full bg-(--tag)" />
-            {label.name}
-          </span>
-        )}
-        <span className={chip}>
-          <StatusIcon weight="bold" size={14} aria-hidden="true" />
-          {messages.agenda.status[event.status]}
-        </span>
-      </div>
+      <EventChips event={event} labels={byId} />
       {event.patientName && <p className="text-[0.8125rem] text-muted">{text.patient(event.patientName)}</p>}
 
       <Button variant={done ? 'secondary' : 'primary'} loading={busy} loadingText={text.saving} onClick={toggle} className="w-full">
