@@ -69,7 +69,15 @@ const PatientList = () => {
           ))}
         </div>
       ) : data.items.length === 0 && !error ? (
-        <EmptyState icon={UsersIcon} text={emptyText} />
+        <EmptyState
+          icon={UsersIcon}
+          text={emptyText}
+          action={
+            data.term || data.status === 'inactive'
+              ? undefined
+              : { label: messages.common.createFirst, onClick: openNewPatient }
+          }
+        />
       ) : (
         <>
           <ul

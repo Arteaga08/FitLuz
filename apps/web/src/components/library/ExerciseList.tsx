@@ -59,8 +59,13 @@ const ExerciseList = () => {
         </div>
       ) : data.items.length === 0 && !error ? (
         <EmptyState
-          icon={data.narrowed ? MagnifyingGlassIcon : BarbellIcon}
-          text={data.narrowed ? text.noMatch : text.empty}
+          icon={list.narrowed ? MagnifyingGlassIcon : BarbellIcon}
+          text={list.narrowed ? text.noMatch : text.empty}
+          action={
+            list.narrowed
+              ? undefined
+              : { label: messages.common.createFirst, onClick: () => setTarget('new'), disabled: !terms.data }
+          }
         />
       ) : (
         <>

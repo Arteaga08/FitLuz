@@ -105,7 +105,7 @@ describe('library tabs', () => {
     await user.click(screen.getByRole('tab', { name: text.tabs.foods }));
 
     expect(window.location.search).toBe('?vista=alimentos');
-    expect(screen.getByText(text.foodsSoon)).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: text.foods.search })).toBeInTheDocument();
   });
 });
 

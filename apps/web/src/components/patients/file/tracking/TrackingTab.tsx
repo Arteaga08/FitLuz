@@ -55,7 +55,11 @@ const TrackingTab = ({ patient }: { patient: PatientDetail }) => {
           <HistoryBlock records={data} onEdit={setEditing} onCompare={() => setComparing(true)} />
         </>
       ) : (
-        <EmptyState icon={ChartLineUpIcon} text={text.empty} />
+        <EmptyState
+          icon={ChartLineUpIcon}
+          text={text.empty}
+          action={{ label: messages.common.createFirst, onClick: () => setEditing('new') }}
+        />
       )}
       <MeasurementDialog
         patientId={patient.id}
