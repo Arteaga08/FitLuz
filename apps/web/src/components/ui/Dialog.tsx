@@ -16,18 +16,22 @@ type DialogProps = {
   wide?: boolean;
   /** A small box for one choice, like a day. */
   narrow?: boolean;
+  /** A long form: one height, so what changes inside does not move the box. */
+  tall?: boolean;
   /** Shown under the title, and kept in place while the body scrolls. */
   header?: ReactNode;
   /** Forms keep what was typed: a click outside does not close them. */
   keepOnBackdrop?: boolean;
   /** A request is on its way: nothing closes the dialog until it answers. */
   busy?: boolean;
+  /** There is something to lose: closing asks here instead of closing. */
+  onLeave?: (() => void) | undefined;
   children: ReactNode;
 };
 
 // A native modal dialog: the browser traps focus, closes with Escape and gives focus back to the trigger.
 // It stays mounted while closed, otherwise that focus return is lost.
-const Dialog = ({ open, onClose, title, className = 'm-auto', wide = false, narrow = false, header, keepOnBackdrop = false, busy = false, children }: DialogProps) => {
+const Dialog = ({ open, onClose, title, className = 'm-auto', wide = false, narrow = false, tall = false, header, keepOnBackdrop = false, busy = false, onLeave, children }: DialogProps) => {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [contentBusy, setContentBusy] = useState(false);
@@ -66,7 +70,9 @@ const Dialog = ({ open, onClose, title, className = 'm-auto', wide = false, narr
     ? 'h-[calc(100dvh-24px)] md:h-[min(660px,calc(100dvh-24px))] w-[min(980px,calc(100vw-24px))]'
     : narrow
       ? 'w-[min(344px,calc(100vw-24px))]'
-      : 'w-[min(560px,calc(100vw-24px))]';
+      : tall
+        ? 'h-[min(780px,calc(100dvh-24px))] w-[min(720px,calc(100vw-24px))]'
+        : 'w-[min(560px,calc(100vw-24px))]';
 
   return (
     <dialog
@@ -80,6 +86,17 @@ const Dialog = ({ open, onClose, title, className = 'm-auto', wide = false, narr
       onClick={closeOnBackdrop}
       onCancel={(event) => {
         if (locked) event.preventDefault();
+        else if (onLeave && event.target === event.currentTarget) {
+          event.preventDefault();
+          onLeave();
+        }
+      }}
+      // The browser stops honoring a held "cancel" after the first one, so Escape is also held here.
+      onKeyDown={(event) => {
+        if (!onLeave || locked || event.key !== 'Escape' || event.defaultPrevented) return;
+        if ((event.target as Element).closest('dialog') !== event.currentTarget) return;
+        event.preventDefault();
+        onLeave();
       }}
       className={`max-h-[calc(100dvh-24px)] ${size} flex-col rounded-panel bg-surface text-ink shadow-dialog backdrop:bg-backdrop open:flex open:animate-enter ${className}`}
     >
@@ -93,7 +110,7 @@ const Dialog = ({ open, onClose, title, className = 'm-auto', wide = false, narr
               type="button"
               aria-label={messages.common.close}
               disabled={locked}
-              onClick={() => ref.current?.close()}
+              onClick={() => (onLeave ? onLeave() : ref.current?.close())}
               className="grid size-11 shrink-0 place-items-center rounded-control hover:enabled:bg-raised"
             >
               <XIcon weight="bold" size={20} aria-hidden="true" />

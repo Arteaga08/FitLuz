@@ -14,6 +14,7 @@ if (typeof HTMLDialogElement !== 'undefined') {
   document.addEventListener('keydown', (event) => {
     // Like the browser: a handled Escape does not close, and only the dialog on top does.
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)?.close();
+    const top = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
+    if (top?.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
   });
 }
