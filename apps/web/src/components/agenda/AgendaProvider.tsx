@@ -2,8 +2,9 @@
 
 import type { CalendarEventDto } from '@app/shared';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { openRecord } from '@/components/patients/useFileParams';
+import { EventDetailDialog } from './EventDetailDialog';
 import { EventFormDialog, type FormTarget } from './EventFormDialog';
-import { TaskDetailDialog } from './TaskDetailDialog';
 
 type AgendaActions = {
   newAppointment: (at?: { day: string; time: string }) => void;
@@ -50,11 +51,12 @@ const AgendaProvider = ({ children }: { children: ReactNode }) => {
         onClose={closeForm}
         onSaved={(saved) => {
           touch();
-          // An edit goes back to the detail it came from; a new event just closes.
-          setOpen(open?.type === 'edit' && saved.kind === 'task' ? { type: 'detail', event: saved } : null);
+          // An edit or a new time goes back to the detail it came from; a new event just closes.
+          const cameFromDetail = open?.type === 'edit' || open?.type === 'reschedule';
+          setOpen(cameFromDetail ? { type: 'detail', event: saved } : null);
         }}
       />
-      <TaskDetailDialog
+      <EventDetailDialog
         event={open?.type === 'detail' ? open.event : null}
         onClose={closeDetail}
         onChanged={(event) => {
@@ -62,6 +64,11 @@ const AgendaProvider = ({ children }: { children: ReactNode }) => {
           setOpen({ type: 'detail', event });
         }}
         onEdit={(event) => setOpen({ type: 'edit', event })}
+        onReschedule={(event) => setOpen({ type: 'reschedule', event })}
+        onOpenRecord={(patientId) => {
+          setOpen(null);
+          openRecord(patientId);
+        }}
       />
     </AgendaContext>
   );

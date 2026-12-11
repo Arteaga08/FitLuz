@@ -10,6 +10,8 @@ type ConfirmDialogProps = {
   title: string;
   text: string;
   confirm: string;
+  /** What the way out says, when "Cancelar" would be confusing. */
+  dismiss?: string;
   busyText: string;
   busy: boolean;
   error: string;
@@ -18,7 +20,7 @@ type ConfirmDialogProps = {
   onClose: () => void;
 };
 
-const ConfirmDialog = ({ open, title, text, confirm, busyText, busy, error, variant = 'primary', onConfirm, onClose }: ConfirmDialogProps) => (
+const ConfirmDialog = ({ open, title, text, confirm, dismiss = messages.common.cancel, busyText, busy, error, variant = 'primary', onConfirm, onClose }: ConfirmDialogProps) => (
   <Dialog open={open} onClose={onClose} title={title} busy={busy}>
     <p className="text-muted">{text}</p>
     {error && (
@@ -28,7 +30,7 @@ const ConfirmDialog = ({ open, title, text, confirm, busyText, busy, error, vari
     )}
     <div className="mt-5 flex flex-wrap justify-end gap-2">
       <Button variant="secondary" disabled={busy} onClick={onClose}>
-        {messages.common.cancel}
+        {dismiss}
       </Button>
       <Button variant={variant} loading={busy} loadingText={busyText} onClick={onConfirm}>
         {confirm}

@@ -6,6 +6,7 @@ import {
   newAppointmentBody,
   newTaskBody,
   pesosToCents,
+  rescheduleBody,
   taskChanges,
   timeOptions,
 } from './eventForm';
@@ -123,5 +124,15 @@ describe('edits', () => {
     const visit = stored({ kind: 'appointment', labelId: 'l1', feeCents: 70000, paymentStatus: 'pending' });
     expect(appointmentChanges(visit, { labelId: 'l1', fee: '700' })).toEqual({});
     expect(appointmentChanges(visit, { labelId: 'l3', fee: '800' })).toEqual({ labelId: 'l3', feeCents: 80000 });
+  });
+});
+
+describe('rescheduleBody', () => {
+  it('keeps how long the appointment lasted', () => {
+    const stored = { startAt: '2026-12-08T17:00:00.000Z', endAt: '2026-12-08T17:45:00.000Z' } as CalendarEventDto;
+    expect(rescheduleBody(stored, '2026-12-11', '16:30')).toEqual({
+      startAt: '2026-12-11T16:30-06:00',
+      endAt: '2026-12-11T17:15-06:00',
+    });
   });
 });
