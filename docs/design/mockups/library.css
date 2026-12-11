@@ -27,8 +27,12 @@ button.line{cursor:pointer}
 #editor .set-lines input.input,#editor .food-lines input.input{text-align:center}
 .day-empty{text-align:center;max-width:none;padding:12px 0}
 .plan-top{gap:8px;padding:8px 0}
-.plan-actions{gap:8px;margin-top:12px}
+.plan-card{container-type:inline-size;margin-top:12px;padding:14px 16px;border-radius:var(--radius-panel,18px);background:var(--raised)}
+.plan-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.plan-card.plan-row{container-type:normal}
+.plan-name{gap:4px 10px}
 .plan-seg{align-self:flex-start}
 .d-foot .error.spacer{align-self:center}
 .reviewer{margin-top:24px;padding-top:12px;border-top:1px dashed var(--border)}
-@media (max-width:640px){.draft-row{gap:8px}.draft-row>.spacer{flex-basis:100%}}
+.plan-tab{container-type:inline-size}
+@container (max-width:620px){.plan-row .lbl{display:none}.plan-row .btn:has(.lbl){padding:0;width:44px}}

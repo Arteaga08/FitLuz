@@ -13,17 +13,20 @@ const find = (id) => plans().find((p) => p.id === id);
 const day = (iso, year = false) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(new Date(`${iso}T12:00`));
 const range = (p) => `${day(p.start)} al ${day(p.end)}`;
 
+// The label hides when the card is narrow, so the actions stay beside the text.
+const action = (label, options) => btn(`<span class="lbl">${label}</span>`, options);
+
 const activeCard = (p) => {
   const expired = state.expired || p.end < TODAY;
+  const chip = expired ? `<span class="chip warn">${icon('warning')}Activo, ya venció</span>` : `<span class="chip ok">${icon('check')}Activo</span>`;
   return `
-  <div class="block"><div class="row wrap"><div class="spacer"><h3>${p.title}</h3><p class="muted small">${range(p)}</p></div>
-      ${expired ? `<span class="chip warn">${icon('warning')}Activo, ya venció</span>` : `<span class="chip ok">${icon('check')}Activo</span>`}</div>
-    <div class="row wrap plan-actions">${btn('Editar', { ico: 'pencil-simple', act: 'planEdit', arg: p.id })}${btn('PDF', { ico: 'file-pdf', act: 'planPdf' })}${btn('Compartir', { ico: 'share-network', act: 'planShare' })}</div></div>`;
+  <div class="plan-card plan-row"><div class="spacer"><div class="row wrap plan-name"><h3>${p.title}</h3>${chip}</div><p class="muted small">${range(p)}</p></div>
+    ${action('Editar', { ico: 'pencil-simple', act: 'planEdit', arg: p.id })}${action('PDF', { ico: 'file-pdf', act: 'planPdf' })}${action('Compartir', { ico: 'share-network', act: 'planShare' })}</div>`;
 };
 
 const draftRow = (p) => `
-  <div class="line draft-row"><span class="spacer"><span class="strong">${p.title}</span><br><span class="muted small">${range(p)}</span></span>
-    ${btn('Editar', { kind: 'ghost', act: 'planEdit', arg: p.id })}${btn('Activar', { act: 'planAskActivate', arg: p.id })}
+  <div class="line plan-row"><span class="spacer"><span class="strong">${p.title}</span><br><span class="muted small">${range(p)}</span></span>
+    ${action('Editar', { kind: 'ghost', ico: 'pencil-simple', act: 'planEdit', arg: p.id })}${btn('Activar', { act: 'planAskActivate', arg: p.id })}
     <button type="button" class="btn ghost icon" data-act="planAskDelete" data-arg="${p.id}" aria-label="Borrar ${p.title}">${icon('trash')}</button></div>`;
 
 const pastRow = (p) => `
@@ -43,12 +46,12 @@ const plansTab = () => {
   const [active] = by('active');
   const drafts = by('draft');
   const past = by('archived');
-  return `
+  return `<div class="plan-tab">
     <div class="row wrap plan-top">${btn('Nuevo plan', { kind: 'primary', ico: 'plus', act: 'planNew' })}<span class="spacer"></span>${btn('Duplicar anterior', { ico: 'copy', act: 'planDuplicate', arg: (active ?? past[0] ?? drafts[0]).id })}</div>
-    ${active ? activeCard(active) : '<div class="block"><p class="muted">No tiene un plan activo. Activa un borrador cuando esté listo.</p></div>'}
-    ${drafts.length ? `<div class="block"><h3>Borradores</h3>${drafts.map(draftRow).join('')}</div>` : ''}
-    ${past.length ? `<div class="block"><h3>Anteriores</h3>${past.map(pastRow).join('')}</div>` : ''}
-    ${reviewer()}`;
+    ${active ? activeCard(active) : '<div class="plan-card"><p class="muted">No tiene un plan activo. Activa un borrador cuando esté listo.</p></div>'}
+    ${drafts.length ? `<div class="plan-card"><h3>Borradores</h3>${drafts.map(draftRow).join('')}</div>` : ''}
+    ${past.length ? `<div class="plan-card"><h3>Anteriores</h3>${past.map(pastRow).join('')}</div>` : ''}
+    </div>${reviewer()}`;
 };
 
 const refresh = () => showFile($('#file'), 'plans');

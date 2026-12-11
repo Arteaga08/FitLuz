@@ -8,6 +8,15 @@ const FOOD_NAME_MAX = 80;
 // The API takes 60 for the whole portion; the rest is left for the measure.
 const PORTION_AMOUNT_MAX = 40;
 
+// Plans (apps/api/src/config/plans.ts).
+const PLAN_TITLE_MAX = 80;
+const PLAN_MAX_DAYS = 182;
+const MAX_EXERCISES_PER_SESSION = 30;
+const SETS_MAX = 20;
+const REST_SECONDS_MAX = 600;
+const MAX_MEALS_PER_DAY = 10;
+const MAX_ITEMS_PER_MEAL = 20;
+
 const IMAGE_MAX_BYTES: Readonly<Record<string, number>> = {
   'image/jpeg': 2 * MB,
   'image/png': 2 * MB,
@@ -15,4 +24,19 @@ const IMAGE_MAX_BYTES: Readonly<Record<string, number>> = {
   'image/gif': 5 * MB,
 };
 
-export { EXERCISE_NAME_MAX, FOOD_NAME_MAX, IMAGE_MAX_BYTES, LIBRARY_SEARCH_MAX, LIBRARY_TERM_NAME_MAX, MB, PORTION_AMOUNT_MAX };
+export {
+  EXERCISE_NAME_MAX,
+  FOOD_NAME_MAX,
+  IMAGE_MAX_BYTES,
+  LIBRARY_SEARCH_MAX,
+  LIBRARY_TERM_NAME_MAX,
+  MAX_EXERCISES_PER_SESSION,
+  MAX_ITEMS_PER_MEAL,
+  MAX_MEALS_PER_DAY,
+  MB,
+  PLAN_MAX_DAYS,
+  PLAN_TITLE_MAX,
+  PORTION_AMOUNT_MAX,
+  REST_SECONDS_MAX,
+  SETS_MAX,
+};
