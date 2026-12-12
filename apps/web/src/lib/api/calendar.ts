@@ -12,6 +12,9 @@ const calendarApi = {
   events: (from: string, to: string) => api.get<CalendarEventDto[]>(`/calendar-events?${new URLSearchParams({ from, to })}`),
   /** Archived ones too: older events keep their colour. */
   labels: () => api.get<CalendarLabelDto[]>('/calendar-labels?includeArchived=true'),
+  createLabel: (body: { name: string; color: string }) => api.post<CalendarLabelDto>('/calendar-labels', body),
+  updateLabel: (id: string, changes: { name?: string; color?: string; active?: boolean }) =>
+    api.patch<CalendarLabelDto>(`/calendar-labels/${encodeURIComponent(id)}`, changes),
   /** Everything of one patient, tasks too, newest first. */
   patientEvents: (patientId: string, page: number) =>
     api.page<CalendarEventDto>(`/patients/${encodeURIComponent(patientId)}/events?page=${page}&limit=${PATIENT_EVENTS_PAGE}`),
