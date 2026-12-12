@@ -20,6 +20,18 @@ const THEME_SURFACES = {
     onBrand: 'oklch(16% 0.012 260)',
     hoverBase: 'white',
   },
+  carmin: {
+    surface: { l: 0.19, c: 0.01, h: 20 },
+    brand: 'oklch(55% 0.22 20)',
+    onBrand: 'oklch(98.5% 0.003 260)',
+    hoverBase: 'black',
+  },
+  tiza: {
+    surface: { l: 0.165, c: 0.004, h: 250 },
+    brand: 'oklch(93% 0.012 85)',
+    onBrand: 'oklch(16% 0.012 260)',
+    hoverBase: 'white',
+  },
 } as const;
 
 type ThemeKey = keyof typeof THEME_SURFACES;

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ThemeId } from '@app/shared';
 import { CheckIcon } from '@phosphor-icons/react/ssr';
 import type { CSSProperties } from 'react';
 import { getBrandColors } from '@/lib/brand/brandColors';
@@ -10,24 +11,27 @@ const text = messages.settings.color;
 
 type Option = { key: string; label: string; color: string | null; fill: string; on: string };
 
-const theme = THEME_SURFACES.ultravioleta;
-const options: Option[] = [
-  { key: '', label: text.theme, color: null, fill: theme.brand, on: theme.onBrand },
-  ...swatchesFor('ultravioleta').map(({ name, color }) => ({
-    key: color,
-    label: name,
-    color,
-    fill: color,
-    on: getBrandColors(color)!.onBrand,
-  })),
-];
+// The theme's own brand first, then the colors that stand out on that theme.
+const optionsFor = (themeId: ThemeId): Option[] => {
+  const theme = THEME_SURFACES[themeId];
+  return [
+    { key: '', label: text.theme, color: null, fill: theme.brand, on: theme.onBrand },
+    ...swatchesFor(themeId).map(({ name, color }) => ({
+      key: color,
+      label: name,
+      color,
+      fill: color,
+      on: getBrandColors(color)!.onBrand,
+    })),
+  ];
+};
 
-type ColorFieldProps = { value: string | null; onChange: (color: string | null) => void };
+type ColorFieldProps = { value: string | null; theme: ThemeId; onChange: (color: string | null) => void };
 
-const ColorField = ({ value, onChange }: ColorFieldProps) => (
+const ColorField = ({ value, theme, onChange }: ColorFieldProps) => (
   <fieldset className="flex flex-wrap gap-2">
     <legend className="mb-1.5 p-0 text-[0.8125rem] font-semibold">{text.legend}</legend>
-    {options.map(({ key, label, color, fill, on }) => {
+    {optionsFor(theme).map(({ key, label, color, fill, on }) => {
       const pressed = (value?.toLowerCase() ?? null) === (color?.toLowerCase() ?? null);
       return (
         <button

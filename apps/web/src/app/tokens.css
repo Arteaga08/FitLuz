@@ -49,3 +49,67 @@
   --duration-enter: 250ms;
   --duration-exit: 200ms;
 }
+
+/*
+ * The other themes only override colors and corners: fonts, motion and shadows are shared. The owner shell marks the
+ * saved theme with data-owner-theme; the derived tokens above (--brand-strong, --brand-hover, ...) are computed
+ * from whatever --brand and --ink win here, so they are not repeated.
+ */
+html:has([data-owner-theme='carmin']) {
+  --brand: oklch(55% 0.22 20);
+  --on-brand: oklch(98.5% 0.003 260);
+  --brand-hover-base: black;
+
+  --paper: oklch(14% 0.008 20);
+  --surface: oklch(19% 0.01 20);
+  --raised: oklch(24.5% 0.013 20);
+  --border: oklch(35% 0.018 20);
+  --field-border: oklch(53% 0.0125 27.8);
+  --ink: oklch(96% 0.006 40);
+  --muted: oklch(74% 0.015 30);
+  --chrome: oklch(10% 0.006 20);
+  --chrome-ink: oklch(96% 0.006 40);
+
+  --success: oklch(80% 0.1 225);
+  --warning: oklch(88% 0.16 100);
+  --error: oklch(77% 0.147 48);
+  --pending: oklch(74% 0.04 260);
+
+  --backdrop: oklch(5% 0.006 20 / 0.75);
+
+  --corner-control: 10px;
+  --corner-field: 10px;
+  --corner-panel: 10px;
+}
+
+html:has([data-owner-theme='tiza']) {
+  --brand: oklch(93% 0.012 85);
+  --on-brand: oklch(16% 0.012 260);
+  --brand-hover-base: white;
+
+  --paper: oklch(16.5% 0.004 250);
+  --surface: oklch(16.5% 0.004 250);
+  --raised: oklch(25% 0.006 250);
+  --border: oklch(37% 0.008 250);
+  --field-border: oklch(53.23% 0.0066 250);
+  --ink: oklch(95% 0.006 85);
+  --muted: oklch(73% 0.008 250);
+  --chrome: oklch(12% 0.003 250);
+  --chrome-ink: oklch(95% 0.006 85);
+
+  --success: oklch(79% 0.11 230);
+  --warning: oklch(86% 0.16 92);
+  --error: oklch(71% 0.18 22);
+  --pending: oklch(74% 0.05 290);
+
+  --backdrop: oklch(5% 0.003 250 / 0.78);
+
+  --corner-control: 8px;
+  --corner-field: 8px;
+  --corner-panel: 8px;
+}
+
+/* Tiza has no tonal step between the page and its panels, so they are drawn with a line. */
+html:has([data-owner-theme='tiza']) :is([class*='rounded-panel'], dialog) {
+  border: 1px solid var(--border);
+}

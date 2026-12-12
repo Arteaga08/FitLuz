@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { THEMES } from '../config/theme';
 import { HEX_COLOR_PATTERN } from '../config/patients';
 import { DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE, WA_TEMPLATE_GREETING } from '../config/reminders';
 
@@ -16,6 +17,8 @@ const integerIn = ({ min, max }: { min: number; max: number }, message: string) 
     .max(max)
     .messages({ 'number.base': message, 'number.integer': message, 'number.min': message, 'number.max': message });
 
+const THEME_MESSAGE = 'Elige uno de los temas de la lista.';
+
 // logo is read-only until B4: stripUnknown drops it if someone sends it.
 const settingsPatchSchema = Joi.object({
   practitionerName: text(120, 'El nombre'),
@@ -24,6 +27,9 @@ const settingsPatchSchema = Joi.object({
     .pattern(HEX_COLOR_PATTERN)
     .allow(null)
     .messages({ 'string.pattern.base': 'El color debe verse así: #1A2B3C.' }),
+  theme: Joi.string()
+    .valid(...THEMES)
+    .messages({ 'any.only': THEME_MESSAGE, 'string.base': THEME_MESSAGE, 'string.empty': THEME_MESSAGE }),
   defaultFeeCents: Joi.number()
     .integer()
     .min(0)

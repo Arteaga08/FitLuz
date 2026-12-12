@@ -20,6 +20,7 @@ describe('settingsService', () => {
       dailyDigestHour: 7,
       appointmentLeadMinutes: 30,
       logo: null,
+      theme: 'ultravioleta',
     });
     expect(await Settings.countDocuments()).toBe(1);
   });
@@ -39,6 +40,13 @@ describe('settingsService', () => {
     expect(entries).toHaveLength(2);
     expect(entries[1]?.after).toEqual({ fields: ['primaryColor'] });
     expect(entries[1]?.actorId?.toString()).toBe(TEST_ACTOR.actorId);
+  });
+
+  it('saves the theme and reads the default from a document written before it existed', async () => {
+    const s = service();
+    expect((await s.update({ theme: 'tiza' }, TEST_ACTOR)).theme).toBe('tiza');
+    await Settings.collection.updateOne({ key: 'main' }, { $unset: { theme: '' } });
+    expect((await s.get()).theme).toBe('ultravioleta');
   });
 
   it('exposes only the clinic name for public pages, without creating anything', async () => {
