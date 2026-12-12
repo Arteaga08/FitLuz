@@ -362,6 +362,25 @@ const messages = {
       saved: 'Cita cambiada.',
     },
   },
+  home: {
+    loading: 'Cargando tu día',
+    record: 'Ver expediente',
+    appointments: {
+      title: 'Citas de hoy',
+      count: (count: number) => (count === 1 ? '1 cita' : `${count} citas`),
+      empty: 'Hoy no tienes citas.',
+    },
+    tasks: { title: 'Pendientes de hoy', empty: 'No tienes pendientes para hoy.' },
+    renewals: {
+      title: 'Planes por renovar',
+      empty: 'Ningún plan está por terminar.',
+      ends: (day: string) => `Termina el ${day}`,
+      ended: (day: string) => `Terminó el ${day}`,
+      expired: 'Vencido',
+      left: (days: number) => (days === 0 ? 'Termina hoy' : days === 1 ? 'En 1 día' : `En ${days} días`),
+    },
+    unpaid: { title: 'Sin pagar', visit: (day: string) => `Consulta del ${day}` },
+  },
   consentStatus: {
     pending: 'Falta consentimiento',
     accepted: 'Consentimiento aceptado',

@@ -1,7 +1,7 @@
 import { CheckIcon } from '@phosphor-icons/react/ssr';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
-type CheckboxProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & { children: string };
+type CheckboxProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & { children: ReactNode };
 
 // A 22px box inside a 44px target. It starts unchecked unless the caller says otherwise.
 const Checkbox = ({ children, ...props }: CheckboxProps) => (
@@ -19,7 +19,7 @@ const Checkbox = ({ children, ...props }: CheckboxProps) => (
         className="pointer-events-none absolute hidden text-on-brand peer-checked:block"
       />
     </span>
-    <span>{children}</span>
+    <span className="min-w-0 flex-1">{children}</span>
   </label>
 );
 

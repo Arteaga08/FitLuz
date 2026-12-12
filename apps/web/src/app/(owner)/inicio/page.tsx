@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import { HomeView } from '@/components/home/HomeView';
 import { ownerSections } from '@/components/shell/sections';
-import { EmptyState } from '@/components/ui/EmptyState';
 
-const section = ownerSections.home;
-const metadata: Metadata = { title: section.title };
+const metadata: Metadata = { title: ownerSections.home.title };
 
-const HomePage = () => <EmptyState icon={section.icon} text={section.empty} />;
+const HomePage = () => <HomeView />;
 
 export { metadata };
 export default HomePage;
