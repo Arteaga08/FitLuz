@@ -24,7 +24,7 @@ const OwnerShell = async ({ children }: { children: ReactNode }) => {
         <Suspense>
           <AgendaProvider>
             <PatientsProvider>
-              <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email }} />
+              <OwnerHeader account={{ clinicName: settings.clinicName, email: user.email, twoFactorEnabled: user.twoFactorEnabled }} />
               <main id="content" className="mx-auto w-full max-w-[1200px] px-6 pt-4 pb-32">
                 {children}
               </main>
