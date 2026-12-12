@@ -15,7 +15,7 @@ vi.mock('next/navigation', async () => {
   return { usePathname: () => navigation.pathname, useRouter: () => router };
 });
 
-const account = { clinicName: 'Consultorio Prueba', email: 'luz@consultorio.mx' };
+const account = { clinicName: 'Consultorio Prueba', email: 'luz@consultorio.mx', twoFactorEnabled: true };
 
 const currentLinks = () =>
   screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');

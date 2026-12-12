@@ -1,7 +1,8 @@
 'use client';
 
-import { CaretRightIcon, GearIcon, ShieldCheckIcon, UserIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon, GearIcon, ShieldCheckIcon, ShieldWarningIcon, UserIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
+import { SettingsDialog } from '@/components/settings/SettingsDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { messages } from '@/lib/messages/es-MX';
 import { SignOutButton } from './SignOutButton';
@@ -9,10 +10,11 @@ import { SignOutButton } from './SignOutButton';
 const { account } = messages.owner;
 const row = 'flex w-full items-center gap-3.5 border-t border-border py-3.5';
 
-type Account = { clinicName: string; email: string };
+type Account = { clinicName: string; email: string; twoFactorEnabled: boolean };
 
-const AccountButton = ({ account: { clinicName, email } }: { account: Account }) => {
+const AccountButton = ({ account: { clinicName, email, twoFactorEnabled } }: { account: Account }) => {
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <>
@@ -33,13 +35,23 @@ const AccountButton = ({ account: { clinicName, email } }: { account: Account })
       >
         <p className="pb-3 break-all text-muted">{email}</p>
         <p className={row}>
-          <ShieldCheckIcon weight="bold" size={20} aria-hidden="true" className="shrink-0 text-success" />
-          <span className="text-[0.8125rem] font-semibold">{account.twoFactor}</span>
+          {twoFactorEnabled ? (
+            <ShieldCheckIcon weight="bold" size={20} aria-hidden="true" className="shrink-0 text-success" />
+          ) : (
+            <ShieldWarningIcon weight="bold" size={20} aria-hidden="true" className="shrink-0 text-warning" />
+          )}
+          <span className="text-[0.8125rem] font-semibold">{twoFactorEnabled ? account.twoFactor : account.twoFactorOff}</span>
         </p>
-        <button type="button" disabled className={`${row} text-left`}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setSettingsOpen(true);
+          }}
+          className={`${row} text-left`}
+        >
           <GearIcon weight="bold" size={20} aria-hidden="true" />
           <span className="flex-1 font-semibold">{account.settings}</span>
-          <span className="text-[0.8125rem] font-semibold">{messages.common.soon}</span>
           <CaretRightIcon weight="bold" size={16} aria-hidden="true" />
         </button>
         <p className={`${row} text-[0.8125rem] text-muted`}>{account.password}</p>
@@ -47,6 +59,7 @@ const AccountButton = ({ account: { clinicName, email } }: { account: Account })
           <SignOutButton />
         </div>
       </Dialog>
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   );
 };
