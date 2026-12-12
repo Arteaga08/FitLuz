@@ -180,6 +180,8 @@ const messages = {
       category: 'Categoría',
       equipment: 'Equipo',
       allCategories: 'Categorías',
+      categories: 'Categorías',
+      count: (total: number) => (total === 1 ? '1 ejercicio' : `${total} ejercicios`),
       allEquipment: 'Equipos',
       showArchived: 'Ver archivados',
       terms: 'Categorías y equipos',

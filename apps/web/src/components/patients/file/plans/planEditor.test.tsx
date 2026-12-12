@@ -71,8 +71,12 @@ const serve = (onPatch: () => Response = () => success(detail)) => {
         patches.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return onPatch();
       }
+      if (path.startsWith('/exercise-categories')) return success([{ id: 'c', name: 'Pierna', active: true, isCustom: true }]);
+      if (path.startsWith('/exercise-equipment')) return success([]);
       if (path.startsWith('/exercises')) {
-        const items = path.includes('includeArchived') ? [exercise('old', 'Prensa', false)] : [exercise('new', 'Sentadilla')];
+        const items = path.includes('includeArchived')
+          ? [exercise('old', 'Prensa', false), exercise('new', 'Sentadilla')]
+          : [exercise('new', 'Sentadilla')];
         return success(items);
       }
       return success(path === '/plans/3' ? detail : [detail]);
@@ -112,6 +116,7 @@ describe('plan editor', () => {
   it('adds an exercise from the library and saves ids only, keeping the diet', async () => {
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole('button', { name: routine.addExercise }));
+    await user.click(await screen.findByRole('button', { name: /Pierna/ }));
     await user.click(await screen.findByRole('button', { name: routine.picker.add('Sentadilla') }));
     await user.type(within(dialog).getAllByLabelText(routine.repsOf(1))[1]!, '12');
     await user.click(within(dialog).getByRole('button', { name: text.save }));

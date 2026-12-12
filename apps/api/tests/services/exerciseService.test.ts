@@ -139,19 +139,20 @@ describe('exerciseService.list', () => {
     return s;
   };
 
-  it('sorts by name without accents, paginates and returns names', async () => {
+  it('groups by category, then sorts by name without accents, paginates and returns names', async () => {
     const { exercises } = await seedList();
     const page = await exercises.list({ limit: '2' });
-    expect(page.items.map((item) => item.name)).toEqual(['Aperturas', 'Press de banca']);
-    expect(page.items[0]).toMatchObject({ categoryName: 'Pecho', equipmentName: 'Mancuernas' });
+    expect(page.items.map((item) => item.categoryName)).toEqual([page.items[0]?.categoryName, 'Pecho']);
+    expect(page.items.map((item) => item.name)).toEqual(['Sentadilla', 'Aperturas']);
+    expect(page.items[1]).toMatchObject({ categoryName: 'Pecho', equipmentName: 'Mancuernas' });
     expect(page.meta).toEqual({ total: 3, page: 1, limit: 2, pages: 2 });
-    expect((await exercises.list({ limit: '2', page: '2' })).items.map((item) => item.name)).toEqual(['Sentadilla']);
+    expect((await exercises.list({ limit: '2', page: '2' })).items.map((item) => item.name)).toEqual(['Press de banca']);
   });
 
   it('filters by category and by equipment', async () => {
     const { exercises, chest, bar } = await seedList();
     expect((await exercises.list({ categoryId: chest.id })).items.map((item) => item.name)).toEqual(['Aperturas', 'Press de banca']);
-    expect((await exercises.list({ equipmentId: bar.id })).items.map((item) => item.name)).toEqual(['Press de banca', 'Sentadilla']);
+    expect((await exercises.list({ equipmentId: bar.id })).items.map((item) => item.name)).toEqual(['Sentadilla', 'Press de banca']);
     expect((await exercises.list({ categoryId: chest.id, equipmentId: bar.id })).items.map((item) => item.name)).toEqual(['Press de banca']);
   });
 
@@ -174,7 +175,7 @@ describe('exerciseService.list', () => {
     const { exercises } = await seedList();
     const press = (await exercises.list({ search: 'press' })).items[0];
     await exercises.update(press?.id ?? '', { active: false }, TEST_ACTOR);
-    expect((await exercises.list({})).items.map((item) => item.name)).toEqual(['Aperturas', 'Sentadilla']);
+    expect((await exercises.list({})).items.map((item) => item.name)).toEqual(['Sentadilla', 'Aperturas']);
     expect((await exercises.list({ includeArchived: 'true' })).items).toHaveLength(3);
     expect((await exercises.list({ includeArchived: 'false' })).items).toHaveLength(2);
   });
