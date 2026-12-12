@@ -28,8 +28,10 @@ const useResource = <T>(key: string, load: () => Promise<T>, version = '') => {
       })
       .catch((error: unknown) => {
         if (stale) return;
-        // The session is gone and could not be renewed.
-        if (error instanceof ApiError && error.status === 401) return leaveTo('/entrar');
+        // The session is gone and could not be renewed. The patient has her own door.
+        if (error instanceof ApiError && error.status === 401) {
+          return leaveTo(window.location.pathname.startsWith('/mi-libreta') ? '/mi-libreta/entrar' : '/entrar');
+        }
         // What was already loaded for this key stays; the caller decides whether to keep showing it.
         const message = toErrorMessage(error);
         setResult((previous) =>

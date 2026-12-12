@@ -16,6 +16,7 @@ const timeFormat = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '
 
 const compactDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+const weekdayFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dayMonthFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const compactDayMonthFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -34,10 +35,15 @@ const formatInstant = (instant: string) => {
   const date = new Date(instant);
   return `${instantDayFormat.format(date)}, ${timeFormat.format(date)}`;
 };
+/** "martes 8 de diciembre" from YYYY-MM-DD. */
+const formatCalendarWeekday = (iso: string) => weekdayFormat.format(new Date(`${iso}T00:00:00Z`)).replace(',', '');
+/** "11:05" from an instant. */
+const formatTime = (instant: string) => timeFormat.format(new Date(instant));
 const formatPublishedDay = (instant: string) => instantDayFormat.format(new Date(instant));
 
 export {
   formatCalendarDay,
+  formatCalendarWeekday,
   formatCalendarDayMonth,
   formatCompactDay,
   formatCompactDayMonth,
@@ -46,4 +52,5 @@ export {
   formatInstant,
   formatMonthTitle,
   formatPublishedDay,
+  formatTime,
 };

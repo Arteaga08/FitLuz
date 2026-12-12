@@ -1,0 +1,334 @@
+import type { PortalWeekDto, ResolvedDay, WorkoutLogDto } from '@app/shared';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { failure, success } from '@/test/apiResponses';
+import { TodayPage } from './TodayPage';
+
+const fetchMock = vi.fn<typeof fetch>();
+
+const EX_A = 'a'.repeat(24);
+const EX_B = 'b'.repeat(24);
+const exercise = (exerciseId: string, name: string, reps: string, load: string) => ({
+  exerciseId,
+  nameSnapshot: name,
+  categoryNameSnapshot: 'Pierna',
+  equipmentNameSnapshot: 'Barra',
+  rest: 60,
+  notes: '',
+  series: [
+    { type: 'working' as const, reps, load },
+    { type: 'working' as const, reps, load },
+  ],
+});
+const legs = { title: 'Pierna', exercises: [exercise(EX_A, 'Sentadilla con barra', '10', '45'), exercise(EX_B, 'Peso muerto rumano', '12', '30')] };
+const push = { title: 'Empuje', exercises: [exercise(EX_A, 'Press de banca', '10', '30')] };
+
+const days = (today: ResolvedDay['session'], thursday: ResolvedDay['session']): ResolvedDay[] =>
+  ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'].map((date, index) => ({
+    date,
+    weekday: (['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const)[index]!,
+    session: date === '2026-12-08' ? today : date === '2026-12-10' ? thursday : null,
+    isOverride: false,
+  }));
+const week = (today: ResolvedDay['session'], thursday: ResolvedDay['session'] = null): PortalWeekDto => ({
+  today: '2026-12-08',
+  weekCount: 4,
+  week: { weekNumber: 1, startDate: '2026-12-07', endDate: '2026-12-13', days: days(today, thursday) },
+});
+
+const emptySummary = { setCount: 0, volumeKg: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
+
+// The server numbers sets and entries; this stands in for it.
+type SaveBody = { version: number; sessionDay: string; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number }[] }[] };
+const saved = (body: SaveBody): WorkoutLogDto => ({
+  id: 'log1',
+  date: '2026-12-08',
+  sessionDay: body.sessionDay,
+  version: body.version + 1,
+  updatedAt: '2026-12-08T17:00:00.000Z',
+  startedAt: '2026-12-08T17:02:00.000Z',
+  finishedAt: '2026-12-08T17:50:00.000Z',
+  sessionTitle: 'Pierna',
+  summary: {
+    ...emptySummary,
+    setCount: 2,
+    volumeKg: 900,
+    progressedCount: 1,
+    durationMinutes: 48,
+    exercises: body.exercises.map((item, index) => ({
+      entryId: `e${index}`.padEnd(16, '0'),
+      result: 'progressed' as const,
+      sets: item.sets.map((_, position) => ({ setId: `s${index}${position}`.padEnd(16, '0'), change: 'up' as const, previous: { reps: 10, weightKg: 40 } })),
+    })),
+  },
+  exercises: body.exercises.map((item, index) => ({
+    id: `e${index}`.padEnd(16, '0'),
+    exerciseId: item.exerciseId,
+    nameSnapshot: index === 0 ? 'Sentadilla con barra' : 'Peso muerto rumano',
+    sets: item.sets.map((set, position) => ({ id: `s${index}${position}`.padEnd(16, '0'), type: 'working' as const, extra: false, ...set })),
+  })),
+});
+
+type Setup = { week?: PortalWeekDto | 'none'; log?: WorkoutLogDto | null; save?: (body: SaveBody) => Response };
+const puts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init?.body)) }));
+
+const setup = ({ week: plan = week(legs), log = null, save }: Setup = {}) => {
+  fetchMock.mockImplementation(async (url, init) => {
+    const path = String(url);
+    if (path.endsWith('/portal/week')) return plan === 'none' ? failure(404, 'Todavía no tienes una rutina activa.') : success(plan);
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as SaveBody;
+      return save ? save(body) : success(saved(body));
+    }
+    if (path.includes('/portal/workout-logs/')) return success({ log });
+    return failure(500, 'x');
+  });
+  render(<TodayPage />);
+  return userEvent.setup();
+};
+
+// The routine is first a card; the sets live in the training window.
+const startTraining = async (user: ReturnType<typeof userEvent.setup>, name: RegExp | string = 'Iniciar entrenamiento') => {
+  await user.click(await screen.findByRole('button', { name }));
+  return screen.findByRole('dialog', { name: /Hoy ·/ });
+};
+
+beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllGlobals();
+});
+
+describe('Hoy without a session', () => {
+  it('says there is no routine yet when she has no active plan', async () => {
+    setup({ week: 'none' });
+    expect(await screen.findByText('Aún no tienes rutina')).toBeInTheDocument();
+  });
+
+  it('says today is a rest day and lets her pick another session of the week', async () => {
+    const user = setup({ week: week(null, push) });
+    expect(await screen.findByText('Hoy toca descanso')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Elegir sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
+    expect(screen.getByText('Press de banca')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Iniciar entrenamiento' })).toBeInTheDocument();
+  });
+
+  it('does not offer to choose when the week has no routine at all', async () => {
+    setup({ week: week(null) });
+    await screen.findByText('Hoy toca descanso');
+    expect(screen.queryByRole('button', { name: 'Elegir sesión' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Hoy with a session', () => {
+  it('shows the routine of today as a card with the plan of each exercise, and a button to start', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Pierna' })).toBeInTheDocument();
+    expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();
+    expect(screen.getByText('2 × 10 · 45 kg · 60 s')).toBeInTheDocument();
+    expect(screen.getByText('Peso muerto rumano')).toBeInTheDocument();
+    // The sets only open with the button.
+    expect(screen.queryByRole('region', { name: 'Peso muerto rumano' })).not.toBeInTheDocument();
+  });
+
+  it('opens the training in a window, and closing it does not finish the day', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+    expect(within(dialog).getByRole('region', { name: 'Peso muerto rumano' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Hoy ·/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Iniciar entrenamiento' })).toBeInTheDocument();
+  });
+
+  it('saves what she typed when she closes the window', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+
+    await user.clear(within(dialog).getAllByLabelText('Repeticiones, serie 1')[0]!);
+    await user.type(within(dialog).getAllByLabelText('Repeticiones, serie 1')[0]!, '12');
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body.exercises[0].sets[0]).toEqual({ done: false, reps: 12, weightKg: 45 });
+  });
+
+  it('cannot finish until every set has its tick, reps, weight and RER, and says what is missing', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+    const finish = within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' });
+    expect(finish).toBeDisabled();
+    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota repeticiones, peso y RER.')).toBeInTheDocument();
+
+    // Ticked but without RER: still not enough.
+    await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(finish).toBeDisabled();
+    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota repeticiones, peso y RER.')).toBeInTheDocument();
+  });
+
+  it('finishes when everything is filled, shows the statistics and leaves the day as finished', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+
+    for (const name of ['serie 1', 'serie 2']) {
+      for (const rir of within(dialog).getAllByLabelText(`RER, ${name}`)) await user.type(rir, '2');
+      for (const check of within(dialog).getAllByRole('button', { name: `Guardar ${name}` })) await user.click(check);
+    }
+    const finish = within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' });
+    await waitFor(() => expect(finish).toBeEnabled());
+    await user.click(finish);
+
+    const stats = await screen.findByRole('dialog', { name: 'Entrenamiento terminado' });
+    expect(within(stats).getByText('Duración')).toBeInTheDocument();
+    expect(within(stats).getByText('48 min')).toBeInTheDocument();
+    expect(within(stats).getByText('11:02')).toBeInTheDocument();
+    expect(within(stats).getByText('11:50')).toBeInTheDocument();
+
+    // The window has its own close (X); the last one is the button of the statistics.
+    await user.click(within(stats).getAllByRole('button', { name: 'Cerrar' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Hoy ·/ })).not.toBeInTheDocument());
+
+    // Back on Hoy the day is finished: no more "Continuar".
+    expect(screen.getByText('Terminado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continuar entrenamiento|Iniciar entrenamiento/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver estadísticas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revisar series' })).toBeInTheDocument();
+  });
+
+  it('offers the other sessions of the week while nothing is ticked', async () => {
+    const user = setup({ week: week(legs, push) });
+    await screen.findByText('Sentadilla con barra');
+    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    expect(await screen.findByRole('button', { name: /Empuje/ })).toBeInTheDocument();
+  });
+
+  it('saves with the version when she ticks a set, and sends the suggestion she ticked', async () => {
+    const user = setup();
+    await startTraining(user);
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.url).toBe('/api/v1/portal/workout-logs/2026-12-08');
+    expect(puts()[0]!.body).toMatchObject({ version: 0, sessionDay: '2026-12-08' });
+    expect(puts()[0]!.body.exercises[0].sets[0]).toEqual({ done: true, reps: 10, weightKg: 45 });
+    // Nothing else was touched: the rest of the plan is not sent as if it had been done.
+    expect(puts()[0]!.body.exercises[0].sets[1]).toEqual({ done: false });
+  });
+
+  it('sends the next save with the version the server gave', async () => {
+    const user = setup();
+    await startTraining(user);
+    const first = screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!;
+    await user.click(first);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await waitFor(() => expect(first).toHaveAttribute('aria-pressed', 'true'));
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 2' })[0]!);
+
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.body.version).toBe(1);
+  });
+
+  it('opens "Set terminado" with how it went when the last set of an exercise is ticked', async () => {
+    const user = setup();
+    await startTraining(user);
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 2' })[0]!);
+
+    const dialog = await screen.findByRole('dialog', { name: '¡Set terminado!' });
+    expect(within(dialog).getByText('¡Felicidades, progresaste en este ejercicio!')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Subió')).toHaveLength(2);
+    const link = within(dialog).getByRole('link', { name: 'Mandar video por WhatsApp' });
+    expect(link.getAttribute('href')).toContain('https://wa.me/?text=');
+  });
+
+  it('says it plainly when the save fails and tries again', async () => {
+    let failing = true;
+    const user = setup({ save: (body) => (failing ? failure(500, 'boom') : success(saved(body))) });
+    await startTraining(user);
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal');
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('asks her to reload when the log changed somewhere else', async () => {
+    const user = setup({ save: () => failure(409, 'La libreta cambió mientras la editabas.') });
+    await startTraining(user);
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu libreta cambió en otro lugar');
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument();
+  });
+
+  it('keeps what was logged today: ticks, values and the version', async () => {
+    const user = setup({ log: saved({ version: 4, sessionDay: '2026-12-08', exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] }) });
+    await startTraining(user, 'Continuar entrenamiento');
+    expect(screen.getAllByLabelText('Peso en kg, serie 1')[0]).toHaveValue('47.5');
+    expect(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  const withTicks = () =>
+    saved({ version: 4, sessionDay: '2026-12-08', exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] });
+
+  it('lets her change the session even after training, asking first because it replaces what she logged', async () => {
+    const user = setup({ week: week(legs, push), log: withTicks() });
+    await screen.findByText('Sentadilla con barra');
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
+    const ask = await screen.findByRole('dialog', { name: '¿Cambiar la sesión de hoy?' });
+    // Nothing changes until she says so.
+    expect(screen.getByRole('heading', { level: 1, name: 'Hoy · Pierna' })).toBeInTheDocument();
+
+    await user.click(within(ask).getByRole('button', { name: 'Seguir con esta' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Hoy · Pierna' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: '¿Cambiar la sesión de hoy?' })).getByRole('button', { name: 'Cambiar sesión' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
+    // The next save carries the version of the log being replaced (the helper saves one more than it is given).
+    const dialog = await startTraining(user);
+    await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body).toMatchObject({ version: 5, sessionDay: '2026-12-10' });
+  });
+
+  it('changes the session without asking when nothing was ticked', async () => {
+    const user = setup({ week: week(legs, push) });
+    await screen.findByText('Sentadilla con barra');
+    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '¿Cambiar la sesión de hoy?' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the date of today in the header and names the day of a session picked from another day', async () => {
+    const user = setup({ week: week(legs, push) });
+    await screen.findByText('Sentadilla con barra');
+    expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();
+    expect(screen.queryByText(/^Sesión del/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
+    expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();
+    expect(screen.getByText('Sesión del jueves 10 de diciembre')).toBeInTheDocument();
+  });
+});

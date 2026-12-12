@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import { TodayPage } from '@/components/portal/today/TodayPage';
 import { patientSections } from '@/components/shell/sections';
-import { SectionPage } from '@/components/shell/SectionPage';
 
 const metadata: Metadata = { title: patientSections.today.title };
 
-const TodayPage = () => <SectionPage section={patientSections.today} />;
+const Today = () => <TodayPage />;
 
 export { metadata };
-export default TodayPage;
+export default Today;
