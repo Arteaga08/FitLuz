@@ -1,6 +1,7 @@
 import type { ExerciseDto, PaginationMeta } from '@app/shared';
 import { Types } from 'mongoose';
 import { Exercise } from '../models/Exercise';
+import { ExerciseCategory } from '../models/ExerciseCategory';
 import { AppError } from '../utils/AppError';
 import { buildMeta, escapeRegex, parseListQuery } from '../utils/listQuery';
 import { isDuplicateKeyError } from '../utils/mongoErrors';
@@ -59,12 +60,23 @@ const createExerciseService = ({ audit, categories, equipment }: ExerciseService
     });
     const filter: Record<string, unknown> = {};
     if (parsed.filters.includeArchived !== 'true') filter.active = true;
-    if (parsed.filters.categoryId) filter.categoryId = parsed.filters.categoryId;
-    if (parsed.filters.equipmentId) filter.equipmentId = parsed.filters.equipmentId;
+    // Malformed ids match nothing instead of failing the cast.
+    const asId = (value: string) => (Types.ObjectId.isValid(value) ? new Types.ObjectId(value) : null);
+    if (parsed.filters.categoryId) filter.categoryId = asId(parsed.filters.categoryId);
+    if (parsed.filters.equipmentId) filter.equipmentId = asId(parsed.filters.equipmentId);
     // The user's text is always regex-escaped and matched against the accent-free key.
     if (parsed.search) filter.nameKey = new RegExp(escapeRegex(normalizeText(parsed.search)));
+    // Grouped by category (A-Z), then by name, so a page never splits a category out of order.
     const [rows, total] = await Promise.all([
-      Exercise.find(filter).sort({ ...parsed.sort, _id: 1 }).skip(parsed.skip).limit(parsed.limit).lean(),
+      Exercise.aggregate<ExerciseRow>([
+        { $match: filter },
+        { $lookup: { from: ExerciseCategory.collection.name, localField: 'categoryId', foreignField: '_id', as: 'category' } },
+        { $addFields: { categoryKey: { $ifNull: [{ $first: '$category.nameKey' }, ''] } } },
+        { $sort: { categoryKey: 1, ...parsed.sort, _id: 1 } },
+        { $skip: parsed.skip },
+        { $limit: parsed.limit },
+        { $project: { category: 0, categoryKey: 0 } },
+      ]),
       Exercise.countDocuments(filter),
     ]);
     return { items: await toDtos(rows), meta: buildMeta(total, parsed.page, parsed.limit) };

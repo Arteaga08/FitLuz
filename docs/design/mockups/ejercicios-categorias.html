@@ -1,0 +1,77 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ejercicios por categoría</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=Sora:wght@600&display=swap" rel="stylesheet">
+<style>:root,
+[data-theme='ultravioleta'] {
+  color-scheme: dark;
+
+  --brand: oklch(74% 0.155 298);
+  --on-brand: oklch(16% 0.012 260); /* set at runtime: oklch(98.5% 0.003 260) or this, whichever contrasts better */
+  --brand-hover-base: white; /* set at runtime: white with dark on-brand, black with light on-brand */
+
+  --paper: oklch(15% 0.035 285);
+  --surface: oklch(20.5% 0.05 285);
+  --raised: oklch(26.5% 0.062 285);
+  --border: oklch(37% 0.07 285);
+  --field-border: oklch(54.65% 0.0415 288.5);
+  --ink: oklch(96% 0.012 290);
+  --muted: oklch(76% 0.045 290);
+  --chrome: oklch(11% 0.03 285);
+  --chrome-ink: oklch(96% 0.012 290);
+
+  --success: oklch(82% 0.11 220);
+  --warning: oklch(87% 0.14 90);
+  --error: oklch(73% 0.166 20);
+  --pending: oklch(76% 0.03 260);
+  --error-soft: color-mix(in oklab, var(--error) 14%, var(--surface));
+
+  --backdrop: oklch(5% 0.02 285 / 0.72);
+
+  --brand-strong: color-mix(in oklab, var(--brand) 55%, var(--ink));
+  --brand-hover: color-mix(in oklab, var(--brand) 88%, var(--brand-hover-base));
+  --brand-soft: color-mix(in oklab, var(--brand) 16%, var(--surface));
+
+  --font-family-body: 'DM Sans', sans-serif;
+  --font-family-display: 'Sora', sans-serif;
+
+  --corner-control: 14px;
+  --corner-field: 20px;
+  --corner-panel: 20px;
+  --corner-check: 5px;
+
+  --shadow-menu: 0 4px 12px oklch(0% 0 0 / 0.4);
+  --shadow-dialog: 0 8px 24px oklch(0% 0 0 / 0.5);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-state: 150ms;
+  --duration-enter: 250ms;
+  --duration-exit: 200ms;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px var(--font-family-body)}
+h1{font:600 1.1rem var(--font-family-display);margin:0 0 4px}p.lead{color:var(--muted);margin:0 0 20px}
+.wrap{max-width:1200px;margin:0 auto;padding:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px}
+.opt>h2{font:600 .9rem var(--font-family-display);color:var(--brand);margin:0 0 12px}
+.phone{background:var(--paper);border:1px solid var(--border);border-radius:28px;padding:16px;max-width:380px}
+.search{background:var(--surface);border:1px solid var(--field-border);border-radius:var(--corner-field);padding:12px 16px;color:var(--muted);margin-bottom:14px}
+.stack{display:flex;flex-direction:column;gap:10px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.card{background:var(--surface);border-radius:var(--corner-panel);overflow:hidden}
+.card summary,.card header{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none}.card summary::-webkit-details-marker{display:none}
+.card header{cursor:default}
+.ico{width:36px;height:36px;border-radius:12px;background:var(--brand-soft);color:var(--brand-strong);display:grid;place-items:center;font:600 1rem var(--font-family-display)}
+.nm{flex:1;font-weight:600;display:flex;flex-direction:column}small{color:var(--muted);font-weight:400;font-size:.8125rem}
+.car{color:var(--muted);transition:transform .2s var(--ease-out)}details[open] .car{transform:rotate(180deg)}
+.cnt{background:var(--raised);border-radius:99px;padding:2px 10px;font-size:.8125rem;color:var(--muted)}
+.card ul{list-style:none;margin:0;padding:0 8px 8px}.card li+li{border-top:1px solid var(--border)}
+li button{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px;border-radius:var(--corner-control)}li button:hover{background:var(--raised)}
+.thumb{width:48px;height:48px;border-radius:12px;background:var(--raised)}.t{flex:1;display:flex;flex-direction:column}.plus{color:var(--muted);font-size:1.3rem}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border-radius:var(--corner-panel);padding:16px;display:flex;flex-direction:column;gap:8px;min-height:116px}.tile:hover{background:var(--raised)}.tile b{margin-top:auto}
+.back{color:var(--brand);margin-bottom:12px;display:block}
+</style><body><div class="wrap"><h1>Ejercicios por categoría: tres opciones</h1><p class="lead">Así se vería el selector al armar un entrenamiento (la librería usaría lo mismo).</p>
+<div class="grid">
+<div class="opt"><h2>A · Tarjetas desplegables</h2><div class="phone"><div class="search">Buscar ejercicio</div><div class="stack"><details class="card" open><summary><span class="ico">P</span><span class="nm">Pecho<small>4 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Aperturas con mancuernas</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press de banca</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press inclinado</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Fondos</b><small>Máquina</small></span><span class="plus">+</span></button></li></ul></details><details class="card" ><summary><span class="ico">E</span><span class="nm">Espalda<small>3 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Dominadas</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Remo con barra</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Jalón al pecho</b><small>Máquina</small></span><span class="plus">+</span></button></li></ul></details><details class="card" ><summary><span class="ico">P</span><span class="nm">Piernas<small>5 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Sentadilla</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Prensa</b><small>Máquina</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Peso muerto rumano</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Zancadas</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Extensión de cuádriceps</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></details><details class="card" ><summary><span class="ico">H</span><span class="nm">Hombro<small>2 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Press militar</b><small>Máquina</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Elevaciones laterales</b><small>Barra</small></span><span class="plus">+</span></button></li></ul></details><details class="card" ><summary><span class="ico">B</span><span class="nm">Brazos<small>3 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Curl con barra</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Extensión de tríceps</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Curl martillo</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></details><details class="card" ><summary><span class="ico">C</span><span class="nm">Core<small>2 ejercicios</small></span><span class="car">⌄</span></summary><ul><li><button><span class="thumb"></span><span class="t"><b>Plancha</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Rueda abdominal</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></details></div></div></div>
+<div class="opt"><h2>B · Tarjetas siempre abiertas</h2><div class="phone"><div class="search">Buscar ejercicio</div><div class="stack"><section class="card open"><header><span class="ico">P</span><span class="nm">Pecho</span><span class="cnt">4</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Aperturas con mancuernas</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press de banca</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press inclinado</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Fondos</b><small>Máquina</small></span><span class="plus">+</span></button></li></ul></section><section class="card open"><header><span class="ico">E</span><span class="nm">Espalda</span><span class="cnt">3</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Dominadas</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Remo con barra</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Jalón al pecho</b><small>Máquina</small></span><span class="plus">+</span></button></li></ul></section><section class="card open"><header><span class="ico">P</span><span class="nm">Piernas</span><span class="cnt">5</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Sentadilla</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Prensa</b><small>Máquina</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Peso muerto rumano</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Zancadas</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Extensión de cuádriceps</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></section><section class="card open"><header><span class="ico">H</span><span class="nm">Hombro</span><span class="cnt">2</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Press militar</b><small>Máquina</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Elevaciones laterales</b><small>Barra</small></span><span class="plus">+</span></button></li></ul></section><section class="card open"><header><span class="ico">B</span><span class="nm">Brazos</span><span class="cnt">3</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Curl con barra</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Extensión de tríceps</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Curl martillo</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></section><section class="card open"><header><span class="ico">C</span><span class="nm">Core</span><span class="cnt">2</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Plancha</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Rueda abdominal</b><small>Polea</small></span><span class="plus">+</span></button></li></ul></section></div></div></div>
+<div class="opt"><h2>C · Cuadrícula de categorías</h2><div class="phone"><div class="search">Buscar ejercicio</div><div class="tiles"><button class="tile"><span class="ico">P</span><b>Pecho</b><small>4 ejercicios</small></button><button class="tile"><span class="ico">E</span><b>Espalda</b><small>3 ejercicios</small></button><button class="tile"><span class="ico">P</span><b>Piernas</b><small>5 ejercicios</small></button><button class="tile"><span class="ico">H</span><b>Hombro</b><small>2 ejercicios</small></button><button class="tile"><span class="ico">B</span><b>Brazos</b><small>3 ejercicios</small></button><button class="tile"><span class="ico">C</span><b>Core</b><small>2 ejercicios</small></button></div>
+<hr style="border:0;border-top:1px dashed var(--border);margin:18px 0"><small>Al tocar «Pecho»:</small><div style="height:8px"></div><button class="back">‹ Categorías</button><div class="card"><header><span class="ico">P</span><span class="nm">Pecho</span><span class="cnt">4</span></header><ul><li><button><span class="thumb"></span><span class="t"><b>Aperturas con mancuernas</b><small>Barra</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press de banca</b><small>Mancuernas</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Press inclinado</b><small>Polea</small></span><span class="plus">+</span></button></li><li><button><span class="thumb"></span><span class="t"><b>Fondos</b><small>Máquina</small></span><span class="plus">+</span></button></li></ul></div></div></div>
+</div></div></body></html>

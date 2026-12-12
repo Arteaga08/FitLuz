@@ -72,19 +72,26 @@ const serve = (override: Handler = () => undefined) => {
 const writes = () => calls.filter((call) => call.method !== 'GET').map(({ method, path, body }) => ({ method, path, body }));
 const photo = (type = 'image/png') => new File(['x'], 'foto.png', { type });
 
-const show = async () => {
+const mount = async () => {
   render(
     <ToastProvider>
       <LibraryView />
     </ToastProvider>,
   );
-  await screen.findByRole('button', { name: /Sentadilla con barra/ });
   await waitFor(() => expect(screen.getByRole('button', { name: text.exercises.new })).toBeEnabled());
   return userEvent.setup();
 };
 
-const openNew = async () => {
-  const user = await show();
+const show = async () => {
+  const user = await mount();
+  // The categories come first: the exercises show up once one is picked.
+  await user.click(await screen.findByRole('button', { name: /Cuádriceps/ }));
+  await screen.findByRole('button', { name: /Sentadilla con barra/ });
+  return user;
+};
+
+const openNew = async (listed = true) => {
+  const user = listed ? await show() : await mount();
   await user.click(screen.getByRole('button', { name: text.exercises.new }));
   return { user, dialog: within(screen.getByRole('dialog', { name: text.exercise.newTitle })) };
 };
@@ -111,7 +118,7 @@ describe('library tabs', () => {
 
 describe('exercise list', () => {
   it('searches and filters, offering only active terms', async () => {
-    const user = await show();
+    const user = await mount();
 
     await user.click(screen.getByRole('button', { name: `${text.exercises.category} ${text.exercises.allCategories}` }));
     expect(screen.queryByRole('option', { name: 'Cuello' })).not.toBeInTheDocument();
@@ -181,7 +188,7 @@ describe('exercise dialog', () => {
       if (call.method === 'POST') list.push(term(`new${call.path}`, (call.body as { name: string }).name));
       return success([...list]);
     });
-    const { user, dialog } = await openNew();
+    const { user, dialog } = await openNew(false);
     await user.type(dialog.getByLabelText(text.exercise.name), 'Prensa');
 
     await user.type(dialog.getByRole('textbox', { name: text.exercise.category }), 'Pierna{Enter}');
