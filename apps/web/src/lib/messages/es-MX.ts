@@ -892,43 +892,6 @@ const messages = {
     changed: 'El aviso cambió mientras lo leías.',
     reload: 'Leer la versión nueva',
   },
-  patient: {
-    access: {
-      pin: 'PIN',
-      digit: (position: number, total: number) => `Número ${position} de ${total}`,
-      askForLink: 'Pídele a tu nutrióloga un enlace nuevo.',
-      endedTitle: 'Tu acceso venció',
-      missing: 'Escribe tu PIN.',
-      incomplete: 'El PIN tiene 6 números.',
-      login: {
-        title: 'Entra a tu libreta',
-        submit: 'Entrar',
-        submitting: 'Entrando',
-        locked: 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.',
-      },
-      create: {
-        title: 'Crea tu PIN',
-        text: 'Son 6 números. Con ellos vas a entrar a tu libreta en este celular.',
-        confirm: 'Repite tu PIN',
-        submit: 'Crear PIN',
-        submitting: 'Creando',
-        mismatch: 'Los PIN no coinciden.',
-        weak: 'Evita secuencias y números repetidos.',
-        invalidTitle: 'Este enlace ya no sirve',
-        haveOne: 'Ya tengo mi PIN',
-      },
-    },
-    sections: {
-      today: { label: 'Hoy', title: 'Hoy', empty: 'Aquí verás la rutina que te toca hoy.' },
-      week: { label: 'Semana', title: 'Semana', empty: 'Aquí verás tu semana de entrenamiento.' },
-      history: { label: 'Historial', title: 'Historial', empty: 'Aquí verás tus entrenamientos anteriores.' },
-      plan: { label: 'Mi plan', title: 'Mi plan', empty: 'Aquí verás tu dieta y tu rutina.' },
-      summary: { label: 'Mi resumen', title: 'Mi resumen', empty: 'Aquí verás cómo vas.' },
-    },
-  },
-};
-
-export { messages };
   today: {
     title: 'Hoy',
     change: 'Cambiar sesión',
@@ -1022,3 +985,40 @@ export { messages };
       reload: 'Recargar',
     },
   },
+  patient: {
+    access: {
+      pin: 'PIN',
+      digit: (position: number, total: number) => `Número ${position} de ${total}`,
+      askForLink: 'Pídele a tu nutrióloga un enlace nuevo.',
+      endedTitle: 'Tu acceso venció',
+      missing: 'Escribe tu PIN.',
+      incomplete: 'El PIN tiene 6 números.',
+      login: {
+        title: 'Entra a tu libreta',
+        submit: 'Entrar',
+        submitting: 'Entrando',
+        locked: 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.',
+      },
+      create: {
+        title: 'Crea tu PIN',
+        text: 'Son 6 números. Con ellos vas a entrar a tu libreta en este celular.',
+        confirm: 'Repite tu PIN',
+        submit: 'Crear PIN',
+        submitting: 'Creando',
+        mismatch: 'Los PIN no coinciden.',
+        weak: 'Evita secuencias y números repetidos.',
+        invalidTitle: 'Este enlace ya no sirve',
+        haveOne: 'Ya tengo mi PIN',
+      },
+    },
+    sections: {
+      today: { label: 'Hoy', title: 'Hoy', empty: 'Aquí verás la rutina que te toca hoy.' },
+      week: { label: 'Semana', title: 'Semana', empty: 'Aquí verás tu semana de entrenamiento.' },
+      history: { label: 'Historial', title: 'Historial', empty: 'Aquí verás tus entrenamientos anteriores.' },
+      plan: { label: 'Mi plan', title: 'Mi plan', empty: 'Aquí verás tu dieta y tu rutina.' },
+      summary: { label: 'Mi resumen', title: 'Mi resumen', empty: 'Aquí verás cómo vas.' },
+    },
+  },
+};
+
+export { messages };
