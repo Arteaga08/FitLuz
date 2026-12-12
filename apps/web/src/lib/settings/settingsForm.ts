@@ -18,7 +18,7 @@ type SettingsFields = {
   theme: ThemeId;
 };
 
-type SettingsChanges = Partial<Pick<SettingsDto, 'practitionerName' | 'clinicName' | 'defaultFeeCents' | 'waMessageTemplate' | 'primaryColor' | 'theme'>>;
+type SettingsChanges = Partial<Pick<SettingsDto, 'practitionerName' | 'clinicName' | 'defaultFeeCents' | 'waMessageTemplate' | 'primaryColor' | 'theme' | 'dailyDigestHour' | 'appointmentLeadMinutes'>>;
 
 const fieldsOf = (settings: SettingsDto): SettingsFields => ({
   practitionerName: settings.practitionerName,

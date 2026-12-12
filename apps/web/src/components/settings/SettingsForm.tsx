@@ -13,6 +13,7 @@ import { messages } from '@/lib/messages/es-MX';
 import { changesOf, fieldsOf, problemsOf, type SettingsFields } from '@/lib/settings/settingsForm';
 import { ColorField } from './ColorField';
 import { LogoField } from './LogoField';
+import { PanelRows, SettingsPanels, type PanelId } from './SettingsPanels';
 import { ThemePicker } from './ThemePicker';
 import { useBrandPreview } from './useBrandPreview';
 import { useThemePreview } from './useThemePreview';
@@ -30,6 +31,7 @@ const SettingsForm = ({ initial, onClose }: SettingsFormProps) => {
   const [problems, setProblems] = useState<ReturnType<typeof problemsOf>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [panel, setPanel] = useState<PanelId | null>(null);
   useThemePreview(fields.theme);
   useBrandPreview(fields.color, fields.theme);
 
@@ -60,33 +62,37 @@ const SettingsForm = ({ initial, onClose }: SettingsFormProps) => {
   };
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-      className="flex flex-col gap-4"
-    >
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <TextField label={text.practitionerName} value={fields.practitionerName} error={problems.practitionerName} onChange={(event) => set('practitionerName', event.target.value)} />
-        <TextField label={text.clinicName} value={fields.clinicName} error={problems.clinicName} onChange={(event) => set('clinicName', event.target.value)} />
-        <TextField label={text.fee} inputMode="decimal" placeholder={text.feePlaceholder} value={fields.fee} error={problems.fee} onChange={(event) => set('fee', event.target.value)} />
-        <LogoField logo={settings.logo} onChanged={setSettings} />
-      </div>
-      <ThemePicker value={fields.theme} onChange={(theme) => set('theme', theme)} />
-      <ColorField value={fields.color} theme={fields.theme} onChange={(color) => set('color', color)} />
-      <WhatsappField value={fields.waBody} error={problems.waBody} onChange={(value) => set('waBody', value)} />
-      {error && <InlineError>{error}</InlineError>}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" disabled={saving} onClick={onClose}>
-          {text.cancel}
-        </Button>
-        <Button type="submit" loading={saving} loadingText={text.saving}>
-          {text.save}
-        </Button>
-      </div>
-    </form>
+    <>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+        className="flex flex-col gap-4"
+      >
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <TextField label={text.practitionerName} value={fields.practitionerName} error={problems.practitionerName} onChange={(event) => set('practitionerName', event.target.value)} />
+          <TextField label={text.clinicName} value={fields.clinicName} error={problems.clinicName} onChange={(event) => set('clinicName', event.target.value)} />
+          <TextField label={text.fee} inputMode="decimal" placeholder={text.feePlaceholder} value={fields.fee} error={problems.fee} onChange={(event) => set('fee', event.target.value)} />
+          <LogoField logo={settings.logo} onChanged={setSettings} />
+        </div>
+        <ThemePicker value={fields.theme} onChange={(theme) => set('theme', theme)} />
+        <ColorField value={fields.color} theme={fields.theme} onChange={(color) => set('color', color)} />
+        <WhatsappField value={fields.waBody} error={problems.waBody} onChange={(value) => set('waBody', value)} />
+        <PanelRows onOpen={setPanel} />
+        {error && <InlineError>{error}</InlineError>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={saving} onClick={onClose}>
+            {text.cancel}
+          </Button>
+          <Button type="submit" loading={saving} loadingText={text.saving}>
+            {text.save}
+          </Button>
+        </div>
+      </form>
+      <SettingsPanels open={panel} settings={settings} onSaved={setSettings} onClose={() => setPanel(null)} />
+    </>
   );
 };
 
