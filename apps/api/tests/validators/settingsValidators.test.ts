@@ -4,6 +4,16 @@ import { settingsPatchSchema } from '../../src/validators/settingsValidators';
 const check = (input: unknown) => settingsPatchSchema.validate(input, { stripUnknown: true });
 const GREETING_MESSAGE = 'El mensaje tiene que empezar con "Hola {nombre},". Escribe lo demás después.';
 
+describe('settings theme', () => {
+  it.each(['ultravioleta', 'carmin', 'tiza'])('accepts %j', (theme) => {
+    expect(check({ theme }).error).toBeUndefined();
+  });
+
+  it.each(['neon', 'pulso', '', 'Carmín', 3])('rejects %j in plain Spanish', (theme) => {
+    expect(check({ theme }).error?.message).toBe('Elige uno de los temas de la lista.');
+  });
+});
+
 describe('settings waMessageTemplate', () => {
   it.each([
     '',

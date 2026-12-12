@@ -21,6 +21,7 @@ const settings: SettingsDto = {
   dailyDigestHour: 7,
   appointmentLeadMinutes: 30,
   logo: null,
+  theme: 'ultravioleta',
 };
 
 const fetchMock = vi.fn();
@@ -142,6 +143,42 @@ describe('general settings', () => {
     await user.click(dialog.getByRole('button', { name: 'Rosa' }));
     await user.click(dialog.getByRole('button', { name: 'Cancelar' }));
     expect(document.documentElement.style.getPropertyValue('--brand')).toBe('');
+  });
+});
+
+describe('theme', () => {
+  const marker = () => document.querySelector<HTMLElement>('[data-owner-theme]')!;
+
+  it('offers the three themes, shows the one she is on and saves another', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span id="marker" hidden data-owner-theme="ultravioleta"></span>');
+    const { user, dialog } = await openSettings();
+    expect(dialog.getByRole('button', { name: 'Tema Ultravioleta' })).toHaveAttribute('aria-pressed', 'true');
+    for (const name of ['Carmín', 'Tiza']) expect(dialog.getByRole('button', { name: `Tema ${name}` })).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(dialog.getByRole('button', { name: 'Tema Tiza' }));
+    expect(dialog.getByRole('button', { name: 'Tema Tiza' })).toHaveAttribute('aria-pressed', 'true');
+    expect(marker().dataset.ownerTheme).toBe('tiza');
+    await user.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]![2]).toBe(JSON.stringify({ theme: 'tiza' }));
+    document.getElementById('marker')?.remove();
+  });
+
+  it('puts the saved theme back when she closes without saving', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span id="marker" hidden data-owner-theme="ultravioleta"></span>');
+    const { user, dialog } = await openSettings();
+    await user.click(dialog.getByRole('button', { name: 'Tema Carmín' }));
+    expect(marker().dataset.ownerTheme).toBe('carmin');
+    await user.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    expect(marker().dataset.ownerTheme).toBe('ultravioleta');
+    document.getElementById('marker')?.remove();
+  });
+
+  it('shows the colors of the theme she picked', async () => {
+    const { user, dialog } = await openSettings();
+    await user.click(dialog.getByRole('button', { name: 'Tema Tiza' }));
+    expect(dialog.getByRole('button', { name: 'Color del tema' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getAllByRole('button', { name: /^(Violeta|Azul|Carmín|Rosa|Naranja|Cian)$/ })).toHaveLength(6);
   });
 });
 

@@ -414,6 +414,11 @@ const messages = {
       removed: 'Logo quitado.',
     },
     color: { legend: 'Color de tu sistema', theme: 'Color del tema' },
+    theme: {
+      legend: 'Tema',
+      choose: (name: string) => `Tema ${name}`,
+      names: { ultravioleta: 'Ultravioleta', carmin: 'Carmín', tiza: 'Tiza' },
+    },
     whatsapp: {
       label: 'Mensaje de WhatsApp',
       patientName: 'Nombre del paciente',

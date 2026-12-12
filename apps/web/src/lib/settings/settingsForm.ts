@@ -1,4 +1,4 @@
-import type { SettingsDto } from '@app/shared';
+import type { SettingsDto, ThemeId } from '@app/shared';
 import { centsToPesos, pesosToCents } from '@/lib/agenda/eventForm';
 import { messages } from '@/lib/messages/es-MX';
 import { bodyOfTemplate, templateOfBody, templateTooLong } from './waTemplate';
@@ -15,9 +15,10 @@ type SettingsFields = {
   waBody: string;
   /** null = the color of the theme. */
   color: string | null;
+  theme: ThemeId;
 };
 
-type SettingsChanges = Partial<Pick<SettingsDto, 'practitionerName' | 'clinicName' | 'defaultFeeCents' | 'waMessageTemplate' | 'primaryColor'>>;
+type SettingsChanges = Partial<Pick<SettingsDto, 'practitionerName' | 'clinicName' | 'defaultFeeCents' | 'waMessageTemplate' | 'primaryColor' | 'theme'>>;
 
 const fieldsOf = (settings: SettingsDto): SettingsFields => ({
   practitionerName: settings.practitionerName,
@@ -26,6 +27,7 @@ const fieldsOf = (settings: SettingsDto): SettingsFields => ({
   fee: settings.defaultFeeCents === 0 ? '' : centsToPesos(settings.defaultFeeCents),
   waBody: bodyOfTemplate(settings.waMessageTemplate),
   color: settings.primaryColor,
+  theme: settings.theme,
 });
 
 // Empty means she does not charge.
@@ -48,6 +50,7 @@ const changesOf = (settings: SettingsDto, fields: SettingsFields): SettingsChang
     ...(feeCents !== null && feeCents !== settings.defaultFeeCents && { defaultFeeCents: feeCents }),
     ...(template !== settings.waMessageTemplate && { waMessageTemplate: template }),
     ...(fields.color !== settings.primaryColor && { primaryColor: fields.color }),
+    ...(fields.theme !== settings.theme && { theme: fields.theme }),
   };
 };
 

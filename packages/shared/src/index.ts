@@ -29,6 +29,9 @@ type ConsentStatus = 'pending' | 'accepted' | 'renewal_required';
 
 type TagDto = { id: string; name: string; color: string };
 
+// The look of the owner's panel. Ultravioleta is the default.
+type ThemeId = 'ultravioleta' | 'carmin' | 'tiza';
+
 type SettingsDto = {
   practitionerName: string;
   clinicName: string;
@@ -39,6 +42,7 @@ type SettingsDto = {
   dailyDigestHour: number;
   appointmentLeadMinutes: number;
   logo: string | null;
+  theme: ThemeId;
 };
 
 // The practitioner's own Telegram chat. The chat id never leaves the server.
@@ -533,6 +537,7 @@ export type {
   TaskStatus,
   TelegramLinkDto,
   TelegramStatusDto,
+  ThemeId,
   Weekday,
   WorkoutContent,
   WorkoutExercise,

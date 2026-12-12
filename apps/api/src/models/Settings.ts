@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { DEFAULT_THEME, THEMES } from '../config/theme';
 import { HEX_COLOR_PATTERN } from '../config/patients';
 import { DEFAULT_DIGEST_HOUR, DEFAULT_LEAD_MINUTES, DIGEST_HOUR_RANGE, LEAD_MINUTES_RANGE } from '../config/reminders';
 
@@ -9,6 +10,7 @@ const settingsSchema = new Schema(
     practitionerName: { type: String, default: '', trim: true, maxlength: 120 },
     clinicName: { type: String, default: '', trim: true, maxlength: 120 },
     primaryColor: { type: String, default: null, match: HEX_COLOR_PATTERN },
+    theme: { type: String, enum: THEMES, default: DEFAULT_THEME },
     defaultFeeCents: {
       type: Number,
       default: 0,

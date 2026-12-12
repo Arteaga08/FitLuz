@@ -20,6 +20,8 @@ const OwnerShell = async ({ children }: { children: ReactNode }) => {
   return (
     <ToastProvider>
       {css && <style>{css}</style>}
+      {/* The theme is read from here by app/tokens.css, so it paints on the server and the dialog can preview it. */}
+      <span hidden data-owner-theme={settings.theme} />
       <HeaderSubtitleProvider>
         <Suspense>
           <AgendaProvider>

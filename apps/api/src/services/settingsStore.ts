@@ -1,4 +1,5 @@
 import type { SettingsDto } from '@app/shared';
+import { DEFAULT_THEME } from '../config/theme';
 import { Settings } from '../models/Settings';
 import { isDuplicateKeyError } from '../utils/mongoErrors';
 
@@ -17,6 +18,8 @@ const toSettingsDto = (doc: SettingsDoc): SettingsDto => ({
   dailyDigestHour: doc.dailyDigestHour,
   appointmentLeadMinutes: doc.appointmentLeadMinutes,
   logo: doc.logo ?? null,
+  // Documents written before the theme existed do not have it, and lean reads skip schema defaults.
+  theme: doc.theme ?? DEFAULT_THEME,
 });
 
 // Two first requests can race on the unique key: the loser just reads what the winner created.

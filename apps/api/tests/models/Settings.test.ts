@@ -12,6 +12,11 @@ describe('Settings model', () => {
     expect(settings.primaryColor).toBeNull();
     expect(settings.defaultFeeCents).toBe(0);
     expect(settings.logo).toBeNull();
+    expect(settings.theme).toBe('ultravioleta');
+  });
+
+  it('rejects a theme that does not exist', async () => {
+    await expect(Settings.create({ theme: 'neon' as never })).rejects.toThrow();
   });
 
   it('is a singleton: a second document is rejected', async () => {

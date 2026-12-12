@@ -11,6 +11,7 @@ const settings: SettingsDto = {
   dailyDigestHour: 7,
   appointmentLeadMinutes: 30,
   logo: null,
+  theme: 'ultravioleta',
 };
 
 describe('fieldsOf', () => {
@@ -21,6 +22,7 @@ describe('fieldsOf', () => {
       fee: '700',
       waBody: 'te espero el {fecha}',
       color: null,
+      theme: 'ultravioleta',
     });
     expect(fieldsOf({ ...settings, defaultFeeCents: 75050 }).fee).toBe('750.50');
   });
@@ -55,6 +57,13 @@ describe('changesOf', () => {
     const colored = { ...settings, primaryColor: '#175EE8' };
     expect(changesOf(colored, { ...fieldsOf(colored), color: null })).toEqual({ primaryColor: null });
     expect(changesOf(settings, { ...fieldsOf(settings), color: '#175EE8' })).toEqual({ primaryColor: '#175EE8' });
+  });
+});
+
+describe('theme', () => {
+  it('sends the theme only when she picks another one', () => {
+    expect(changesOf(settings, { ...fieldsOf(settings), theme: 'tiza' })).toEqual({ theme: 'tiza' });
+    expect(changesOf({ ...settings, theme: 'tiza' }, { ...fieldsOf(settings), theme: 'tiza' })).toEqual({});
   });
 });
 
