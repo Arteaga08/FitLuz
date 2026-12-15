@@ -2,6 +2,7 @@
 
 import type { PlanDetail } from '@app/shared';
 import { useState, type FormEvent } from 'react';
+import { ApplyTemplate } from './ApplyTemplate';
 import { DietEditor } from '@/components/plans/DietEditor';
 import { RoutineEditor } from '@/components/plans/RoutineEditor';
 import { Button } from '@/components/ui/Button';
@@ -27,6 +28,8 @@ type PlanEditorProps = {
   onDirty: (dirty: boolean) => void;
   onCancel: () => void;
   onSaved: () => void;
+  /** The API replaced a part of the plan with a template: the editor starts again from what it saved. */
+  onReplaced: (plan: PlanDetail) => void;
 };
 
 type Section = 'routine' | 'diet';
@@ -40,7 +43,7 @@ const sections = [
 
 const snapshot = (draft: PlanDraft) => JSON.stringify(toPlanChanges(draft));
 
-const PlanEditor = ({ plan, onDirty, onCancel, onSaved }: PlanEditorProps) => {
+const PlanEditor = ({ plan, onDirty, onCancel, onSaved, onReplaced }: PlanEditorProps) => {
   const [draft, setDraft] = useState(() => toPlanDraft(plan));
   const [saved] = useState(() => snapshot(toPlanDraft(plan)));
   const [section, setSection] = useState<Section>('routine');
@@ -141,8 +144,9 @@ const PlanEditor = ({ plan, onDirty, onCancel, onSaved }: PlanEditorProps) => {
           }}
         />
       </div>
-      <div className="self-start">
+      <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl label={text.sections} options={sections} value={section} onChange={setSection} />
+        <ApplyTemplate planId={plan.id} kind={section} dirty={snapshot(draft) !== saved} onApplied={onReplaced} />
       </div>
       {section === 'routine' ? (
         <RoutineEditor value={draft.routine} archivedIds={archivedIds} onChange={(routine) => change({ routine })} />

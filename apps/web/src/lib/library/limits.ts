@@ -10,6 +10,7 @@ const PORTION_AMOUNT_MAX = 40;
 
 // Plans (apps/api/src/config/plans.ts).
 const PLAN_TITLE_MAX = 80;
+const TEMPLATE_NAME_MAX = 80;
 const PLAN_MAX_DAYS = 182;
 const SESSION_TITLE_MAX = 60;
 const MAX_EXERCISES_PER_SESSION = 30;
@@ -57,4 +58,5 @@ export {
   REST_SECONDS_MAX,
   SESSION_TITLE_MAX,
   SETS_MAX,
+  TEMPLATE_NAME_MAX,
 };

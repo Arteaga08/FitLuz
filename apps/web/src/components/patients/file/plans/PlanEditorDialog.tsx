@@ -18,14 +18,29 @@ type PlanEditorDialogProps = {
   onSaved: () => void;
 };
 
-type LoadedEditorProps = Omit<Parameters<typeof PlanEditor>[0], 'plan'> & { planId: string };
+type LoadedEditorProps = Omit<Parameters<typeof PlanEditor>[0], 'plan' | 'onReplaced'> & { planId: string };
 
 const text = messages.plans.editor;
 
 const LoadedEditor = ({ planId, ...props }: LoadedEditorProps) => {
   const plan = useResource(planId, () => plansApi.get(planId));
+  // A new number remounts the editor, so it starts again from the plan the API gave back.
+  const [generation, setGeneration] = useState(0);
 
-  if (plan.data) return <PlanEditor {...props} plan={plan.data} />;
+  if (plan.data) {
+    return (
+      <PlanEditor
+        key={generation}
+        {...props}
+        plan={plan.data}
+        onReplaced={(replaced) => {
+          plan.setData(replaced);
+          props.onDirty(false);
+          setGeneration((value) => value + 1);
+        }}
+      />
+    );
+  }
   if (plan.error) return <LoadError message={plan.error} onRetry={plan.retry} />;
   return (
     <div aria-busy="true" aria-label={text.loading} className="flex flex-col gap-3">

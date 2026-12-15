@@ -109,7 +109,7 @@ describe('library tabs', () => {
   it('keeps the tab in the address', async () => {
     const user = await show();
 
-    expect(screen.queryByRole('tab', { name: 'Plantillas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: text.tabs.templates })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: text.tabs.foods }));
 
     expect(window.location.search).toBe('?vista=alimentos');

@@ -1,4 +1,4 @@
-import type { DietContent, PlanDetail, RoutineExercise, RoutineOverride, RoutineSet, Weekday } from '@app/shared';
+import type { DietContent, DietDay, PlanDetail, RoutineDay, RoutineExercise, RoutineOverride, RoutineSet, Weekday } from '@app/shared';
 import type { DietDraft } from './dietDraft';
 import type { ExerciseDraft, RoutineDraft } from './routineDraft';
 import { WEEKDAYS } from './weekdays';
@@ -35,18 +35,22 @@ const fromExercise = (exercise: RoutineExercise): ExerciseDraft => ({
   notes: exercise.notes,
 });
 
+// A base week or a diet, from a plan or from a template: both are shaped the same.
+const toRoutineDraft = (baseWeek: RoutineDay[]): RoutineDraft =>
+  Object.fromEntries(baseWeek.map((day) => [day.weekday, { title: day.title, exercises: day.exercises.map(fromExercise) }]));
+
+const toDietDraft = (days: DietDay[], notes: string): DietDraft => ({
+  days: Object.fromEntries(days.map((day) => [day.weekday, { meals: structuredClone(day.meals) }])),
+  notes,
+});
+
 const toPlanDraft = (plan: PlanDetail): PlanDraft => ({
   title: plan.title,
   startDate: plan.startDate,
   endDate: plan.endDate,
-  routine: Object.fromEntries(
-    plan.routine.baseWeek.map((day) => [day.weekday, { title: day.title, exercises: day.exercises.map(fromExercise) }]),
-  ),
+  routine: toRoutineDraft(plan.routine.baseWeek),
   overrides: plan.routine.overrides,
-  diet: {
-    days: Object.fromEntries(plan.diet.days.map((day) => [day.weekday, { meals: structuredClone(day.meals) }])),
-    notes: plan.diet.notes,
-  },
+  diet: toDietDraft(plan.diet.days, plan.diet.notes),
 });
 
 // The API copies the names from the library, so only the id goes back.
@@ -72,20 +76,22 @@ const toDietDays = ({ days }: DietDraft): DietContent['days'] =>
     return meals.length ? [{ weekday, meals }] : [];
   });
 
+const toBaseWeek = (routine: RoutineDraft): PlanChanges['routine']['baseWeek'] =>
+  WEEKDAYS.flatMap((weekday) => {
+    const session = routine[weekday];
+    if (!session || (!session.title.trim() && !session.exercises.length)) return [];
+    return [{ weekday, title: session.title, exercises: session.exercises.map(toExerciseInput) }];
+  });
+
+const toDietContent = (diet: DietDraft): DietContent => ({ days: toDietDays(diet), notes: diet.notes });
+
 const toPlanChanges = (draft: PlanDraft): PlanChanges => ({
   title: draft.title.trim(),
   startDate: draft.startDate,
   endDate: draft.endDate,
-  routine: {
-    baseWeek: WEEKDAYS.flatMap((weekday) => {
-      const session = draft.routine[weekday];
-      if (!session || (!session.title.trim() && !session.exercises.length)) return [];
-      return [{ weekday, title: session.title, exercises: session.exercises.map(toExerciseInput) }];
-    }),
-    overrides: draft.overrides.map(toOverride),
-  },
-  diet: { days: toDietDays(draft.diet), notes: draft.diet.notes },
+  routine: { baseWeek: toBaseWeek(draft.routine), overrides: draft.overrides.map(toOverride) },
+  diet: toDietContent(draft.diet),
 });
 
-export { toPlanChanges, toPlanDraft };
+export { toBaseWeek, toDietContent, toDietDraft, toPlanChanges, toPlanDraft, toRoutineDraft };
 export type { PlanChanges, PlanDraft };

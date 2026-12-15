@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
-const LIBRARY_TABS = ['ejercicios', 'alimentos'] as const;
+const LIBRARY_TABS = ['ejercicios', 'alimentos', 'plantillas'] as const;
 type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 // The tab lives in the address, so a reload stays where she was.
