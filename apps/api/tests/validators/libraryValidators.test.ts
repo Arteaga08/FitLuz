@@ -43,6 +43,16 @@ describe('exerciseValidators', () => {
     expect(run(createExerciseSchema, { ...valid, name: ' Press ' }).value).toMatchObject({ name: 'Press' });
   });
 
+  it('measures by reps and weight unless told otherwise, and only knows reps_weight and time', () => {
+    expect(run(createExerciseSchema, valid).value).toMatchObject({ measure: 'reps_weight' });
+    expect(run(createExerciseSchema, { ...valid, measure: 'time' }).value).toMatchObject({ measure: 'time' });
+    expect(messageOf(createExerciseSchema, { ...valid, measure: 'distance' })).toBe('Elige cómo se mide el ejercicio.');
+    expect(run(updateExerciseSchema, { measure: 'time' }).value).toEqual({ measure: 'time' });
+    expect(messageOf(updateExerciseSchema, { measure: 'x' })).toBe('Elige cómo se mide el ejercicio.');
+    // An update without measure must not reset it to the default.
+    expect(run(updateExerciseSchema, { active: true }).value).toEqual({ active: true });
+  });
+
   it('explains each missing or invalid field', () => {
     expect(messageOf(createExerciseSchema, { categoryId: ID, equipmentId: ID })).toBe('Escribe el nombre del ejercicio.');
     expect(messageOf(createExerciseSchema, { ...valid, categoryId: undefined })).toBe('Elige una categoría.');

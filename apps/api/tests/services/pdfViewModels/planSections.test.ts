@@ -4,7 +4,7 @@ import { buildDietCalendar, buildRoutineCalendar } from '../../../src/services/p
 import { exercise, plan } from './fixtures';
 
 const sets = (count: number, type: SetType, reps = '', load = ''): RoutineSet[] =>
-  Array.from({ length: count }, () => ({ type, reps, load }));
+  Array.from({ length: count }, () => ({ type, reps, load, durationSeconds: null }));
 
 const meal = (name: string, food = name, notes = '') => ({ name, items: [{ foodName: food, portion: '' }], notes });
 

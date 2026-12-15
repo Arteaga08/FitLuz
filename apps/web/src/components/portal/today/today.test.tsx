@@ -14,11 +14,12 @@ const exercise = (exerciseId: string, name: string, reps: string, load: string) 
   nameSnapshot: name,
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
+  measure: 'reps_weight' as const,
   rest: 60,
   notes: '',
   series: [
-    { type: 'working' as const, reps, load },
-    { type: 'working' as const, reps, load },
+    { type: 'working' as const, reps, load, durationSeconds: null },
+    { type: 'working' as const, reps, load, durationSeconds: null },
   ],
 });
 const legs = { title: 'Pierna', exercises: [exercise(EX_A, 'Sentadilla con barra', '10', '45'), exercise(EX_B, 'Peso muerto rumano', '12', '30')] };

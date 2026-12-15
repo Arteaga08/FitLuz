@@ -60,7 +60,11 @@ const createLibraryDefaultsService = ({ audit }: LibraryDefaultsServiceDeps) => 
       // Like the HTTP API, never place a new example in an archived category or equipment.
       const usable = category?.active && gear?.active;
       const outcome = usable
-        ? await seedOne(Exercise as unknown as Seedable, item, { categoryId: category.id, equipmentId: gear.id })
+        ? await seedOne(Exercise as unknown as Seedable, item, {
+            categoryId: category.id,
+            equipmentId: gear.id,
+            ...(item.measure && { measure: item.measure }),
+          })
         : null;
       if (outcome?.created) exercises += 1;
       else skipped += 1;

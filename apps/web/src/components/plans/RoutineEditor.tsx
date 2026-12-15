@@ -68,10 +68,10 @@ const RoutineEditor = ({ value, onChange, archivedIds }: RoutineEditorProps) => 
         {text.addExercise}
       </WideButton>
       {full && <p className="text-center text-[0.8125rem] text-muted">{text.maxExercises(MAX_EXERCISES_PER_SESSION)}</p>}
-      <Dialog open={picking} onClose={() => setPicking(false)} title={text.picker.title}>
+      <Dialog open={picking} onClose={() => setPicking(false)} title={text.picker.title} tall>
         <ExercisePicker
           onPick={(exercise) => {
-            dispatch({ day, type: 'addExercise', exercise: { exerciseId: exercise.id, name: exercise.name } });
+            dispatch({ day, type: 'addExercise', exercise: { exerciseId: exercise.id, name: exercise.name, measure: exercise.measure } });
             setPicking(false);
           }}
         />

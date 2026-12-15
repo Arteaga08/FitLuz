@@ -7,7 +7,8 @@ const exercise: RoutineExercise = {
   nameSnapshot: 'Sentadilla',
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  series: [{ type: 'warmup', reps: '10', load: '20' }],
+  measure: 'reps_weight' as const,
+  series: [{ type: 'warmup', reps: '10', load: '20', durationSeconds: null }],
   rest: 90,
   notes: 'Lento',
 };

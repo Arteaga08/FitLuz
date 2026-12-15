@@ -41,6 +41,7 @@ const ExerciseBlock = ({ day, index, exercise, archived, dispatch }: ExerciseBlo
       </div>
       <SetRows
         series={exercise.series}
+        measure={exercise.measure}
         onChange={(set, changes) => dispatch({ ...at, type: 'setSet', set, changes })}
         onRemove={(set) => dispatch({ ...at, type: 'removeSet', set })}
       />

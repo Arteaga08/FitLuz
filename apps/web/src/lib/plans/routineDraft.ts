@@ -1,10 +1,12 @@
-import type { RoutineSet, Weekday } from '@app/shared';
+import type { ExerciseMeasure, RoutineSet, Weekday } from '@app/shared';
 import { MAX_EXERCISES_PER_SESSION, REST_SECONDS_MAX, SETS_MAX } from '@/lib/library/limits';
 
 type ExerciseDraft = {
   exerciseId: string;
   /** Only to show it: the server copies the names again on every save. */
   name: string;
+  /** Decides the columns of its sets: reps and weight, or time. */
+  measure: ExerciseMeasure;
   series: RoutineSet[];
   /** As typed; empty means no rest set. */
   rest: string;
@@ -17,7 +19,7 @@ type RoutineDraft = Partial<Record<Weekday, SessionDraft>>;
 type RoutineAction = { day: Weekday } & (
   | { type: 'setDayTitle'; title: string }
   | { type: 'clearDay' }
-  | { type: 'addExercise'; exercise: { exerciseId: string; name: string } }
+  | { type: 'addExercise'; exercise: { exerciseId: string; name: string; measure: ExerciseMeasure } }
   | { type: 'removeExercise'; exercise: number }
   | { type: 'addSet'; exercise: number }
   | { type: 'removeSet'; exercise: number; set: number }
@@ -26,7 +28,7 @@ type RoutineAction = { day: Weekday } & (
   | { type: 'setNotes'; exercise: number; notes: string }
 );
 
-const emptySet = (): RoutineSet => ({ type: 'working', reps: '', load: '' });
+const emptySet = (): RoutineSet => ({ type: 'working', reps: '', load: '', durationSeconds: null });
 
 const isRest = (value: string) => value === '' || (/^\d{1,3}$/.test(value) && Number(value) <= REST_SECONDS_MAX);
 

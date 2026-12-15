@@ -1,11 +1,12 @@
 'use client';
 
-import type { ExerciseDto, LibraryTermDto } from '@app/shared';
+import type { ExerciseDto, ExerciseMeasure, LibraryTermDto } from '@app/shared';
 import { ArchiveIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react/ssr';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useDialogLock } from '@/components/ui/dialogLock';
 import { InlineError } from '@/components/ui/InlineError';
+import { Select } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError, toErrorMessage } from '@/lib/api/client';
@@ -13,6 +14,7 @@ import { exercisesApi } from '@/lib/api/exercises';
 import { categoriesApi, equipmentApi } from '@/lib/api/libraryTerms';
 import { toPhotoError } from '@/lib/library/imageFile';
 import { EXERCISE_NAME_MAX } from '@/lib/library/limits';
+import { suggestMeasure } from '@/lib/library/measure';
 import { messages } from '@/lib/messages/es-MX';
 import { PhotoField } from './PhotoField';
 import { TermField } from './TermField';
@@ -31,6 +33,11 @@ type Errors = { name?: string; categoryId?: string; equipmentId?: string };
 
 const text = messages.library.exercise;
 
+const measureOptions = [
+  { value: 'reps_weight', label: text.measureRepsWeight },
+  { value: 'time', label: text.measureTime },
+];
+
 const firstActive = (terms: LibraryTermDto[]) => terms.find((term) => term.active)?.id ?? '';
 
 const ExerciseForm = ({ exercise, categories, equipment, onChanged, onSaved, onClose }: ExerciseFormProps) => {
@@ -39,12 +46,15 @@ const ExerciseForm = ({ exercise, categories, equipment, onChanged, onSaved, onC
     name: exercise?.name ?? '',
     categoryId: exercise?.categoryId ?? '',
     equipmentId: exercise?.equipmentId ?? '',
+    // Empty until she picks one: then the category of a new exercise suggests it.
+    measure: (exercise?.measure ?? '') as ExerciseMeasure | '',
   });
   // With nothing picked the first one counts, also the first one she adds from this dialog.
   const values = {
     ...typed,
     categoryId: typed.categoryId || firstActive(categories),
     equipmentId: typed.equipmentId || firstActive(equipment),
+    measure: typed.measure || suggestMeasure(categories.find((term) => term.id === (typed.categoryId || firstActive(categories)))?.name),
   };
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
@@ -118,6 +128,12 @@ const ExerciseForm = ({ exercise, categories, equipment, onChanged, onSaved, onC
         value={values.name}
         error={errors.name}
         onChange={(event) => set('name', event.target.value)}
+      />
+      <Select
+        label={text.measure}
+        options={measureOptions}
+        value={values.measure}
+        onChange={(value) => set('measure', value)}
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <TermField

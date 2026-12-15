@@ -1,4 +1,4 @@
-import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, RoutineExercise, RoutineTemplateDto, SetType, Weekday } from '@app/shared';
+import type { DietDay, DietTemplateDto, PlanContent, PlanDetail, PlanStatus, PlanSummary, RoutineDay, ExerciseMeasure, RoutineExercise, RoutineTemplateDto, SetType, Weekday } from '@app/shared';
 import { APP_TIMEZONE } from '../config/tracking';
 import { formatCalendarDay, todayInZone } from '../utils/calendarDay';
 import { weekCount } from '../utils/planWeeks';
@@ -12,7 +12,8 @@ type RawExercise = {
   nameSnapshot: string;
   categoryNameSnapshot: string;
   equipmentNameSnapshot: string;
-  series: ReadonlyArray<{ type: string; reps: string; load: string }>;
+  measure?: string | null | undefined;
+  series: ReadonlyArray<{ type: string; reps: string; load: string; durationSeconds?: number | null | undefined }>;
   rest?: number | null | undefined;
   notes: string;
 };
@@ -38,7 +39,9 @@ const toRoutineExercises = (exercises: readonly RawExercise[]): RoutineExercise[
     nameSnapshot: exercise.nameSnapshot,
     categoryNameSnapshot: exercise.categoryNameSnapshot,
     equipmentNameSnapshot: exercise.equipmentNameSnapshot,
-    series: exercise.series.map((set) => ({ type: set.type as SetType, reps: set.reps, load: set.load })),
+    // Plans saved before F7x have no measure or duration: reps and weight.
+    measure: (exercise.measure ?? 'reps_weight') as ExerciseMeasure,
+    series: exercise.series.map((set) => ({ type: set.type as SetType, reps: set.reps, load: set.load, durationSeconds: set.durationSeconds ?? null })),
     rest: exercise.rest ?? null,
     notes: exercise.notes,
   }));

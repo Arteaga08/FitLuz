@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { EXERCISE_NAME_MAX, LIBRARY_SEARCH_MAX } from '../config/library';
+import { EXERCISE_MEASURES, EXERCISE_NAME_MAX, LIBRARY_SEARCH_MAX } from '../config/library';
 
 const HEX_ID_PATTERN = /^[a-f0-9]{24}$/i;
 
@@ -17,14 +17,20 @@ const idField = (invalid: string) => Joi.string().pattern(HEX_ID_PATTERN).messag
 const categoryId = idField('Elige una categoría.');
 const equipmentId = idField('Elige el equipo.');
 
+const measure = Joi.string()
+  .valid(...EXERCISE_MEASURES)
+  .messages({ '*': 'Elige cómo se mide el ejercicio.' });
+
 const createExerciseSchema = Joi.object({
   name: name.required().messages({ 'any.required': 'Escribe el nombre del ejercicio.' }),
+  measure: measure.default('reps_weight'),
   categoryId: categoryId.required().messages({ 'any.required': 'Elige una categoría.' }),
   equipmentId: equipmentId.required().messages({ 'any.required': 'Elige el equipo.' }),
 });
 
 const updateExerciseSchema = Joi.object({
   name,
+  measure,
   categoryId,
   equipmentId,
   active: Joi.boolean().messages({ 'boolean.base': 'Indica si el ejercicio está activo o archivado.' }),

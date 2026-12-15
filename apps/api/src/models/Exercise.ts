@@ -1,5 +1,5 @@
 import { Schema, model } from 'mongoose';
-import { EXERCISE_NAME_MAX } from '../config/library';
+import { EXERCISE_MEASURES, EXERCISE_NAME_MAX } from '../config/library';
 import { normalizeText } from '../utils/normalizeText';
 
 // The storage public id stays on the server: the DTO only exposes the url.
@@ -10,6 +10,8 @@ const exerciseSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: EXERCISE_NAME_MAX },
     nameKey: { type: String, required: true, unique: true },
+    // How it is logged: reps and weight, or time. Each exercise has its own (the category only suggests it in the form).
+    measure: { type: String, enum: EXERCISE_MEASURES, default: 'reps_weight', required: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'ExerciseCategory', required: true },
     equipmentId: { type: Schema.Types.ObjectId, ref: 'ExerciseEquipment', required: true },
     image: { type: imageSchema, default: null },

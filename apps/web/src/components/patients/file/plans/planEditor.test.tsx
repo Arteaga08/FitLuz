@@ -33,7 +33,8 @@ const detail: PlanDetail = {
             nameSnapshot: 'Prensa',
             categoryNameSnapshot: 'Pierna',
             equipmentNameSnapshot: 'Máquina',
-            series: [{ type: 'working', reps: '10', load: '40 kg' }],
+            measure: 'reps_weight' as const,
+            series: [{ type: 'working', reps: '10', load: '40 kg', durationSeconds: null }],
             rest: 90,
             notes: '',
           },
@@ -46,13 +47,14 @@ const detail: PlanDetail = {
   templateRefs: { routineTemplateId: null, dietTemplateId: null },
 };
 
-const exercise = (id: string, name: string, active = true): ExerciseDto => ({
+const exercise = (id: string, name: string, active = true, measure: ExerciseDto['measure'] = 'reps_weight'): ExerciseDto => ({
   id,
   name,
   categoryId: 'c',
   categoryName: 'Pierna',
   equipmentId: 'e',
   equipmentName: 'Barra',
+  measure,
   imageUrl: null,
   isCustom: true,
   active,
@@ -75,8 +77,8 @@ const serve = (onPatch: () => Response = () => success(detail)) => {
       if (path.startsWith('/exercise-equipment')) return success([]);
       if (path.startsWith('/exercises')) {
         const items = path.includes('includeArchived')
-          ? [exercise('old', 'Prensa', false), exercise('new', 'Sentadilla')]
-          : [exercise('new', 'Sentadilla')];
+          ? [exercise('old', 'Prensa', false), exercise('new', 'Sentadilla'), exercise('plank', 'Plancha', true, 'time')]
+          : [exercise('new', 'Sentadilla'), exercise('plank', 'Plancha', true, 'time')];
         return success(items);
       }
       return success(path === '/plans/3' ? detail : [detail]);
@@ -128,7 +130,7 @@ describe('plan editor', () => {
             weekday: 'tue',
             exercises: [
               { exerciseId: 'old', rest: 90 },
-              { exerciseId: 'new', rest: null, series: [{ type: 'working', reps: '12', load: '' }] },
+              { exerciseId: 'new', rest: null, series: [{ type: 'working', reps: '12', load: '', durationSeconds: null }] },
             ],
           },
         ],
@@ -136,6 +138,27 @@ describe('plan editor', () => {
       diet: { days: [], notes: 'Agua' },
     });
     expect(screen.queryByRole('dialog', { name: text.title })).not.toBeInTheDocument();
+  });
+
+  it('shows one time field per set for a time exercise and saves the seconds', async () => {
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole('button', { name: routine.addExercise }));
+    await user.click(await screen.findByRole('button', { name: /Pierna/ }));
+    await user.click(await screen.findByRole('button', { name: routine.picker.add('Plancha') }));
+    // The old exercise keeps its reps and weight; the new one has a time field instead.
+    expect(within(dialog).getAllByLabelText(routine.repsOf(1))).toHaveLength(1);
+    await user.type(within(dialog).getByLabelText(routine.durationOf(1)), '45');
+    await user.click(within(dialog).getByRole('button', { name: 'min' }));
+    expect(within(dialog).getByLabelText(routine.durationOf(1))).toHaveValue('45');
+    await user.click(within(dialog).getByRole('button', { name: 'seg' }));
+    await user.clear(within(dialog).getByLabelText(routine.durationOf(1)));
+    await user.type(within(dialog).getByLabelText(routine.durationOf(1)), '1.5');
+    await user.click(within(dialog).getByRole('button', { name: 'min' }));
+    await user.click(within(dialog).getByRole('button', { name: text.save }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(patches[0]).toMatchObject({
+      routine: { baseWeek: [{ exercises: [{ exerciseId: 'old' }, { exerciseId: 'plank', series: [{ type: 'working', reps: '', load: '', durationSeconds: 90 }] }] }] },
+    });
   });
 
   it('shows why it could not save, next to the button, and stays open', async () => {

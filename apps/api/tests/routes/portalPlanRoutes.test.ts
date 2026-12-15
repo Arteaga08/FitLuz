@@ -17,7 +17,8 @@ const exercise = (nameSnapshot: string) => ({
   nameSnapshot,
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  series: [{ type: 'working' as const, reps: '10', load: '20' }],
+  measure: 'reps_weight' as const,
+  series: [{ type: 'working' as const, reps: '10', load: '20', durationSeconds: null }],
   rest: 90,
   notes: 'Espalda recta',
 });
@@ -73,9 +74,9 @@ describe('GET /portal/plan', () => {
     expect(keys(data.routine)).toEqual(['baseWeek', 'overrides']);
     expect(keys(data.routine.baseWeek[0])).toEqual(['exercises', 'title', 'weekday']);
     expect(keys(data.routine.baseWeek[0].exercises[0])).toEqual([
-      'categoryNameSnapshot', 'equipmentNameSnapshot', 'exerciseId', 'nameSnapshot', 'notes', 'rest', 'series',
+      'categoryNameSnapshot', 'equipmentNameSnapshot', 'exerciseId', 'measure', 'nameSnapshot', 'notes', 'rest', 'series',
     ]);
-    expect(keys(data.routine.baseWeek[0].exercises[0].series[0])).toEqual(['load', 'reps', 'type']);
+    expect(keys(data.routine.baseWeek[0].exercises[0].series[0])).toEqual(['durationSeconds', 'load', 'reps', 'type']);
     expect(keys(data.routine.overrides[0])).toEqual(['session', 'weekNumber', 'weekday']);
     expect(keys(data.routine.overrides[0].session)).toEqual(['exercises', 'title']);
     expect(data.routine.overrides[1].session).toBeNull();

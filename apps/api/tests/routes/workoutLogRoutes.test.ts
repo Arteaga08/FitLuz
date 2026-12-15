@@ -29,7 +29,8 @@ const exercise = (exerciseId: string, nameSnapshot: string) => ({
   nameSnapshot,
   categoryNameSnapshot: 'Pierna',
   equipmentNameSnapshot: 'Barra',
-  series: Array.from({ length: 3 }, () => ({ type: 'working' as SetType, reps: '10', load: '' })),
+  measure: 'reps_weight' as const,
+  series: Array.from({ length: 3 }, () => ({ type: 'working' as SetType, reps: '10', load: '', durationSeconds: null })),
   rest: 90,
   notes: '',
 });
@@ -181,7 +182,7 @@ describe('the patient writes their log', () => {
 
 // A plan whose squat asks for a warm-up, two normal sets and a drop.
 const MIXED = ['warmup', 'working', 'working', 'drop'] as const;
-const mixedSquat = () => ({ ...exercise(SQUAT, 'Sentadilla'), series: MIXED.map((type) => ({ type, reps: '10', load: '' })) });
+const mixedSquat = () => ({ ...exercise(SQUAT, 'Sentadilla'), series: MIXED.map((type) => ({ type, reps: '10', load: '', durationSeconds: null })) });
 const patientWithMixedPlan = async (ctx: Context) => {
   const session = await enroll(ctx, { email: 'mixto@example.com' });
   await seedPlan(ctx, session.patient.id, [mixedSquat()]);

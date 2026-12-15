@@ -1,4 +1,4 @@
-import type { ExerciseDto } from '@app/shared';
+import type { ExerciseDto, ExerciseMeasure } from '@app/shared';
 import { api } from './client';
 
 const PAGE_SIZE = 20;
@@ -12,7 +12,7 @@ type ExerciseQuery = {
   includeArchived: boolean;
   page: number;
 };
-type ExerciseInput = { name: string; categoryId: string; equipmentId: string };
+type ExerciseInput = { name: string; measure: ExerciseMeasure; categoryId: string; equipmentId: string };
 
 const one = (id: string) => `/exercises/${encodeURIComponent(id)}`;
 

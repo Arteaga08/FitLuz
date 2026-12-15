@@ -33,6 +33,7 @@ describe('exerciseService.create', () => {
     expect(dto).toEqual({
       id: expect.any(String),
       name: 'Press de banca',
+      measure: 'reps_weight',
       categoryId: chest.id,
       categoryName: 'Pecho',
       equipmentId: dumbbells.id,
@@ -41,6 +42,16 @@ describe('exerciseService.create', () => {
       isCustom: true,
       active: true,
     });
+  });
+
+  it('measures by reps and weight by default and by time when asked', async () => {
+    const { exercises, chest, dumbbells } = await setup();
+    const normal = await exercises.create({ name: 'Press', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    const timed = await exercises.create({ name: 'Plancha', measure: 'time', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
+    expect([normal.measure, timed.measure]).toEqual(['reps_weight', 'time']);
+    const changed = await exercises.update(normal.id, { measure: 'time' }, TEST_ACTOR);
+    expect(changed.measure).toBe('time');
+    expect((await exercises.update(timed.id, { name: 'Plancha lateral' }, TEST_ACTOR)).measure).toBe('time');
   });
 
   it('answers 409 for a repeated name ignoring case and accents, even in another category', async () => {
@@ -194,7 +205,7 @@ describe('exerciseService.snapshotsByIds', () => {
     const { exercises, chest, dumbbells } = await setup();
     const press = await exercises.create({ name: 'Press de banca', categoryId: chest.id, equipmentId: dumbbells.id }, TEST_ACTOR);
     const snapshots = await exercises.snapshotsByIds([press.id]);
-    expect(snapshots.get(press.id)).toEqual({ name: 'Press de banca', categoryName: 'Pecho', equipmentName: 'Mancuernas' });
+    expect(snapshots.get(press.id)).toEqual({ name: 'Press de banca', measure: 'reps_weight', categoryName: 'Pecho', equipmentName: 'Mancuernas' });
   });
 
   it('includes archived exercises and archived categories', async () => {
