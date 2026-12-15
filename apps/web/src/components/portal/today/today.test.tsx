@@ -97,7 +97,10 @@ const startTraining = async (user: ReturnType<typeof userEvent.setup>, name: Reg
   return screen.findByRole('dialog', { name: /Hoy ·/ });
 };
 
-beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
+  window.localStorage.clear();
+});
 afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllGlobals();
@@ -162,18 +165,53 @@ describe('Hoy with a session', () => {
     expect(puts()[0]!.body.exercises[0].sets[0]).toEqual({ done: false, reps: 12, weightKg: 45 });
   });
 
-  it('cannot finish until every set has its tick, reps, weight and RER, and says what is missing', async () => {
+  it('has a button that says which cells are missing, with the set and what it lacks', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Revisar qué falta' }));
+    const report = within(dialog).getByRole('status', { name: 'Revisar qué falta' });
+    expect(within(report).getByText('Te faltan por registrar 4 series:')).toBeInTheDocument();
+    expect(within(report).getAllByText(/serie 1: RER, marcar ✓/)).toHaveLength(2);
+
+    for (const rir of within(dialog).getAllByLabelText('RER, serie 1')) await user.type(rir, '2');
+    for (const check of within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })) await user.click(check);
+    expect(within(report).getByText('Te faltan por registrar 2 series:')).toBeInTheDocument();
+  });
+
+  it('can finish before everything is filled, once something is ticked', async () => {
     const user = setup();
     const dialog = await startTraining(user);
     const finish = within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' });
     expect(finish).toBeDisabled();
-    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota sus números y el RER.')).toBeInTheDocument();
 
-    // Ticked but without RER: still not enough.
     await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(finish).toBeDisabled();
-    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota sus números y el RER.')).toBeInTheDocument();
+    await waitFor(() => expect(finish).toBeEnabled());
+    await user.click(finish);
+    expect(await screen.findByRole('dialog', { name: 'Entrenamiento terminado' })).toBeInTheDocument();
+  });
+
+  it('skips the rest of the timer', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+    await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+    expect(within(dialog).getByText('Descansando')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Omitir descanso' }));
+    expect(within(dialog).queryByText('Descansando')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Omitir descanso' })).not.toBeInTheDocument();
+  });
+
+  it('types the weight in pounds and keeps it in kilos', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+    await user.click(within(dialog).getAllByRole('button', { name: /Peso en kilos/ })[0]!);
+    const weight = within(dialog).getAllByLabelText('Peso en libras, serie 1')[0]!;
+    expect(weight).toHaveValue('99.2');
+    await user.clear(weight);
+    await user.type(weight, '100');
+    await user.tab();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body.exercises[0].sets[0]).toMatchObject({ weightKg: 45.36 });
   });
 
   it('finishes when everything is filled, shows the statistics and leaves the day as finished', async () => {
@@ -184,9 +222,7 @@ describe('Hoy with a session', () => {
       for (const rir of within(dialog).getAllByLabelText(`RER, ${name}`)) await user.type(rir, '2');
       for (const check of within(dialog).getAllByRole('button', { name: `Guardar ${name}` })) await user.click(check);
     }
-    const finish = within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' });
-    await waitFor(() => expect(finish).toBeEnabled());
-    await user.click(finish);
+    await user.click(within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' }));
 
     const stats = await screen.findByRole('dialog', { name: 'Entrenamiento terminado' });
     expect(within(stats).getByText('Duración')).toBeInTheDocument();
@@ -276,7 +312,7 @@ describe('Hoy with a session', () => {
   it('keeps what was logged today: ticks, values and the version', async () => {
     const user = setup({ log: saved({ version: 4, exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] }) });
     await startTraining(user, 'Continuar entrenamiento');
-    expect(screen.getAllByLabelText('Peso en kg, serie 1')[0]).toHaveValue('47.5');
+    expect(screen.getAllByLabelText('Peso en kilos, serie 1')[0]).toHaveValue('47.5');
     expect(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]).toHaveAttribute('aria-pressed', 'true');
   });
 });
@@ -369,7 +405,7 @@ describe('Hoy with a time exercise', () => {
     const dialog = await startTraining(user);
 
     expect(within(dialog).queryByLabelText(/Repeticiones/)).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/Peso en kg/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Peso en kilos/)).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Tiempo, serie 1')).toHaveValue('45');
 
     await user.click(within(dialog).getByRole('button', { name: 'Cronómetro' }));

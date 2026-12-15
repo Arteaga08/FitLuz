@@ -1,11 +1,18 @@
 'use client';
 
-import type { WorkoutLogDto } from '@app/shared';
 import { useRef, useState } from 'react';
 import { ApiError, toErrorMessage } from '@/lib/api/client';
-import { portalApi } from '@/lib/api/portal';
 import { messages } from '@/lib/messages/es-MX';
-import { applySaved, exerciseFinished, sessionReducer, toSaveBody, type SessionAction, type SessionDraft } from '@/lib/workout/sessionDraft';
+import {
+  applySaved,
+  exerciseFinished,
+  sessionReducer,
+  toSaveBody,
+  type SaveWorkoutBody,
+  type SessionAction,
+  type SessionDraft,
+  type SessionLog,
+} from '@/lib/workout/sessionDraft';
 
 const text = messages.workout.errors;
 
@@ -13,16 +20,23 @@ type Failure = { message: string; conflict: boolean };
 // The dialog that shows what she did on one exercise.
 type Finish = { exercise: number };
 
-type Options = { date: string; sessionDay: string; initial: SessionDraft; log: WorkoutLogDto | null };
+type Options = {
+  initial: SessionDraft;
+  log: SessionLog | null;
+  /** Writes the log of this session; the answer is what the server kept. */
+  save: (body: SaveWorkoutBody) => Promise<SessionLog>;
+  /** The owner says what kind each set is; the patient's plan does. */
+  withSetTypes: boolean;
+};
 
 /**
  * The day she is training. The draft lives in a ref as well as in state: a save started right after a tap must see
  * that tap, and React has not painted it yet. Saves go one after the other, because each one needs the version
  * of the one before.
  */
-const useWorkoutSession = ({ date, sessionDay, initial, log }: Options) => {
+const useWorkoutSession = ({ initial, log, save: write, withSetTypes }: Options) => {
   const [draft, setDraft] = useState(initial);
-  const [saved, setSaved] = useState<WorkoutLogDto | null>(log);
+  const [saved, setSaved] = useState<SessionLog | null>(log);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [finish, setFinish] = useState<Finish | null>(null);
@@ -35,14 +49,14 @@ const useWorkoutSession = ({ date, sessionDay, initial, log }: Options) => {
     setDraft(next);
   };
 
-  const save = (afterSave?: (log: WorkoutLogDto) => void): Promise<void> => {
+  const save = (afterSave?: (log: SessionLog) => void): Promise<void> => {
       queue.current = queue.current.then(async () => {
         if (!dirty.current) return;
         // What she types while this goes out marks it dirty again.
         dirty.current = false;
         setSaving(true);
         try {
-          const log = await portalApi.saveWorkoutLog(date, sessionDay, toSaveBody(current.current));
+          const log = await write(toSaveBody(current.current, withSetTypes));
           replace(applySaved(current.current, log));
           setSaved(log);
           setFailure(null);

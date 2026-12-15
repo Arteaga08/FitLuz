@@ -6,6 +6,7 @@ import {
   buildDraft,
   exerciseFinished,
   incompleteCount,
+  missingCells,
   planLine,
   sanitizeReps,
   sanitizeRir,
@@ -287,6 +288,20 @@ describe('a day that can be finished', () => {
   });
 });
 
+describe('the cells that are missing', () => {
+  it('names the set and what it lacks, in the order of the screen', () => {
+    let state = buildDraft({ sessionDay: '2026-12-08', session, log: null });
+    state = sessionReducer(state, { type: 'toggleDone', exercise: 0, set: 0 });
+    state = sessionReducer(state, { type: 'setField', exercise: 0, set: 0, field: 'rir', value: '2' });
+    const missing = missingCells(state);
+    // The first set is complete (the suggestion of the plan fills reps and weight); the others lack RER and ✓, and the third its numbers.
+    expect(missing.map(({ set }) => set)).toEqual([1, 2]);
+    expect(missing[0]?.parts).toEqual(['rir', 'done']);
+    expect(missing[1]?.parts).toEqual(['reps', 'weight', 'rir', 'done']);
+    expect(missing.length).toBe(incompleteCount(state));
+  });
+});
+
 describe('a time exercise', () => {
   const plank: RoutineSession = {
     title: 'Core',
@@ -347,5 +362,85 @@ describe('a time exercise', () => {
   it('adds an extra set that is a time set too', () => {
     const state = sessionReducer(start(), { type: 'addSet', exercise: 0 });
     expect(state.exercises[0]!.sets[2]).toMatchObject({ measure: 'time', extra: true, durationSeconds: 45 });
+  });
+});
+
+describe('owner session', () => {
+  const ownerLog = (): Parameters<typeof buildDraft>[0]['log'] => ({
+    ...log(),
+    exercises: [
+      {
+        id: 'entry-planned',
+        exerciseId: EX_ID,
+        nameSnapshot: 'Sentadilla con barra',
+        measure: 'reps_weight',
+        extra: false,
+        sets: [
+          { id: 's1', type: 'warmup', extra: false, done: true, reps: 10, weightKg: 20 },
+          { id: 's2', type: 'working', extra: false, done: false },
+          { id: 's3', type: 'drop', extra: true, done: false },
+        ],
+      },
+      {
+        id: 'entry-extra',
+        exerciseId: 'b'.repeat(24),
+        nameSnapshot: 'Hip thrust',
+        measure: 'reps_weight',
+        extra: true,
+        sets: [
+          { id: 's4', type: 'working', extra: false, done: false },
+          { id: 's5', type: 'failure', extra: false, done: false },
+        ],
+      },
+    ],
+  });
+
+  it('reads an exercise added for the day as one without a plan, and keeps the ones of the routine apart', () => {
+    const draft = buildDraft({ sessionDay: '2026-12-08', session, log: ownerLog() });
+    expect(draft.exercises.map((exercise) => exercise.extra)).toEqual([false, true]);
+    expect(planLine(draft.exercises[1]!)).toBe('Extra de hoy');
+    expect(draft.exercises[1]?.planSets).toEqual([]);
+    expect(draft.exercises[0]?.planSets).toHaveLength(3);
+  });
+
+  it('adds an exercise for the day with three empty sets, after the others', () => {
+    const start = buildDraft({ sessionDay: '2026-12-08', session, log: null });
+    const next = sessionReducer(start, { type: 'addExercise', added: { exerciseId: 'c'.repeat(24), name: 'Zancadas', measure: 'reps_weight' } });
+    expect(next.exercises).toHaveLength(2);
+    const added = next.exercises[1]!;
+    expect(added).toMatchObject({ name: 'Zancadas', extra: true, rest: null });
+    expect(added.sets).toHaveLength(3);
+    expect(added.sets.every((set) => set.type === 'working' && !set.done && set.reps === '')).toBe(true);
+  });
+
+  it('adds a set of the type she picks, at the end, and sends the type', () => {
+    const start = buildDraft({ sessionDay: '2026-12-08', session, log: null });
+    const next = sessionReducer(start, { type: 'addSet', exercise: 0, setType: 'drop' });
+    expect(next.exercises[0]?.sets.at(-1)).toMatchObject({ type: 'drop', extra: true });
+    expect(setLabels(next.exercises[0]!).at(-1)).toBe('Drop');
+    expect(toSaveBody(next, true).exercises[0]?.sets.at(-1)).toMatchObject({ type: 'drop' });
+    // The patient's body has no type: her plan says it.
+    expect(toSaveBody(next).exercises[0]?.sets.at(-1)).not.toHaveProperty('type');
+  });
+
+  it('removes an exercise of the day only while nothing is ticked in it, and never leaves the session empty', () => {
+    const draft = buildDraft({ sessionDay: '2026-12-08', session, log: ownerLog() });
+    expect(sessionReducer(draft, { type: 'removeExercise', exercise: 0 })).toBe(draft);
+    const without = sessionReducer(draft, { type: 'removeExercise', exercise: 1 });
+    expect(without.exercises.map((exercise) => exercise.name)).toEqual(['Sentadilla con barra']);
+    const ticked = sessionReducer(draft, { type: 'toggleDone', exercise: 1, set: 0 });
+    expect(sessionReducer(ticked, { type: 'removeExercise', exercise: 1 })).toBe(ticked);
+    const alone = sessionReducer(buildDraft({ sessionDay: '2026-12-08', session: { title: 'x', exercises: [] }, log: null }), {
+      type: 'addExercise',
+      added: { exerciseId: 'c'.repeat(24), name: 'Zancadas', measure: 'reps_weight' },
+    });
+    expect(sessionReducer(alone, { type: 'removeExercise', exercise: 0 })).toBe(alone);
+  });
+
+  it('lets her take the sets of an exercise of the day away one by one, but not the first', () => {
+    let draft = buildDraft({ sessionDay: '2026-12-08', session, log: ownerLog() });
+    draft = sessionReducer(draft, { type: 'removeExtraSet', exercise: 1 });
+    expect(draft.exercises[1]?.sets).toHaveLength(1);
+    expect(sessionReducer(draft, { type: 'removeExtraSet', exercise: 1 })).toBe(draft);
   });
 });

@@ -1,15 +1,18 @@
 'use client';
 
-import type { RoutineSession, WorkoutLogDto } from '@app/shared';
-import { FlagCheckeredIcon } from '@phosphor-icons/react/ssr';
-import { useState } from 'react';
+import type { RoutineSession } from '@app/shared';
+import { FlagCheckeredIcon, ListChecksIcon } from '@phosphor-icons/react/ssr';
+import { useState, type ReactNode } from 'react';
+import { ExercisePicker } from '@/components/plans/ExercisePicker';
+import { WideButton } from '@/components/plans/WideButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { InlineError } from '@/components/ui/InlineError';
 import { formatCalendarWeekday } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
 import { restFor } from '@/lib/workout/restTimer';
-import { anyDone, buildDraft, incompleteCount, sessionComplete } from '@/lib/workout/sessionDraft';
+import { anyDone, buildDraft, canRemoveExercise, missingCells, sessionComplete, setLabels, type SaveWorkoutBody, type SessionLog } from '@/lib/workout/sessionDraft';
+import { patientCapabilities, type SessionCapabilities } from './capabilities';
 import { ExerciseCard } from './ExerciseCard';
 import { RestTimer } from './RestTimer';
 import { SessionDoneDialog } from './SessionDoneDialog';
@@ -17,6 +20,7 @@ import { SessionStart } from './SessionStart';
 import { SetDoneDialog } from './SetDoneDialog';
 import { useRestTimer } from './useRestTimer';
 import { useStopwatch } from './useStopwatch';
+import { useWeightUnit } from './useWeightUnit';
 import { useWorkoutSession } from './useWorkoutSession';
 
 const text = messages.workout;
@@ -31,7 +35,14 @@ type WorkoutSessionProps = {
   sessionDay: string;
   session: RoutineSession | null;
   /** The log of this session of the day, if it was saved. */
-  log: WorkoutLogDto | null;
+  log: SessionLog | null;
+  /** Writes the log of this session; the answer is what the server kept. */
+  save: (body: SaveWorkoutBody) => Promise<SessionLog>;
+  capabilities?: SessionCapabilities;
+  /** The title of the screen, when it is not "Hoy · " and the title of the session. */
+  heading?: string | undefined;
+  /** Next to the title, like the way to edit the routine. */
+  headerExtra?: ReactNode;
   /** Only given when there is something else on Hoy to go to: another session, or one to add. */
   onBack?: (() => void) | undefined;
   onReload: () => void;
@@ -39,19 +50,22 @@ type WorkoutSessionProps = {
 
 // The day, and the window where she trains. It stays mounted while the window is closed, so nothing she did is lost.
 // Mount it again (key) to start from another session or from what the server has.
-const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: WorkoutSessionProps) => {
+const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = patientCapabilities, heading, headerExtra, onBack, onReload }: WorkoutSessionProps) => {
   const [initial] = useState(() => buildDraft({ sessionDay, session, log }));
-  const work = useWorkoutSession({ date, sessionDay, initial, log });
+  const work = useWorkoutSession({ initial, log, save, withSetTypes: capabilities.setTypes });
   const timer = useRestTimer();
   const stopwatch = useStopwatch();
+  const weightUnit = useWeightUnit();
   const [training, setTraining] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [detail, setDetail] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const { draft } = work;
   const started = anyDone(draft);
-  // Finishing asks for every set done with its numbers; the card of the day then offers the statistics.
+  // The card of the day offers the statistics once every set is done with its numbers; finishing can be done before.
   const complete = sessionComplete(draft);
-  const missing = incompleteCount(draft);
+  const missing = missingCells(draft);
   const progressOf = (index: number) => {
     const id = draft.exercises[index]?.id;
     return id === undefined ? undefined : work.saved?.summary.exercises.find((entry) => entry.entryId === id);
@@ -69,8 +83,19 @@ const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: Wo
   };
   const finishTraining = async () => {
     await work.commit();
+    setReviewing(false);
     setSummaryOpen(true);
   };
+  // One line per set with something missing: the exercise, the set, and the cells to fill.
+  const missingLines = missing.map(({ exercise, set, parts }) => {
+    const owner = draft.exercises[exercise];
+    const label = owner ? (setLabels(owner)[set] ?? '') : '';
+    const where = /^\d+$/.test(label) ? text.setName(label) : label;
+    return text.summary.missingSet(owner?.name ?? '', where, parts.map((part) => text.summary.parts[part]).join(', '));
+  });
+
+  const Title = heading === undefined ? 'h1' : 'h2';
+  const title = heading ?? `${today.title}${draft.title ? ` · ${draft.title}` : ''}`;
 
   const failure = work.failure && (
     <div className="flex flex-col items-start gap-2">
@@ -84,18 +109,21 @@ const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: Wo
   return (
     <div className="flex flex-col gap-3.5">
       <header>
-        <h1 className="font-display text-3xl leading-[1.15] font-semibold tracking-[-0.025em]">
-          {today.title}
-          {draft.title && ` · ${draft.title}`}
-        </h1>
+        {/* The owner's page already has its h1 in the header. */}
+        <Title className="font-display text-3xl leading-[1.15] font-semibold tracking-[-0.025em]">{title}</Title>
         <p className="mt-1 text-muted">{capitalize(formatCalendarWeekday(date))}</p>
-        {draft.sessionDay !== date && (
+        {heading === undefined && draft.sessionDay !== date && (
           <p className="text-muted">{today.sessionOf(formatCalendarWeekday(draft.sessionDay))}</p>
         )}
-        {onBack && (
-          <Button variant="secondary" className="mt-2" onClick={onBack}>
-            {today.back}
-          </Button>
+        {(onBack || headerExtra) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {onBack && (
+              <Button variant="secondary" onClick={onBack}>
+                {heading === undefined ? today.back : text.backToRoutines}
+              </Button>
+            )}
+            {headerExtra}
+          </div>
         )}
       </header>
 
@@ -108,7 +136,7 @@ const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: Wo
         onStats={() => setSummaryOpen(true)}
       />
 
-      <Dialog open={training} onClose={() => setTraining(false)} onLeave={leave} keepOnBackdrop tall title={`${today.title}${draft.title ? ` · ${draft.title}` : ''}`}>
+      <Dialog open={training} onClose={() => setTraining(false)} onLeave={leave} keepOnBackdrop tall title={title}>
         <div className="flex flex-col gap-3.5">
           {failure}
           {draft.exercises.map((exercise, index) => (
@@ -118,6 +146,8 @@ const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: Wo
               exercise={exercise}
               index={index}
               stopwatch={stopwatch}
+              unit={weightUnit.unit}
+              onToggleUnit={weightUnit.toggle}
               progress={progressOf(index)}
               onField={(set, field, value) => work.change({ type: 'setField', exercise: index, set, field, value })}
               onDuration={(set, seconds) => work.change({ type: 'setDuration', exercise: index, set, seconds })}
@@ -130,25 +160,71 @@ const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: Wo
               }}
               onSetNote={(set, note) => work.change({ type: 'setSetNote', exercise: index, set, note })}
               onExerciseNote={(note) => work.change({ type: 'setExerciseNote', exercise: index, note })}
-              onAddSet={() => work.change({ type: 'addSet', exercise: index })}
+              onAddSet={(setType) => work.change({ type: 'addSet', exercise: index, ...(setType ? { setType } : {}) })}
               onRemoveSet={() => work.change({ type: 'removeExtraSet', exercise: index })}
+              setTypes={capabilities.setTypes}
+              onRemoveExercise={
+                // Not while a save is on its way: its answer is matched to the exercises by position.
+                canRemoveExercise(draft, index) && !work.saving
+                  ? () => {
+                      work.change({ type: 'removeExercise', exercise: index });
+                      void work.commit();
+                    }
+                  : undefined
+              }
               onCommit={() => void work.commit()}
               onDetail={() => setDetail(index)}
             />
           ))}
-          <Button onClick={() => void finishTraining()} disabled={!complete} loading={work.saving} className="w-full">
-            <FlagCheckeredIcon weight="bold" size={18} aria-hidden="true" />
-            {text.summary.finish}
-          </Button>
-          {!complete && <p className="text-center text-[0.8125rem] text-muted">{text.summary.missing(missing)}</p>}
+          {capabilities.extraExercises && (
+            <WideButton outlined onClick={() => setPicking(true)}>
+              {text.addExercise}
+            </WideButton>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button variant="secondary" onClick={() => setReviewing(true)} aria-expanded={reviewing} className="w-full">
+              <ListChecksIcon weight="bold" size={18} aria-hidden="true" />
+              {text.summary.review}
+            </Button>
+            <Button onClick={() => void finishTraining()} disabled={!started} loading={work.saving} className="w-full">
+              <FlagCheckeredIcon weight="bold" size={18} aria-hidden="true" />
+              {text.summary.finish}
+            </Button>
+          </div>
+          {reviewing && (
+            <div role="status" aria-label={text.summary.review} className="rounded-control bg-raised px-3.5 py-3 text-[0.9375rem]">
+              {missingLines.length === 0 ? (
+                <p className="font-semibold text-success">{text.summary.allSet}</p>
+              ) : (
+                <>
+                  <p className="font-semibold">{text.summary.missingTitle(missingLines.length)}</p>
+                  <ul className="mt-1.5 list-disc pl-5">
+                    {missingLines.map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
           <RestTimer timer={timer} />
         </div>
       </Dialog>
 
+      <Dialog open={picking} onClose={() => setPicking(false)} title={text.addExercise} tall>
+        <ExercisePicker
+          onPick={(exercise) => {
+            work.change({ type: 'addExercise', added: { exerciseId: exercise.id, name: exercise.name, measure: exercise.measure } });
+            setPicking(false);
+            void work.commit();
+          }}
+        />
+      </Dialog>
       <SetDoneDialog
         exercise={shown === null ? null : (draft.exercises[shown] ?? null)}
         progress={shown === null ? undefined : progressOf(shown)}
         day={date}
+        video={capabilities.video}
         onClose={closeExercise}
       />
       <SessionDoneDialog

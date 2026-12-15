@@ -1,17 +1,20 @@
 'use client';
 
-import type { ExerciseProgress } from '@app/shared';
-import { BarbellIcon, MinusIcon, NotePencilIcon, PlayIcon, PlusIcon, QuestionIcon } from '@phosphor-icons/react/ssr';
+import type { ExerciseProgress, SetType } from '@app/shared';
+import { ArrowsLeftRightIcon, BarbellIcon, MinusIcon, NotePencilIcon, PlayIcon, PlusIcon, QuestionIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { Fragment, useState } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome } from '@/lib/workout/outcome';
 import { formatClock } from '@/lib/workout/restTimer';
-import { exerciseFinished, planLine, setLabels, type ExerciseDraft } from '@/lib/workout/sessionDraft';
+import { canRemoveSet, exerciseFinished, planLine, setLabels, type ExerciseDraft } from '@/lib/workout/sessionDraft';
 import { SetRow, type SetField } from './SetRow';
 import type { Stopwatch } from './useStopwatch';
+import type { WeightUnit } from '@/lib/workout/weightUnit';
 
 const text = messages.workout;
+const setTypeNames = messages.routineEditor.setTypes;
+const SET_TYPE_CHOICES: readonly SetType[] = ['working', 'warmup', 'drop', 'failure'];
 const TONES = { progressed: 'ok', same: 'neutral', regressed: 'warn', first: 'neutral' } as const;
 
 type ExerciseCardProps = {
@@ -20,19 +23,26 @@ type ExerciseCardProps = {
   /** Position of the exercise in the day, to tell which set the stopwatch belongs to. */
   index: number;
   stopwatch: Stopwatch;
+  unit: WeightUnit;
+  onToggleUnit: () => void;
   onField: (set: number, field: SetField, value: string) => void;
   onDuration: (set: number, seconds: number | null) => void;
   onToggleDone: (set: number) => void;
   onSetNote: (set: number, note: string) => void;
   onExerciseNote: (note: string) => void;
-  onAddSet: () => void;
+  /** Only the owner says the kind of set; for the patient it comes without one. */
+  onAddSet: (type?: SetType) => void;
+  setTypes: boolean;
+  /** Only given for an exercise of the day with nothing ticked in it. */
+  onRemoveExercise?: (() => void) | undefined;
   onRemoveSet: () => void;
   onCommit: () => void;
   onDetail: () => void;
 };
 
-const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField, onDuration, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, onCommit, onDetail }: ExerciseCardProps) => {
+const ExerciseCard = ({ exercise, progress, index: position, stopwatch, unit, onToggleUnit, onField, onDuration, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, setTypes, onRemoveExercise, onCommit, onDetail }: ExerciseCardProps) => {
   const [rirHelp, setRirHelp] = useState(false);
+  const [choosingType, setChoosingType] = useState(false);
   const [openNotes, setOpenNotes] = useState<ReadonlySet<number>>(new Set());
   const [exerciseNoteOpen, setExerciseNoteOpen] = useState(false);
   const labels = setLabels(exercise);
@@ -60,6 +70,16 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField,
           <h2 className="font-display text-2xl leading-[1.15] font-semibold tracking-[-0.025em] sm:text-3xl">{exercise.name}</h2>
           {line && <p className="mt-1 text-lg font-semibold">{line}</p>}
         </div>
+        {onRemoveExercise && (
+          <button
+            type="button"
+            aria-label={text.removeExerciseAria(exercise.name)}
+            onClick={onRemoveExercise}
+            className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised"
+          >
+            <TrashIcon weight="bold" size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {exercise.hint && <p className="mt-2 text-[0.9375rem] text-muted">{exercise.hint}</p>}
       {rirHelp && <p className="mt-2 text-[0.8125rem]">{text.rirHelp}</p>}
@@ -71,7 +91,15 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField,
         ) : (
           <>
             <span className="text-[0.8125rem] text-muted">{text.columns.reps}</span>
-            <span className="text-[0.8125rem] text-muted">{text.columns.weight}</span>
+            <button
+              type="button"
+              aria-label={text.unitAria(unit)}
+              onClick={onToggleUnit}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-0.5 rounded-control text-[0.8125rem] font-semibold text-brand-strong hover:bg-raised"
+            >
+              {unit}
+              <ArrowsLeftRightIcon weight="bold" size={12} aria-hidden="true" />
+            </button>
           </>
         )}
         <button
@@ -92,6 +120,7 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField,
               onDuration={(seconds) => onDuration(index, seconds)}
               label={labels[index] ?? ''}
               name={text.setName(String(index + 1))}
+              unit={unit}
               noteOpen={openNotes.has(index)}
               onField={(field, value) => onField(index, field, value)}
               onToggleDone={() => onToggleDone(index)}
@@ -137,14 +166,32 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField,
       <div className="mt-2.5 grid grid-cols-[48px_minmax(0,1fr)_48px] gap-x-1.5">
         <button
           type="button"
-          onClick={onAddSet}
+          aria-expanded={setTypes ? choosingType : undefined}
+          onClick={() => (setTypes ? setChoosingType(!choosingType) : onAddSet())}
           className="col-start-2 inline-flex h-11 items-center justify-center gap-2 rounded-control bg-brand-soft text-sm font-semibold text-brand-strong"
         >
           <PlusIcon weight="bold" size={18} aria-hidden="true" />
           {text.addSet}
         </button>
       </div>
-      {last?.extra && !last.coachComment && (
+      {setTypes && choosingType && (
+        <div role="group" aria-label={text.setTypeChoice} className="mt-1.5 grid grid-cols-4 gap-1.5">
+          {SET_TYPE_CHOICES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => {
+                onAddSet(type);
+                setChoosingType(false);
+              }}
+              className="h-11 rounded-control border-[1.5px] border-border text-[0.8125rem] font-semibold hover:bg-raised"
+            >
+              {setTypeNames[type]}
+            </button>
+          ))}
+        </div>
+      )}
+      {last && canRemoveSet(exercise) && (
         <button type="button" onClick={onRemoveSet} className="mx-auto mt-1 flex h-11 items-center rounded-control px-4 text-sm font-semibold text-muted hover:bg-raised hover:text-ink">
           {text.removeSet}
         </button>

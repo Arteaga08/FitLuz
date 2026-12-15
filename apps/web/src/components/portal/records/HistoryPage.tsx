@@ -1,11 +1,10 @@
 'use client';
 
-import type { WorkoutLogDto } from '@app/shared';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';
 import { Button } from '@/components/ui/Button';
-import { SessionRecord } from '@/components/workout/SessionRecord';
+import { SessionRecord, type RecordLog } from '@/components/workout/SessionRecord';
 import { formatCalendarDay, formatCalendarDayMonth, formatCalendarWeekday } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
 import { groupByDay } from '@/lib/workout/logDays';
@@ -16,7 +15,8 @@ const text = messages.records;
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-const HistoryView = ({ logs, first, today }: { logs: WorkoutLogDto[]; first: string; today: string }) => {
+// The log of either of them: the patient's and the owner's read the same.
+const HistoryView = <T extends RecordLog & { date: string }>({ logs, first, today, Title = 'h1' }: { logs: T[]; first: string; today: string; Title?: 'h1' | 'h2' }) => {
   const [chosen, setChosen] = useState<string | null>(null);
   const days = groupByDay(logs).filter((day) => chosen === null || day.date === chosen);
   const trained = new Set(logs.map((log) => log.date));
@@ -24,7 +24,7 @@ const HistoryView = ({ logs, first, today }: { logs: WorkoutLogDto[]; first: str
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="font-display text-3xl leading-[1.15] font-semibold tracking-[-0.025em]">{text.historyTitle}</h1>
+        <Title className="font-display text-3xl leading-[1.15] font-semibold tracking-[-0.025em]">{text.historyTitle}</Title>
         <p className="mt-1 text-muted">
           {chosen ? formatCalendarDay(chosen) : text.range(formatCalendarDayMonth(first), formatCalendarDay(today))}
         </p>
@@ -63,4 +63,4 @@ const HistoryPage = () => {
   return <HistoryView logs={logs.data} first={first} today={today} />;
 };
 
-export { HistoryPage };
+export { HistoryPage, HistoryView };

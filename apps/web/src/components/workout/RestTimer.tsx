@@ -32,6 +32,11 @@ const RestTimer = ({ timer }: RestTimerProps) => (
       >
         {formatClock(timer.seconds)}
       </output>
+      {timer.phase === 'running' && (
+        <button type="button" onClick={timer.skip} className="h-11 rounded-control px-3 text-[0.8125rem] font-semibold text-brand-strong hover:bg-raised">
+          {text.skip}
+        </button>
+      )}
     </div>
     <button
       type="button"

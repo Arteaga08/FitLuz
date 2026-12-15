@@ -98,6 +98,7 @@ const TodayDay = ({ week }: { week: PortalWeekDto }) => {
         sessionDay={openDay}
         session={day?.session ?? null}
         log={log}
+        save={(body) => portalApi.saveWorkoutLog(week.today, openDay, body)}
         onBack={
           cards.length > 1 || remaining.length > 0
             ? () => {
