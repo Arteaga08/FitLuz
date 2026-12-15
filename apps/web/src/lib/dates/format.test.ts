@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCalendarWeekday, formatDayTitle, formatMonthTitle, formatTime } from './format';
+import { formatCalendarWeekday, formatDayTitle, formatInstantWeekday, formatMonthTitle, formatTime } from './format';
 
 const date = new Date(2026, 11, 8, 12);
 
@@ -20,5 +20,10 @@ describe('calendar weekday and time', () => {
 
   it('writes the hour of an instant in the time zone of the practice', () => {
     expect(formatTime('2026-12-08T17:05:00.000Z')).toBe('11:05');
+  });
+
+  it('writes the weekday of an instant in the time zone of the practice', () => {
+    // 04:00 UTC is still the 29th in Mexico City.
+    expect(formatInstantWeekday('2026-12-30T04:00:00.000Z')).toBe('Martes 29 de diciembre');
   });
 });
