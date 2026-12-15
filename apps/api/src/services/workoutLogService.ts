@@ -31,7 +31,7 @@ type WorkoutLogServiceDeps = {
   now?: () => Date;
 };
 
-type SaveInput = { version: number; sessionDay: string; exercises: PatientExerciseInput[] };
+type SaveInput = { version: number; exercises: PatientExerciseInput[] };
 type CommentsInput = { version: number; comments: CommentInput[] };
 type RangeInput = { from?: string | undefined; to?: string | undefined };
 type StoredLog = {
@@ -41,6 +41,7 @@ type StoredLog = {
   sessionDay: Date;
   version: number;
   data: string;
+  createdAt: Date;
   updatedAt: Date;
 };
 
@@ -85,11 +86,12 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
   const toDto = async (patientId: string, doc: StoredLog): Promise<WorkoutLogDto> =>
     (await buildDtos(patientId, [{ doc, content: decryptDoc(doc) }]))[0] as WorkoutLogDto;
 
-  const findByDay = (patientId: string, date: Date) => WorkoutLog.findOne({ patientId, date }).select('+data').lean<StoredLog>();
+  const findBySession = (patientId: string, date: Date, sessionDay: Date) =>
+    WorkoutLog.findOne({ patientId, date, sessionDay }).select('+data').lean<StoredLog>();
 
   const findDocs = (patientId: string, from: string, to: string) =>
     WorkoutLog.find({ patientId, date: { $gte: parseDay(from), $lte: parseDay(to) } })
-      .sort({ date: 1 })
+      .sort({ date: 1, createdAt: 1 })
       .select('+data')
       .lean<StoredLog[]>();
 
@@ -112,10 +114,11 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return updated;
   };
 
-  const getForPatient = async (patientId: string, day: string): Promise<WorkoutLogDto | null> => {
+  const getForPatient = async (patientId: string, day: string, sessionDay: string): Promise<WorkoutLogDto | null> => {
     const date = parseDay(day);
+    const session = parseDay(sessionDay);
     if (day < firstOfLast(WORKOUT_PATIENT_VISIBLE_DAYS)) throw new AppError(NOT_VISIBLE_MESSAGE, 400);
-    const doc = await findByDay(patientId, date);
+    const doc = await findBySession(patientId, date, session);
     return doc ? toDto(patientId, doc) : null;
   };
 
@@ -125,18 +128,17 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return findRange(patientId, from && from > first ? from : first, to && to < today() ? to : today());
   };
 
-  const saveByPatient = async (patientId: string, day: string, input: SaveInput): Promise<WorkoutLogDto> => {
+  const saveByPatient = async (patientId: string, day: string, sessionDay: string, input: SaveInput): Promise<WorkoutLogDto> => {
     const date = parseDay(day);
     if (day < firstOfLast(WORKOUT_EDITABLE_DAYS) || day > today()) throw new AppError(NOT_EDITABLE_MESSAGE, 400);
-    parseDay(input.sessionDay);
-    const existing = await findByDay(patientId, date);
+    const sessionDate = parseDay(sessionDay);
+    const existing = await findBySession(patientId, date, sessionDate);
     if ((existing?.version ?? 0) !== input.version) throw new AppError(CHANGED_MESSAGE, 409);
 
     const stored = existing ? codec.decrypt(existing._id.toString(), existing.data) : null;
-    const session = await sessions.find(patientId, date, input.sessionDay);
+    const session = await sessions.find(patientId, date, sessionDay);
     // A correction keeps the plan and title it was logged with, whatever happened to the plan since.
-    const sameSession = existing !== null && formatCalendarDay(existing.sessionDay) === input.sessionDay;
-    const origin = sameSession
+    const origin = existing
       ? { planId: existing.planId.toString(), title: stored!.sessionTitle }
       : session && { planId: session.planId, title: session.title };
     if (!origin) throw new AppError(NO_SESSION_MESSAGE, 400);
@@ -160,7 +162,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       sessionTitle: origin.title,
       exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? [], { planTypes, measures, stampAt }),
     };
-    const changes = { planId: origin.planId, sessionDay: parseDay(input.sessionDay) };
+    const changes = { planId: origin.planId, sessionDay: sessionDate };
 
     if (existing) {
       const data = codec.encrypt(existing._id.toString(), content);
@@ -179,7 +181,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       await WorkoutLog.deleteOne({ _id });
       throw new AppError(PATIENT_NOT_FOUND_MESSAGE, 404);
     }
-    return toDto(patientId, (await findByDay(patientId, date)) as StoredLog);
+    return toDto(patientId, (await findBySession(patientId, date, sessionDate)) as StoredLog);
   };
 
   // "Mi resumen": the same days the patient can see. A log that cannot be opened is left out, not an error.

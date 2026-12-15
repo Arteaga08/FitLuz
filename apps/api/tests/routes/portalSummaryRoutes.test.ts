@@ -43,12 +43,12 @@ const content = (exerciseId: string, weightKg: number) => ({
   ],
 });
 
-const seedLog = async (ctx: Context, patientId: string, date: string, exerciseId: string, weightKg: number) => {
+const seedLog = async (ctx: Context, patientId: string, date: string, exerciseId: string, weightKg: number, sessionDate = date) => {
   const codec = createWorkoutLogCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: silent });
   const _id = new Types.ObjectId();
   const day = new Date(date);
   const data = codec.encrypt(_id.toString(), content(exerciseId, weightKg));
-  await WorkoutLog.create({ _id, patientId, planId: new Types.ObjectId(), date: day, sessionDay: day, version: 1, data });
+  await WorkoutLog.create({ _id, patientId, planId: new Types.ObjectId(), date: day, sessionDay: new Date(sessionDate), version: 1, data });
 };
 
 const seedAppointment = async (patientId: string, inDays: number, status: string, labelName: string) => {
@@ -166,6 +166,18 @@ describe('GET /portal/summary', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.training).toMatchObject({ workouts: 1, exercisesProgressed: 1, exercisesCompared: 1, volumeKg: 450 });
+  });
+
+  it('counts two sessions of the same day as two workouts and compares the second with the first', async () => {
+    const ctx = await buildTestApp();
+    const { access, patient } = await enroll(ctx);
+    await seedLog(ctx, patient.id, daysAgo(2), SQUAT, 40, daysAgo(3));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await seedLog(ctx, patient.id, daysAgo(2), SQUAT, 50, daysAgo(2));
+
+    const res = await summary(ctx, access);
+
+    expect(res.body.data.training).toMatchObject({ workouts: 2, exercisesProgressed: 1, exercisesCompared: 1 });
   });
 
   it('only ever shows the own data, whatever id is sent', async () => {

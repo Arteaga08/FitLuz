@@ -1,12 +1,11 @@
 import type Joi from 'joi';
 import { describe, expect, it } from 'vitest';
-import { saveWorkoutLogSchema } from '../../src/validators/workoutLogValidators';
+import { saveWorkoutLogSchema, workoutSessionQuerySchema } from '../../src/validators/workoutLogValidators';
 
 const run = (schema: Joi.ObjectSchema, value: unknown) => schema.validate(value, { abortEarly: false, stripUnknown: true, convert: true });
 const messageOf = (value: unknown) => run(saveWorkoutLogSchema, value).error?.details.map((d) => d.message).join(' ');
 const ID = 'a'.repeat(24);
 const body = (set: Record<string, unknown> = {}, sets?: unknown[]) => ({
-  sessionDay: '2026-12-09',
   exercises: [{ exerciseId: ID, sets: sets ?? [{ reps: 10, weightKg: 40, ...set }] }],
 });
 const firstSet = (value: unknown) => (run(saveWorkoutLogSchema, value).value as { exercises: { sets: Record<string, unknown>[] }[] }).exercises[0]!.sets[0]!;
@@ -45,5 +44,17 @@ describe('saveWorkoutLogSchema: RER and done', () => {
     const sets = (count: number) => Array.from({ length: count }, () => ({ reps: 10 }));
     expect(run(saveWorkoutLogSchema, body({}, sets(20))).error).toBeUndefined();
     expect(run(saveWorkoutLogSchema, body({}, sets(21))).error).toBeDefined();
+  });
+});
+
+describe('workoutSessionQuerySchema', () => {
+  it('needs the session as a calendar day', () => {
+    expect(run(workoutSessionQuerySchema, { session: '2026-12-09' }).error).toBeUndefined();
+    expect(run(workoutSessionQuerySchema, {}).error).toBeDefined();
+    expect(run(workoutSessionQuerySchema, { session: 'mañana' }).error).toBeDefined();
+  });
+
+  it('the body no longer carries the session', () => {
+    expect((run(saveWorkoutLogSchema, { ...body(), sessionDay: '2026-12-09' }).value as Record<string, unknown>).sessionDay).toBeUndefined();
   });
 });

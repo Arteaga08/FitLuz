@@ -2,7 +2,9 @@ import type { PortalWeekDto, WorkoutLogDto } from '@app/shared';
 import type { SaveWorkoutBody } from '@/lib/workout/sessionDraft';
 import { api, ApiError } from './client';
 
-const day = (date: string) => `/portal/workout-logs/${encodeURIComponent(date)}`;
+// A log is told by its day and by its session: a patient can do more than one session the same day.
+const logUrl = (date: string, session: string) =>
+  `/portal/workout-logs/${encodeURIComponent(date)}?session=${encodeURIComponent(session)}`;
 
 const portalApi = {
   /** The week of the active plan with today's date; null when she has no active plan yet (404). */
@@ -14,9 +16,11 @@ const portalApi = {
       throw error;
     }
   },
-  /** The log of one day; null when nothing was saved. */
-  workoutLog: async (date: string): Promise<WorkoutLogDto | null> => (await api.get<{ log: WorkoutLogDto | null }>(day(date))).log,
-  saveWorkoutLog: (date: string, body: SaveWorkoutBody) => api.put<WorkoutLogDto>(day(date), body),
+  /** Every log of the days asked for, newest first. */
+  workoutLogs: (from: string, to: string): Promise<WorkoutLogDto[]> =>
+    api.get<WorkoutLogDto[]>(`/portal/workout-logs?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  /** Saves the log of one session of one day. */
+  saveWorkoutLog: (date: string, session: string, body: SaveWorkoutBody) => api.put<WorkoutLogDto>(logUrl(date, session), body),
 };
 
 export { portalApi };

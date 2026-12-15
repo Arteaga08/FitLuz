@@ -30,20 +30,18 @@ type WorkoutSessionProps = {
   /** The day of the plan whose routine this is. */
   sessionDay: string;
   session: RoutineSession | null;
-  /** The log of the day, if it was saved with this same session. */
+  /** The log of this session of the day, if it was saved. */
   log: WorkoutLogDto | null;
-  /** Version of the log of the day when it belongs to another session; see buildDraft. */
-  version: number;
-  /** Only given when the week has another session to choose. Choosing replaces what was logged today. */
-  onChangeSession?: (() => void) | undefined;
+  /** Only given when there is something else on Hoy to go to: another session, or one to add. */
+  onBack?: (() => void) | undefined;
   onReload: () => void;
 };
 
 // The day, and the window where she trains. It stays mounted while the window is closed, so nothing she did is lost.
 // Mount it again (key) to start from another session or from what the server has.
-const WorkoutSession = ({ date, sessionDay, session, log, version, onChangeSession, onReload }: WorkoutSessionProps) => {
-  const [initial] = useState(() => buildDraft({ sessionDay, session, log, version }));
-  const work = useWorkoutSession({ date, initial, log });
+const WorkoutSession = ({ date, sessionDay, session, log, onBack, onReload }: WorkoutSessionProps) => {
+  const [initial] = useState(() => buildDraft({ sessionDay, session, log }));
+  const work = useWorkoutSession({ date, sessionDay, initial, log });
   const timer = useRestTimer();
   const stopwatch = useStopwatch();
   const [training, setTraining] = useState(false);
@@ -94,9 +92,9 @@ const WorkoutSession = ({ date, sessionDay, session, log, version, onChangeSessi
         {draft.sessionDay !== date && (
           <p className="text-muted">{today.sessionOf(formatCalendarWeekday(draft.sessionDay))}</p>
         )}
-        {onChangeSession && (
-          <Button variant="secondary" className="mt-2" onClick={onChangeSession}>
-            {today.change}
+        {onBack && (
+          <Button variant="secondary" className="mt-2" onClick={onBack}>
+            {today.back}
           </Button>
         )}
       </header>

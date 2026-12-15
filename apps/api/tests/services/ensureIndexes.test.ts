@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Measurement } from '../../src/models/Measurement';
 import { Plan } from '../../src/models/Plan';
 import { TelegramLink } from '../../src/models/TelegramLink';
+import { WorkoutLog } from '../../src/models/WorkoutLog';
 import { INDEXED_MODELS, ensureIndexes } from '../../src/services/ensureIndexes';
 import { useTestDatabase } from '../helpers/testDatabase';
 
@@ -34,5 +35,14 @@ describe('ensureIndexes', () => {
     expect(await names(Plan)).toBeGreaterThan(0);
     expect(await names(Measurement)).toBeGreaterThan(0);
     expect(await names(TelegramLink)).toBeGreaterThan(0);
+  });
+
+  it('keeps one workout log per patient, day and session', async () => {
+    await WorkoutLog.init();
+    await WorkoutLog.collection.dropIndexes();
+    await ensureIndexes({ error: () => undefined });
+    const unique = (await WorkoutLog.collection.indexes()).filter((index) => index.unique).map((index) => index.key);
+    expect(unique).toContainEqual({ patientId: 1, date: 1, sessionDay: 1 });
+    expect(unique).not.toContainEqual({ patientId: 1, date: 1 });
   });
 });

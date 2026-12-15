@@ -16,7 +16,7 @@ import type { PortalRoutineService } from '../services/portalRoutineService';
 import type { PortalSummaryService } from '../services/portalSummaryService';
 import type { WorkoutLogService } from '../services/workoutLogService';
 import { portalPinSchema, portalWeekSchema } from '../validators/portalValidators';
-import { saveWorkoutLogSchema, workoutRangeQuerySchema } from '../validators/workoutLogValidators';
+import { saveWorkoutLogSchema, workoutRangeQuerySchema, workoutSessionQuerySchema } from '../validators/workoutLogValidators';
 import { noStore } from './noStore';
 
 type PortalRoutesDeps = {
@@ -70,8 +70,14 @@ const createPortalRouter = ({
   router.get('/plan/pdf', portalProtect, pdfLimiter, plan.pdf);
   router.get('/summary', portalProtect, summary.get);
   router.get('/workout-logs', portalProtect, validate(workoutRangeQuerySchema, 'query'), workout.list);
-  router.get('/workout-logs/:date', portalProtect, workout.get);
-  router.put('/workout-logs/:date', portalProtect, validate(saveWorkoutLogSchema), workout.save);
+  router.get('/workout-logs/:date', portalProtect, validate(workoutSessionQuerySchema, 'query'), workout.get);
+  router.put(
+    '/workout-logs/:date',
+    portalProtect,
+    validate(workoutSessionQuerySchema, 'query'),
+    validate(saveWorkoutLogSchema),
+    workout.save,
+  );
 
   return router;
 };

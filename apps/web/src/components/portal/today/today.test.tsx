@@ -41,11 +41,11 @@ const week = (today: ResolvedDay['session'], thursday: ResolvedDay['session'] = 
 const emptySummary = { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
 
 // The server numbers sets and entries; this stands in for it.
-type SaveBody = { version: number; sessionDay: string; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number; durationSeconds?: number }[] }[] };
-const saved = (body: SaveBody): WorkoutLogDto => ({
-  id: 'log1',
+type SaveBody = { version: number; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number; durationSeconds?: number }[] }[] };
+const saved = (body: SaveBody, sessionDay = '2026-12-08'): WorkoutLogDto => ({
+  id: `log-${sessionDay}`,
   date: '2026-12-08',
-  sessionDay: body.sessionDay,
+  sessionDay,
   version: body.version + 1,
   updatedAt: '2026-12-08T17:00:00.000Z',
   startedAt: '2026-12-08T17:02:00.000Z',
@@ -72,18 +72,19 @@ const saved = (body: SaveBody): WorkoutLogDto => ({
   })),
 });
 
-type Setup = { week?: PortalWeekDto | 'none'; log?: WorkoutLogDto | null; save?: (body: SaveBody) => Response };
+type Setup = { week?: PortalWeekDto | 'none'; log?: WorkoutLogDto | null; logs?: WorkoutLogDto[]; save?: (body: SaveBody, session: string) => Response };
 const puts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init?.body)) }));
 
-const setup = ({ week: plan = week(legs), log = null, save }: Setup = {}) => {
+const setup = ({ week: plan = week(legs), log = null, logs = log ? [log] : [], save }: Setup = {}) => {
   fetchMock.mockImplementation(async (url, init) => {
     const path = String(url);
     if (path.endsWith('/portal/week')) return plan === 'none' ? failure(404, 'Todavía no tienes una rutina activa.') : success(plan);
     if (init?.method === 'PUT') {
       const body = JSON.parse(String(init.body)) as SaveBody;
-      return save ? save(body) : success(saved(body));
+      const session = new URL(path, 'http://x').searchParams.get('session') ?? '';
+      return save ? save(body, session) : success(saved(body, session));
     }
-    if (path.includes('/portal/workout-logs/')) return success({ log });
+    if (path.includes('/portal/workout-logs?')) return success(logs);
     return failure(500, 'x');
   });
   render(<TodayPage />);
@@ -204,13 +205,6 @@ describe('Hoy with a session', () => {
     expect(screen.getByRole('button', { name: 'Revisar series' })).toBeInTheDocument();
   });
 
-  it('offers the other sessions of the week while nothing is ticked', async () => {
-    const user = setup({ week: week(legs, push) });
-    await screen.findByText('Sentadilla con barra');
-    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
-    expect(await screen.findByRole('button', { name: /Empuje/ })).toBeInTheDocument();
-  });
-
   it('saves with the version when she ticks a set, and sends the suggestion she ticked', async () => {
     const user = setup();
     await startTraining(user);
@@ -218,8 +212,10 @@ describe('Hoy with a session', () => {
     await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.url).toBe('/api/v1/portal/workout-logs/2026-12-08');
-    expect(puts()[0]!.body).toMatchObject({ version: 0, sessionDay: '2026-12-08' });
+    // The session is told in the URL, not in the body.
+    expect(puts()[0]!.url).toBe('/api/v1/portal/workout-logs/2026-12-08?session=2026-12-08');
+    expect(puts()[0]!.body).toMatchObject({ version: 0 });
+    expect(puts()[0]!.body).not.toHaveProperty('sessionDay');
     expect(puts()[0]!.body.exercises[0].sets[0]).toEqual({ done: true, reps: 10, weightKg: 45 });
     // Nothing else was touched: the rest of the plan is not sent as if it had been done.
     expect(puts()[0]!.body.exercises[0].sets[1]).toEqual({ done: false });
@@ -256,7 +252,7 @@ describe('Hoy with a session', () => {
 
   it('says it plainly when the save fails and tries again', async () => {
     let failing = true;
-    const user = setup({ save: (body) => (failing ? failure(500, 'boom') : success(saved(body))) });
+    const user = setup({ save: (body, session) => (failing ? failure(500, 'boom') : success(saved(body, session))) });
     await startTraining(user);
 
     await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
@@ -278,56 +274,81 @@ describe('Hoy with a session', () => {
   });
 
   it('keeps what was logged today: ticks, values and the version', async () => {
-    const user = setup({ log: saved({ version: 4, sessionDay: '2026-12-08', exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] }) });
+    const user = setup({ log: saved({ version: 4, exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] }) });
     await startTraining(user, 'Continuar entrenamiento');
     expect(screen.getAllByLabelText('Peso en kg, serie 1')[0]).toHaveValue('47.5');
     expect(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]).toHaveAttribute('aria-pressed', 'true');
   });
+});
 
-  const withTicks = () =>
-    saved({ version: 4, sessionDay: '2026-12-08', exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] });
+describe('Hoy with several sessions in one day', () => {
+  const legsLog = () => saved({ version: 4, exercises: [{ exerciseId: EX_A, sets: [{ done: true, reps: 11, weightKg: 47.5 }, { done: false }] }, { exerciseId: EX_B, sets: [{ done: false }, { done: false }] }] }, '2026-12-08');
+  const pushLog = () => ({ ...saved({ version: 0, exercises: [{ exerciseId: EX_A, sets: [{ done: false }, { done: false }] }] }, '2026-12-10'), sessionTitle: 'Empuje' });
 
-  it('lets her change the session even after training, asking first because it replaces what she logged', async () => {
-    const user = setup({ week: week(legs, push), log: withTicks() });
+  it('offers to add another session while the week has one that is not on Hoy yet', async () => {
+    const user = setup({ week: week(legs, push) });
     await screen.findByText('Sentadilla con barra');
+    // One card opens by itself; back to Hoy to see the list.
+    await user.click(screen.getByRole('button', { name: 'Volver a Hoy' }));
+    expect(await screen.findByText(/0 de 4 series/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Agregar otra sesión' }));
+    const choose = await screen.findByRole('dialog', { name: 'Elige tu sesión' });
+    // Only the sessions that are not on Hoy yet.
+    expect(within(choose).getByRole('button', { name: /Empuje/ })).toBeInTheDocument();
+    expect(within(choose).queryByRole('button', { name: /Pierna/ })).not.toBeInTheDocument();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+  it('shows one card per session of today and keeps what each one has', async () => {
+    const user = setup({ week: week(legs, push), logs: [pushLog(), legsLog()] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument();
+    const cards = screen.getAllByRole('listitem');
+    // In the order they were started: the server answers newest first.
+    expect(cards[0]).toHaveTextContent('Pierna');
+    expect(cards[0]).toHaveTextContent('1 de 4 series');
+    expect(within(cards[0]!).getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+    expect(cards[1]).toHaveTextContent('Empuje');
+    expect(within(cards[1]!).getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+    // Both sessions are on Hoy: nothing left to add.
+    expect(screen.queryByRole('button', { name: 'Agregar otra sesión' })).not.toBeInTheDocument();
+
+    await user.click(within(cards[1]!).getByRole('button', { name: 'Empezar' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
+  });
+
+  it('saves a session in its own URL with its own version, and nothing asks to replace what the other one has', async () => {
+    const user = setup({ week: week(legs, push), logs: [pushLog(), legsLog()] });
+    await screen.findByRole('heading', { level: 1, name: 'Hoy' });
+    await user.click(within(screen.getAllByRole('listitem')[1]!).getByRole('button', { name: 'Empezar' }));
+    await startTraining(user);
+
+    await user.click(screen.getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
+
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.url).toBe('/api/v1/portal/workout-logs/2026-12-08?session=2026-12-10');
+    expect(puts()[0]!.body.version).toBe(1);
+    expect(screen.queryByRole('dialog', { name: /Cambiar la sesión/ })).not.toBeInTheDocument();
+  });
+
+  it('adds a session over one that has ticks without asking, and the new one starts at version 0', async () => {
+    const user = setup({ week: week(legs, push), log: legsLog() });
+    await screen.findByRole('heading', { level: 1, name: 'Hoy · Pierna' });
+    await user.click(screen.getByRole('button', { name: 'Volver a Hoy' }));
+    await user.click(await screen.findByRole('button', { name: 'Agregar otra sesión' }));
     await user.click(await screen.findByRole('button', { name: /Empuje/ }));
-    const ask = await screen.findByRole('dialog', { name: '¿Cambiar la sesión de hoy?' });
-    // Nothing changes until she says so.
-    expect(screen.getByRole('heading', { level: 1, name: 'Hoy · Pierna' })).toBeInTheDocument();
-
-    await user.click(within(ask).getByRole('button', { name: 'Seguir con esta' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Hoy · Pierna' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
-    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
-    await user.click(within(await screen.findByRole('dialog', { name: '¿Cambiar la sesión de hoy?' })).getByRole('button', { name: 'Cambiar sesión' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
-    // The next save carries the version of the log being replaced (the helper saves one more than it is given).
+    expect(screen.queryByRole('dialog', { name: /Cambiar la sesión/ })).not.toBeInTheDocument();
     const dialog = await startTraining(user);
     await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toMatchObject({ version: 5, sessionDay: '2026-12-10' });
-  });
-
-  it('changes the session without asking when nothing was ticked', async () => {
-    const user = setup({ week: week(legs, push) });
-    await screen.findByText('Sentadilla con barra');
-    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
-    await user.click(await screen.findByRole('button', { name: /Empuje/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: '¿Cambiar la sesión de hoy?' })).not.toBeInTheDocument();
+    expect(puts()[0]!.url).toContain('session=2026-12-10');
+    expect(puts()[0]!.body.version).toBe(0);
   });
 
   it('keeps the date of today in the header and names the day of a session picked from another day', async () => {
-    const user = setup({ week: week(legs, push) });
-    await screen.findByText('Sentadilla con barra');
-    expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();
-    expect(screen.queryByText(/^Sesión del/)).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Cambiar sesión' }));
+    const user = setup({ week: week(null, push) });
+    await screen.findByText('Hoy toca descanso');
+    await user.click(screen.getByRole('button', { name: 'Elegir sesión' }));
     await user.click(await screen.findByRole('button', { name: /Empuje/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
     expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();

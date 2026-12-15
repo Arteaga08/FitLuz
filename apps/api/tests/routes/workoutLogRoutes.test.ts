@@ -65,9 +65,18 @@ const body = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const save = (ctx: Context, cookie: string, payload: object = body(), date = TODAY) =>
-  request(ctx.app).put(`${PORTAL}/workout-logs/${date}`).set('Cookie', cookie).send(payload);
-const read = (ctx: Context, cookie: string, date = TODAY) => request(ctx.app).get(`${PORTAL}/workout-logs/${date}`).set('Cookie', cookie);
+// The session travels in the query, not in the body; helpers take it from `sessionDay` (the plan day whose routine
+// was done) and default to the day of the log itself.
+const save = (ctx: Context, cookie: string, payload: object = body(), date = TODAY, session?: string) => {
+  const { sessionDay, ...rest } = payload as { sessionDay?: string };
+  return request(ctx.app)
+    .put(`${PORTAL}/workout-logs/${date}`)
+    .query({ session: session ?? sessionDay ?? date })
+    .set('Cookie', cookie)
+    .send(rest);
+};
+const read = (ctx: Context, cookie: string, date = TODAY, session = date) =>
+  request(ctx.app).get(`${PORTAL}/workout-logs/${date}`).query({ session }).set('Cookie', cookie);
 const ownerBase = (patientId: string) => `${BASE}/patients/${patientId}/workout-logs`;
 const comment = (ctx: Context, patientId: string, logId: string, version: number, comments: object[]) =>
   request(ctx.app).put(`${ownerBase(patientId)}/${logId}/comments`).set('Cookie', ctx.owner).send({ version, comments });
@@ -723,5 +732,58 @@ describe('the log of a time exercise', () => {
     const access = await withPlank(ctx);
     expect((await save(ctx, access, timeBody([{ durationSeconds: 7201 }]))).status).toBe(400);
     expect((await save(ctx, access, timeBody([{ durationSeconds: 1.5 }]))).status).toBe(400);
+  });
+});
+
+describe('several sessions on the same day', () => {
+  const YESTERDAY = daysAgo(1);
+
+  it('keeps each session as its own log, with its own version, and reads each one by its session', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const first = await save(ctx, access, body(lift([40, 8])), TODAY, TODAY);
+    const second = await save(ctx, access, body(lift([50, 5])), TODAY, YESTERDAY);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.data.id).not.toBe(first.body.data.id);
+    expect([first.body.data.version, second.body.data.version]).toEqual([1, 1]);
+    expect((await read(ctx, access, TODAY, TODAY)).body.data.log.sessionDay).toBe(TODAY);
+    expect((await read(ctx, access, TODAY, YESTERDAY)).body.data.log.sessionDay).toBe(YESTERDAY);
+    expect(await WorkoutLog.countDocuments()).toBe(2);
+  });
+
+  it('corrects the log of the same session instead of creating another, and the other session keeps its version', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    await save(ctx, access, body(), TODAY, TODAY);
+    await save(ctx, access, body(), TODAY, YESTERDAY);
+    const corrected = await save(ctx, access, body({ version: 1 }), TODAY, TODAY);
+    expect(corrected.body.data.version).toBe(2);
+    expect((await read(ctx, access, TODAY, YESTERDAY)).body.data.log.version).toBe(1);
+    // A stale version only fails for its own session.
+    expect((await save(ctx, access, body({ version: 1 }), TODAY, TODAY)).status).toBe(409);
+    expect((await save(ctx, access, body({ version: 1 }), TODAY, YESTERDAY)).status).toBe(200);
+    expect(await WorkoutLog.countDocuments()).toBe(2);
+  });
+
+  it('asks for the session in the URL', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    const noSession = await request(ctx.app).get(`${PORTAL}/workout-logs/${TODAY}`).set('Cookie', access);
+    expect(noSession.status).toBe(400);
+    const badSession = await request(ctx.app).put(`${PORTAL}/workout-logs/${TODAY}`).query({ session: 'mañana' }).set('Cookie', access).send(body());
+    expect(badSession.status).toBe(400);
+  });
+
+  it('lists both in the order they were started and compares the second with the first', async () => {
+    const ctx = await buildTestApp();
+    const { access } = await patientWithPlan(ctx);
+    await save(ctx, access, body(lift([40, 8], [40, 8])), TODAY, YESTERDAY);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await save(ctx, access, body(lift([45, 8], [45, 8])), TODAY, TODAY);
+    expect(second.body.data.summary.previousVolumeKg).toBe(640);
+    const list = await request(ctx.app).get(`${PORTAL}/workout-logs`).query({ from: TODAY, to: TODAY }).set('Cookie', access);
+    // Newest first.
+    expect(list.body.data.map((log: { sessionDay: string }) => log.sessionDay)).toEqual([TODAY, YESTERDAY]);
   });
 });

@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-// One document per patient and day. What the patient did and what she answered live encrypted in `data`.
+// One document per patient, day and session (a patient can do more than one session the same day). What the patient did and what she answered live encrypted in `data`.
 const workoutLogSchema = new Schema(
   {
     patientId: { type: Schema.Types.ObjectId, ref: 'Patient', required: true },
@@ -15,7 +15,7 @@ const workoutLogSchema = new Schema(
   { timestamps: true },
 );
 
-workoutLogSchema.index({ patientId: 1, date: 1 }, { unique: true });
+workoutLogSchema.index({ patientId: 1, date: 1, sessionDay: 1 }, { unique: true });
 
 const WorkoutLog = model('WorkoutLog', workoutLogSchema);
 

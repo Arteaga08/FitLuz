@@ -15,6 +15,7 @@
     "seed-defaults": "tsx src/scripts/seedDefaults.ts",
     "migrate-routine-sets": "tsx src/scripts/migrateRoutineSets.ts",
     "migrate-exercise-measure": "tsx src/scripts/migrateExerciseMeasure.ts",
+    "migrate-workout-log-index": "tsx src/scripts/migrateWorkoutLogIndex.ts",
     "telegram-webhook": "tsx src/scripts/telegramWebhook.ts"
   },
   "dependencies": {

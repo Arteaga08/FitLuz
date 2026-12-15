@@ -44,7 +44,6 @@ const set = Joi.object({
 
 const saveWorkoutLogSchema = Joi.object({
   version: version.default(0),
-  sessionDay: day.required(),
   exercises: Joi.array()
     .items(
       Joi.object({
@@ -80,4 +79,7 @@ const commentWorkoutLogSchema = Joi.object({
 
 const workoutRangeQuerySchema = Joi.object({ from: day, to: day });
 
-export { BAD_DATA, commentWorkoutLogSchema, day, entryId, note, saveWorkoutLogSchema, set, version, workoutRangeQuerySchema };
+// The session a log belongs to: the plan day whose routine was done.
+const workoutSessionQuerySchema = Joi.object({ session: day.required() });
+
+export { BAD_DATA, commentWorkoutLogSchema, day, entryId, note, saveWorkoutLogSchema, set, version, workoutRangeQuerySchema, workoutSessionQuerySchema };

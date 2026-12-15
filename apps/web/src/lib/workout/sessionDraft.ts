@@ -55,7 +55,7 @@ type SessionDraft = {
 
 type SaveSetBody = { id?: string; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done: boolean; note?: string };
 type SaveExerciseBody = { id?: string; exerciseId: string; note?: string; sets: SaveSetBody[] };
-type SaveWorkoutBody = { version: number; sessionDay: string; exercises: SaveExerciseBody[] };
+type SaveWorkoutBody = { version: number; exercises: SaveExerciseBody[] };
 
 const NUMBER = /^\d+([.,]\d+)?$/;
 
@@ -127,14 +127,13 @@ const exerciseFromLog = (saved: WorkoutExercise, planned: RoutineExercise | unde
   };
 };
 
-// version: the one of a log that exists for another session of the same day, so the save is not taken as stale.
-type BuildInput = { sessionDay: string; session: RoutineSession | null; log: WorkoutLogDto | null; version?: number };
+type BuildInput = { sessionDay: string; session: RoutineSession | null; log: WorkoutLogDto | null };
 
 /** The day as the screen shows it: what was saved, plus what the plan still asks for. */
-const buildDraft = ({ sessionDay, session, log, version = 0 }: BuildInput): SessionDraft => {
+const buildDraft = ({ sessionDay, session, log }: BuildInput): SessionDraft => {
   const planned = new Map((session?.exercises ?? []).map((exercise) => [exercise.exerciseId, exercise]));
   if (!log) {
-    return { sessionDay, title: session?.title ?? '', version, exercises: (session?.exercises ?? []).map(exerciseFromPlan) };
+    return { sessionDay, title: session?.title ?? '', version: 0, exercises: (session?.exercises ?? []).map(exerciseFromPlan) };
   }
   const logged = log.exercises.map((exercise) => exerciseFromLog(exercise, planned.get(exercise.exerciseId)));
   const loggedIds = new Set(log.exercises.map((exercise) => exercise.exerciseId));
@@ -261,7 +260,6 @@ const toSetBody = (set: SetDraft): SaveSetBody => {
 
 const toSaveBody = (draft: SessionDraft): SaveWorkoutBody => ({
   version: draft.version,
-  sessionDay: draft.sessionDay,
   exercises: draft.exercises.map((exercise) => {
     const note = exercise.note.trim();
     return {
