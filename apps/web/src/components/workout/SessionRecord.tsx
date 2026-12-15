@@ -2,6 +2,7 @@ import type { WorkoutLogDto } from '@app/shared';
 import type { SessionLog } from '@/lib/workout/sessionDraft';
 import { CaretDownIcon } from '@phosphor-icons/react/ssr';
 import { Chip } from '@/components/ui/Chip';
+import { useWeightUnit } from '@/components/workout/useWeightUnit';
 import { messages } from '@/lib/messages/es-MX';
 import { sessionTimes, setsLine } from '@/lib/workout/logDays';
 import { exerciseOutcome } from '@/lib/workout/outcome';
@@ -36,7 +37,8 @@ const Remarks = ({ label, note, comment }: { label: string; note?: string | unde
 
 const ExerciseLine = ({ exercise, result }: { exercise: RecordLog['exercises'][number]; result: Parameters<typeof exerciseOutcome>[0] }) => {
   const outcome = exerciseOutcome(result);
-  const line = setsLine(exercise);
+  const { unit } = useWeightUnit();
+  const line = setsLine(exercise, unit);
   return (
     <li className="flex flex-col gap-1 border-t border-border py-3 first:border-t-0">
       <div className="flex flex-wrap items-center justify-between gap-2">

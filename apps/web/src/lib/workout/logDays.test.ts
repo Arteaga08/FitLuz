@@ -74,6 +74,11 @@ describe('setsLine', () => {
     expect(setsLine(exercise)).toBe('10 × 30 kg, 9 × 27.5 kg');
   });
 
+  it('writes the weights in pounds when she trains in pounds', () => {
+    const exercise = { measure: 'reps_weight' as const, sets: [set(true, { reps: 10, weightKg: 30 })] };
+    expect(setsLine(exercise, 'lb')).toBe('10 × 66.1 lb');
+  });
+
   it('lists only the reps of a bodyweight set', () => {
     expect(setsLine({ measure: 'reps_weight', sets: [set(true, { reps: 15 })] })).toBe('15');
   });

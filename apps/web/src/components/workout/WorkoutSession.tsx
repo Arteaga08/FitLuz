@@ -225,11 +225,13 @@ const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = p
         progress={shown === null ? undefined : progressOf(shown)}
         day={date}
         video={capabilities.video}
+        unit={weightUnit.unit}
         onClose={closeExercise}
       />
       <SessionDoneDialog
         log={work.saved}
         open={summaryOpen}
+        unit={weightUnit.unit}
         onClose={() => {
           setSummaryOpen(false);
           setTraining(false);
