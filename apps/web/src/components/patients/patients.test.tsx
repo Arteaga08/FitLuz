@@ -77,6 +77,7 @@ const serve = (override: Handler = () => undefined) => {
         return success([{ noticeVersion: 2, noticeHash: 'h', acceptedAt: '2026-11-04T00:42:00.000Z', ip: '1.1.1.1', userAgent: 'x' }]);
       }
       if (method === 'GET' && path === '/patients/a1/portal-access') return success(noAccess);
+      if (method === 'GET' && path === '/patients/a1/workout-logs') return success([]);
       return failure(404, 'No encontramos eso.');
     }),
   );
