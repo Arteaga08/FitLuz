@@ -40,6 +40,13 @@ En FitLuz, Claude hace commit, merge y push a `main` al aprobarse cada checkpoin
 | F7x — Medida del ejercicio, registro con tiempo y varias sesiones por día | C | ✅ Hecho y mergeado a `main` (`8c62481`) | `feat/f7x-measure`, `feat/f7x-time-log`, `feat/f7x-multi-session` | `measure` (`reps_weight` o `time`) en ejercicios y planes, registro con tiempo y cronómetro, y varios registros por día (`patientId + date + sessionDay`). Plan: `docs/superpowers/plans/2026-12-12-f7x-measure-and-multi-session.md` |
 | F7b — Libreta de la dueña (web) | C | ✅ Hecho y mergeado a `main` (`0fc01d4`) | `feat/f7b-owner-log`, `fix/f7b-time-rer-units` | Rutinas, editor, sesión, Semana e Historial en `/libreta`. Reutiliza la sesión compartida de F7a. RER opcional en series de tiempo; resúmenes y detalle del set en la unidad que ella usa (kg/lb) |
 | F7c — Registros en el expediente (web) | C | ✅ Hecho y mergeado a `main` | `feat/f7c-file-log` | Pestaña Libreta del expediente: últimos 30 días bajo el acceso, detalle por sesión y "Tu comentario" por serie y ejercicio (`PUT /:logId/comments` con `version`, 409 inline). Series en kg. Los videos siguen por WhatsApp; subirlos queda para una segunda etapa |
+| B13a — Videos: almacenamiento y modelo (API) | A | ⏳ Pendiente | `feat/b13a-video-storage` | R2, puerto `VideoStorage` con stub, modelo `WorkoutVideo`. Plan: `docs/superpowers/plans/2026-12-15-f8-workout-videos.md` |
+| B13b — Videos: subida, confirmación y lectura (API) | A | ⏳ Pendiente | `feat/b13b-video-upload` | Presigned PUT, confirmación con tipo y bytes, URL de lectura, `videos` en el registro |
+| B13c — Videos: vencimiento, cascada y revisión (API) | A | ⏳ Pendiente | `feat/b13c-video-expiry` | Job horario, cascada, auditoría y revisión de seguridad |
+| F8a1 — Grabar video (web) | C | ⏳ Pendiente | `feat/f8a1-video-recorder` | Grabación en la app, 720p, 60 s; checkpoint en iPhone |
+| F8a2 — Subir y ver video (web, paciente) | C | ⏳ Pendiente | `feat/f8a2-video-upload` | Subida con avance y Reintentar; WhatsApp como plan B |
+| F8b — Ver y comentar video (web, expediente) | C | ⏳ Pendiente | `feat/f8b-file-video` | Reproductor junto a "Tu comentario" |
+| F8c — R2 real | D | ⏳ Pendiente | — | Al final, con credenciales y visto bueno |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 
 ---
