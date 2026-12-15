@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import { SummaryPage } from '@/components/portal/summary/SummaryPage';
 import { patientSections } from '@/components/shell/sections';
-import { SectionPage } from '@/components/shell/SectionPage';
 
 const metadata: Metadata = { title: patientSections.summary.title };
 
-const SummaryPage = () => <SectionPage section={patientSections.summary} />;
+const Summary = () => <SummaryPage />;
 
 export { metadata };
-export default SummaryPage;
+export default Summary;

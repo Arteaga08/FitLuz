@@ -12,6 +12,7 @@ const TIME_ZONE = 'America/Mexico_City';
 const longDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const shortDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: TIME_ZONE });
 const instantDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TIME_ZONE });
+const instantWeekdayFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE });
 const timeFormat = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE });
 
 const compactDayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -37,6 +38,8 @@ const formatInstant = (instant: string) => {
 };
 /** "martes 8 de diciembre" from YYYY-MM-DD. */
 const formatCalendarWeekday = (iso: string) => weekdayFormat.format(new Date(`${iso}T00:00:00Z`)).replace(',', '');
+/** "Martes 29 de diciembre" for an instant, in the practice's time zone. */
+const formatInstantWeekday = (instant: string) => capitalize(instantWeekdayFormat.format(new Date(instant)).replace(',', ''));
 /** "11:05" from an instant. */
 const formatTime = (instant: string) => timeFormat.format(new Date(instant));
 const formatPublishedDay = (instant: string) => instantDayFormat.format(new Date(instant));
@@ -50,6 +53,7 @@ export {
   formatDayMonth,
   formatDayTitle,
   formatInstant,
+  formatInstantWeekday,
   formatMonthTitle,
   formatPublishedDay,
   formatTime,
