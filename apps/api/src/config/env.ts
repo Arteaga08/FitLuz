@@ -2,6 +2,8 @@ type NodeEnv = 'development' | 'production' | 'test';
 
 type StorageCredentials = Readonly<{ cloudName: string; apiKey: string; apiSecret: string }>;
 
+type VideoStorageCredentials = Readonly<{ accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string }>;
+
 type TelegramCredentials = Readonly<{ botToken: string; webhookSecret: string; botUsername: string }>;
 
 type Env = Readonly<{
@@ -17,6 +19,8 @@ type Env = Readonly<{
   trustProxyHops: number;
   // null = no Cloudinary credentials: the API falls back to the in-memory stub (development and test only).
   storage: StorageCredentials | null;
+  // null = no R2 credentials: the API falls back to the in-memory stub video storage (development and test only).
+  videoStorage: VideoStorageCredentials | null;
   // null = Telegram notices are not configured: stub notifier, no webhook, no scheduler.
   telegram: TelegramCredentials | null;
 }>;
@@ -28,6 +32,11 @@ const MIN_SECRET_DISTINCT_CHARS = 10;
 const DB_NAME_PATTERN = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)/;
 
 const STORAGE_VARIABLES = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
+
+const VIDEO_STORAGE_VARIABLES = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
+// A Cloudflare account id is 32 hex characters; bucket names are 3 to 63 of a-z, 0-9 and -, never at the ends.
+const R2_ACCOUNT_ID_PATTERN = /^[a-f0-9]{32}$/;
+const R2_BUCKET_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 const TELEGRAM_VARIABLES = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET', 'TELEGRAM_BOT_USERNAME'] as const;
 // Telegram accepts up to 256 of these characters as the secret_token of a webhook.
@@ -49,6 +58,29 @@ const parseTelegram = (source: NodeJS.ProcessEnv, errors: string[]): TelegramCre
     errors.push('TELEGRAM_BOT_USERNAME must be the bot username without @');
   }
   return Object.freeze({ botToken, webhookSecret, botUsername });
+};
+
+// All or none, like Cloudinary: production needs them (stub URLs would break the videos). Messages name the variable only.
+const parseVideoStorage = (
+  source: NodeJS.ProcessEnv,
+  isProduction: boolean,
+  errors: string[],
+): VideoStorageCredentials | null => {
+  const [accountId = '', accessKeyId = '', secretAccessKey = '', bucket = ''] = VIDEO_STORAGE_VARIABLES.map(
+    (name) => source[name]?.trim() ?? '',
+  );
+  const values = [accountId, accessKeyId, secretAccessKey, bucket];
+  if (!isProduction && !values.some(Boolean)) return null;
+  VIDEO_STORAGE_VARIABLES.forEach((name, index) => {
+    if (!values[index]) errors.push(`${name} is required`);
+  });
+  if (accountId && !R2_ACCOUNT_ID_PATTERN.test(accountId)) {
+    errors.push('R2_ACCOUNT_ID must be the 32-character hexadecimal account id');
+  }
+  if (bucket && !R2_BUCKET_PATTERN.test(bucket)) {
+    errors.push('R2_BUCKET must be 3 to 63 characters of a-z, 0-9 or -, without - at the ends');
+  }
+  return values.every(Boolean) ? Object.freeze({ accountId, accessKeyId, secretAccessKey, bucket }) : null;
 };
 
 const parseBoolean = (raw: string | undefined, fallback: boolean, name: string, errors: string[]): boolean => {
@@ -160,6 +192,7 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     ? Object.freeze({ cloudName: cloudName ?? '', apiKey: apiKey ?? '', apiSecret: apiSecret ?? '' })
     : null;
 
+  const videoStorage = parseVideoStorage(source, nodeEnv === 'production', errors);
   const telegram = parseTelegram(source, errors);
 
   if (errors.length > 0 || nodeEnv === undefined) {
@@ -178,9 +211,10 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     rateLimitEnabled,
     trustProxyHops,
     storage,
+    videoStorage,
     telegram,
   });
 };
 
 export { loadEnv };
-export type { Env, NodeEnv, StorageCredentials, TelegramCredentials };
+export type { Env, NodeEnv, StorageCredentials, TelegramCredentials, VideoStorageCredentials };

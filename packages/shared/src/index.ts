@@ -440,6 +440,17 @@ type WorkoutLogDto = WorkoutContent & {
   summary: WorkoutSummary;
 };
 
+// A video of one exercise of a log. Dates are ISO instants, null until the upload is confirmed. Never the object key
+// or a url: those are asked for one video at a time and expire in 10 minutes.
+type WorkoutVideoStatus = 'pending' | 'ready' | 'expired';
+type WorkoutVideoDto = {
+  id: string;
+  entryId: string;
+  status: WorkoutVideoStatus;
+  readyAt: string | null;
+  expiresAt: string | null;
+};
+
 // The owner's private notebook (B11). Her routines are hers alone: a name, the days they fall on (several routines can
 // share a day) and exercises shaped like a plan's. today is the calendar day of the app time zone ("Toca hoy").
 type OwnerRoutineDto = { id: string; name: string; weekdays: Weekday[]; exercises: RoutineExercise[]; updatedAt: string };
@@ -568,5 +579,7 @@ export type {
   WorkoutLogDto,
   WorkoutSet,
   WorkoutSummary,
+  WorkoutVideoDto,
+  WorkoutVideoStatus,
   WhatsappLinkDto,
 };
