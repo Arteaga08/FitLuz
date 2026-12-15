@@ -208,3 +208,67 @@ describe('plan editor', () => {
     expect(await screen.findByRole('dialog', { name: text.title })).toBeInTheDocument();
   });
 });
+
+describe('applying a template', () => {
+  const apply = messages.plans.applyTemplate;
+  const template = {
+    id: 'rt1',
+    name: 'Fuerza 3 días',
+    baseWeek: [{ weekday: 'fri', title: 'Espalda', exercises: [] }],
+  };
+  let applied: unknown[] = [];
+
+  beforeEach(() => {
+    applied = [];
+    const base = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init: RequestInit) => {
+        const path = input.replace('/api/v1', '');
+        if (path.startsWith('/routine-templates')) {
+          return new Response(
+            JSON.stringify({ status: 'success', message: 'OK', data: [template], meta: { total: 1, page: 1, limit: 20, pages: 1 } }),
+          );
+        }
+        if (path === '/plans/3/apply-template') {
+          applied.push(JSON.parse(String(init.body)));
+          return success({ ...detail, routine: { baseWeek: template.baseWeek, overrides: [] } });
+        }
+        return base(input, init);
+      }),
+    );
+  });
+
+  it('replaces the routine after she confirms and shows what the API gave back', async () => {
+    const { user, dialog } = await open();
+
+    await user.click(within(dialog).getByRole('button', { name: text.applyRoutine }));
+    await user.click(await screen.findByRole('button', { name: /Fuerza 3 días/ }));
+    expect(screen.getByText(apply.confirm.routine)).toBeInTheDocument();
+    expect(applied).toEqual([]);
+    await user.click(screen.getByRole('button', { name: apply.confirm.confirm }));
+
+    expect(await screen.findByText(apply.done)).toBeInTheDocument();
+    expect(applied).toEqual([{ kind: 'routine', templateId: 'rt1' }]);
+    expect(await within(dialog).findByDisplayValue('Espalda')).toBeInTheDocument();
+    expect(within(dialog).queryByDisplayValue('Pierna')).not.toBeInTheDocument();
+  });
+
+  it('warns that what was not saved is lost', async () => {
+    const { user, dialog } = await open();
+    await user.type(within(dialog).getByDisplayValue('Fase 3'), ' B');
+
+    await user.click(within(dialog).getByRole('button', { name: text.applyRoutine }));
+    await user.click(await screen.findByRole('button', { name: /Fuerza 3 días/ }));
+
+    expect(screen.getByText(new RegExp(apply.confirm.dirty.trim()))).toBeInTheDocument();
+  });
+
+  it('offers the diet templates in the diet section', async () => {
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole('button', { name: text.diet }));
+
+    expect(within(dialog).getByRole('button', { name: text.applyDiet })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: text.applyRoutine })).not.toBeInTheDocument();
+  });
+});
