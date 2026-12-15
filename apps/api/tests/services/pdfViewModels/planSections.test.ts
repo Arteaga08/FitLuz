@@ -50,6 +50,14 @@ describe('buildRoutineCalendar', () => {
     expect(viewOf([...sets(2, 'warmup'), ...sets(1, 'failure', '8'), ...sets(2, 'drop')])?.volume).toBe('2 aprox. · 1 al fallo × 8 · 2 drop');
   });
 
+  it('writes the target time of a time exercise: "3 × 45 s", "5 min", "1 min 30 s"', () => {
+    const timed = (count: number, durationSeconds: number): RoutineSet[] =>
+      Array.from({ length: count }, () => ({ type: 'working' as const, reps: '', load: '', durationSeconds }));
+    expect(viewOf(timed(3, 45))?.volume).toBe('3 × 45 s');
+    expect(viewOf(timed(1, 300))?.volume).toBe('1 × 5 min');
+    expect(viewOf([...timed(2, 90), ...timed(1, 45)])?.volume).toBe('2 × 1 min 30 s · 1 × 45 s');
+  });
+
   it('writes a shared load once', () => {
     expect(viewOf([...sets(1, 'warmup', '15', '20 kg'), ...sets(3, 'working', '10', '20 kg')])?.detail).toBe('20 kg');
   });

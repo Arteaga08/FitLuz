@@ -8,6 +8,8 @@ const WORKOUT_MAX_EXERCISES = 30;
 const WORKOUT_MAX_SETS = 20;
 const WORKOUT_MAX_REPS = 1000;
 const WORKOUT_MAX_WEIGHT_KG = 1000;
+// Same limit as the target time of a plan set.
+const WORKOUT_MAX_DURATION_SECONDS = 7200;
 // Reps in reserve (shown as "RER"): how many reps were left in the tank.
 const WORKOUT_MAX_RIR = 5;
 const WORKOUT_NOTE_MAX = 500;
@@ -28,6 +30,7 @@ export {
   WORKOUT_ENTRY_ID_BYTES,
   WORKOUT_ENTRY_ID_PATTERN,
   WORKOUT_MAX_COMMENTS,
+  WORKOUT_MAX_DURATION_SECONDS,
   WORKOUT_MAX_EXERCISES,
   WORKOUT_MAX_REPS,
   WORKOUT_MAX_RIR,

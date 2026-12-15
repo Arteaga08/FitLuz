@@ -1,4 +1,4 @@
-import type { PortalTraining, SetType, WorkoutLogDto } from '@app/shared';
+import type { ExerciseMeasure, PortalTraining, SetType, WorkoutLogDto } from '@app/shared';
 import { Types } from 'mongoose';
 import { APP_TIMEZONE } from '../config/tracking';
 import {
@@ -153,11 +153,12 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       ) ?? []),
       ...sessionTypes,
     ]);
+    const measures = session?.planId === origin.planId ? session.measures : new Map<string, ExerciseMeasure>();
     // A tick is stamped only when the log is saved on its own day.
     const stampAt = day === today() ? now().toISOString() : null;
     const content = {
       sessionTitle: origin.title,
-      exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? [], { planTypes, stampAt }),
+      exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? [], { planTypes, measures, stampAt }),
     };
     const changes = { planId: origin.planId, sessionDay: parseDay(input.sessionDay) };
 

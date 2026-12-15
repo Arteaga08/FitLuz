@@ -36,6 +36,7 @@ describe('ownerWorkoutLogCodec', () => {
           id: 'a'.repeat(16),
           exerciseId: 'b'.repeat(24),
           nameSnapshot: 'Press inclinado',
+          measure: 'reps_weight' as const,
           extra: false,
           sets: [
             { id: 'c'.repeat(16), type: 'warmup', extra: false, done: true, doneAt: '2026-12-09T15:00:00.000Z', reps: 15, weightKg: 20 },
@@ -46,6 +47,7 @@ describe('ownerWorkoutLogCodec', () => {
           id: 'e'.repeat(16),
           exerciseId: 'f'.repeat(24),
           nameSnapshot: 'Remo',
+          measure: 'reps_weight' as const,
           extra: true,
           note: 'de hoy',
           sets: [{ id: '1'.repeat(16), type: 'working', extra: false, done: true, doneAt: '2026-12-09T15:10:00.000Z' }],

@@ -2,6 +2,7 @@ import type { ExerciseProgress, PreviousSet } from '@app/shared';
 import { ConfettiIcon, EqualsIcon, FlagCheckeredIcon, PlusIcon, TrendDownIcon, TrendUpIcon, WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome, setChangeView, type SetChangeView } from '@/lib/workout/outcome';
 import { setLabels, type ExerciseDraft, type SetDraft } from '@/lib/workout/sessionDraft';
@@ -12,14 +13,17 @@ const text = messages.workout.setDone;
 const CHANGE_ICONS = { up: TrendUpIcon, same: EqualsIcon, down: TrendDownIcon, extra: PlusIcon, none: null } as const;
 const CHANGE_CLASSES = { up: 'text-success', down: 'text-warning', same: '', extra: '', none: 'text-muted' } as const;
 
-const measures = ({ reps, weightKg, rir }: PreviousSet): string => {
-  const main = [reps, weightKg === undefined ? undefined : `${weightKg} kg`].filter((part) => part !== undefined).join(' × ');
+const measures = ({ reps, weightKg, durationSeconds, rir }: PreviousSet): string => {
+  const main = [reps, weightKg === undefined ? undefined : `${weightKg} kg`, durationSeconds === undefined ? undefined : formatDuration(durationSeconds)]
+    .filter((part) => part !== undefined)
+    .join(' × ');
   return rir === undefined ? main : `${main} · ${text.rir(rir)}`;
 };
 
 const today = (set: SetDraft): PreviousSet => ({
   ...(set.reps === '' ? {} : { reps: Number(set.reps) }),
   ...(set.weightKg === '' ? {} : { weightKg: Number(set.weightKg) }),
+  ...(set.measure === 'time' && set.durationSeconds !== null ? { durationSeconds: set.durationSeconds } : {}),
   ...(set.rir === '' ? {} : { rir: Number(set.rir) }),
 });
 

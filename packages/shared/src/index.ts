@@ -368,6 +368,8 @@ type PortalTraining = {
   exercisesProgressed: number;
   exercisesCompared: number;
   volumeKg: number;
+  // Minutes of the `time` exercises, apart from the volume.
+  timeMinutes: number;
 };
 type PortalSummaryDto = {
   firstName: string;
@@ -389,22 +391,35 @@ type WorkoutSet = {
   done: boolean;
   reps?: number;
   weightKg?: number;
+  // Whole seconds (0 to 7200). A `time` exercise logs this and RER; a `reps_weight` one logs reps and weight instead.
+  durationSeconds?: number;
   rir?: number;
   note?: string;
   coachComment?: string;
 };
-type WorkoutExercise = { id: string; exerciseId: string; nameSnapshot: string; sets: WorkoutSet[]; note?: string; coachComment?: string };
+// measure is a snapshot taken when the exercise is first logged; logs saved before it read as reps_weight.
+type WorkoutExercise = {
+  id: string;
+  exerciseId: string;
+  nameSnapshot: string;
+  measure: ExerciseMeasure;
+  sets: WorkoutSet[];
+  note?: string;
+  coachComment?: string;
+};
 type WorkoutContent = { sessionTitle: string; exercises: WorkoutExercise[] };
 
 // Computed on every read, never stored. A set is compared with the one of the same number in the previous log.
 type SetChange = 'up' | 'same' | 'down' | 'extra';
 type ExerciseResult = 'progressed' | 'same' | 'regressed';
-type PreviousSet = { reps?: number; weightKg?: number; rir?: number };
+type PreviousSet = { reps?: number; weightKg?: number; durationSeconds?: number; rir?: number };
 type SetProgress = { setId: string; change: SetChange | null; previous: PreviousSet | null };
 type ExerciseProgress = { entryId: string; result: ExerciseResult | null; sets: SetProgress[] };
 type WorkoutSummary = {
   setCount: number;
+  // Volume comes only from reps_weight exercises; the minutes of the time ones are counted apart.
   volumeKg: number;
+  timeMinutes: number;
   previousVolumeKg: number | null;
   volumeDiffKg: number | null;
   progressedCount: number;
@@ -437,6 +452,7 @@ type OwnerWorkoutExercise = {
   id: string;
   exerciseId: string;
   nameSnapshot: string;
+  measure: ExerciseMeasure;
   extra: boolean;
   sets: OwnerWorkoutSet[];
   note?: string;

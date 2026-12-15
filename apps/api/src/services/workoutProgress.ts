@@ -15,16 +15,17 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 // Warm-up and drop sets are done, and count for the totals, but they are not compared.
 const isComparable = (set: StoredWorkoutSet): boolean => set.done && !set.extra && (set.type === 'working' || set.type === 'failure');
 
-const measuresOf = ({ reps, weightKg, rir }: StoredWorkoutSet): PreviousSet => ({
+const measuresOf = ({ reps, weightKg, durationSeconds, rir }: StoredWorkoutSet): PreviousSet => ({
   ...(reps === undefined ? {} : { reps }),
   ...(weightKg === undefined ? {} : { weightKg }),
+  ...(durationSeconds === undefined ? {} : { durationSeconds }),
   ...(rir === undefined ? {} : { rir }),
 });
 
-// The weight decides, then the reps, then the RER (more reps in reserve at the same load is an easier set). A criterion
+// The weight decides, then the reps, then the time (a time exercise has no weight or reps), then the RER (more reps in reserve at the same load is an easier set). A criterion
 // that either side lacks is skipped.
 const compareSet = (current: Measures, previous: Measures): Exclude<SetChange, 'extra'> => {
-  for (const key of ['weightKg', 'reps', 'rir'] as const) {
+  for (const key of ['weightKg', 'reps', 'durationSeconds', 'rir'] as const) {
     const now = current[key];
     const before = previous[key];
     if (now !== undefined && before !== undefined && now !== before) return now > before ? 'up' : 'down';
@@ -72,16 +73,27 @@ const exerciseProgress = (
   return { entryId: current.id, result: previous ? resultOf(changes) : null, sets };
 };
 
-// Reps times kilos of every set she did, whatever its type. A missing number counts as 0.
+// Reps times kilos of every set she did, whatever its type. A missing number counts as 0. Time exercises add no volume.
 const volumeOfExercises = (exercises: readonly StoredWorkoutExercise[]): number =>
   round2(
-    exercises.reduce(
-      (total, exercise) => total + exercise.sets.reduce((sum, set) => sum + (set.done ? (set.reps ?? 0) * (set.weightKg ?? 0) : 0), 0),
-      0,
-    ),
+    exercises
+      .filter((exercise) => exercise.measure !== 'time')
+      .reduce(
+        (total, exercise) => total + exercise.sets.reduce((sum, set) => sum + (set.done ? (set.reps ?? 0) * (set.weightKg ?? 0) : 0), 0),
+        0,
+      ),
   );
 
 const volumeOf = (content: StoredWorkoutContent): number => volumeOfExercises(content.exercises);
+
+const secondsOfSets = (exercise: StoredWorkoutExercise): number =>
+  exercise.sets.reduce((sum, set) => sum + (set.done ? (set.durationSeconds ?? 0) : 0), 0);
+
+// Minutes of the time exercises (the seconds of every set she did), with one decimal.
+const timeMinutesOf = (content: StoredWorkoutContent): number => {
+  const seconds = content.exercises.filter((exercise) => exercise.measure === 'time').reduce((total, exercise) => total + secondsOfSets(exercise), 0);
+  return Math.round(seconds / 6) / 10;
+};
 
 const doneSets = (content: StoredWorkoutContent): StoredWorkoutSet[] => content.exercises.flatMap((exercise) => exercise.sets).filter((set) => set.done);
 
@@ -114,6 +126,7 @@ const summarizeAgainst = (
     summary: {
       setCount: doneSets(current).length,
       volumeKg: volumeOf(current),
+      timeMinutes: timeMinutesOf(current),
       previousVolumeKg: volumes.previous,
       volumeDiffKg: volumes.previous === null ? null : round2((volumes.comparable ?? 0) - volumes.previous),
       progressedCount: exercises.filter((exercise) => exercise.result === 'progressed').length,
@@ -169,6 +182,7 @@ const summarizeTraining = (sessions: readonly TrainingSession[]) => {
     exercisesProgressed: [...results.values()].filter((result) => result === 'progressed').length,
     exercisesCompared: results.size,
     volumeKg: round2(sessions.reduce((total, { summary }) => total + summary.volumeKg, 0)),
+    timeMinutes: Math.round(sessions.reduce((total, { summary }) => total + summary.timeMinutes, 0) * 10) / 10,
   };
 };
 

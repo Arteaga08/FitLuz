@@ -16,11 +16,11 @@ const merge = (sets: object[], stored: StoredWorkoutExercise[] = [], stampAt: st
     [{ ...(stored[0] ? { id: stored[0].id } : {}), exerciseId: SQUAT, sets }],
     names,
     stored,
-    { planTypes: types, stampAt },
+    { planTypes: types, measures: new Map(), stampAt },
   )[0]!.sets;
 
 const stored = (sets: StoredWorkoutSet[]): StoredWorkoutExercise[] => [
-  { id: 'e'.repeat(16), exerciseId: SQUAT, nameSnapshot: 'Sentadilla', sets },
+  { id: 'e'.repeat(16), exerciseId: SQUAT, nameSnapshot: 'Sentadilla', measure: 'reps_weight', sets },
 ];
 const aSet = (overrides: Partial<StoredWorkoutSet> = {}): StoredWorkoutSet => ({
   id: 'c'.repeat(16),
@@ -131,7 +131,7 @@ describe('publicContent', () => {
     const exercise = { ...stored([aSet({ reps: 8, secret: 'x' } as Partial<StoredWorkoutSet>)])[0]!, leaked: 'y' };
     const out = publicContent({ sessionTitle: 'Pierna A', exercises: [exercise] });
     expect(JSON.stringify(out)).not.toMatch(/secret|leaked/);
-    expect(Object.keys(out.exercises[0]!).sort()).toEqual(['exerciseId', 'id', 'nameSnapshot', 'sets']);
+    expect(Object.keys(out.exercises[0]!).sort()).toEqual(['exerciseId', 'id', 'measure', 'nameSnapshot', 'sets']);
   });
 });
 
@@ -140,7 +140,7 @@ describe('mergeSetList: the slot of each new set is up to the caller', () => {
     position < 1 ? { type: 'warmup' as SetType, extra: false } : { type: input.type ?? 'working', extra: true };
 
   it('asks the caller for the type and the extra flag of each new set', () => {
-    const sets = mergeSetList([{}, { type: 'drop' }, {}], [], slotFor, NOON);
+    const sets = mergeSetList([{}, { type: 'drop' }, {}], [], slotFor, 'reps_weight', NOON);
     expect(sets.map((set) => [set.type, set.extra])).toEqual([
       ['warmup', false],
       ['drop', true],
@@ -150,12 +150,43 @@ describe('mergeSetList: the slot of each new set is up to the caller', () => {
 
   it('keeps the type and the extra flag of a set that already exists, whatever the caller says', () => {
     const before = [aSet({ type: 'failure', extra: true })];
-    const sets = mergeSetList([{ id: before[0]!.id, type: 'drop' }], before, slotFor, NOON);
+    const sets = mergeSetList([{ id: before[0]!.id, type: 'drop' }], before, slotFor, 'reps_weight', NOON);
     expect(sets[0]).toMatchObject({ id: before[0]!.id, type: 'failure', extra: true });
   });
 
   it('stamps the tick like the patient side does', () => {
-    expect(mergeSetList([{ done: true }], [], slotFor, NOON)[0]!.doneAt).toBe(NOON);
-    expect(mergeSetList([{ done: true }], [], slotFor, null)[0]).not.toHaveProperty('doneAt');
+    expect(mergeSetList([{ done: true }], [], slotFor, 'reps_weight', NOON)[0]!.doneAt).toBe(NOON);
+    expect(mergeSetList([{ done: true }], [], slotFor, 'reps_weight', null)[0]).not.toHaveProperty('doneAt');
+  });
+});
+
+describe('mergePatientExercises: the measure decides what a set may carry', () => {
+  const time = new Map<string, 'time'>([[SQUAT, 'time']]);
+  const mergeTime = (sets: object[], stored: StoredWorkoutExercise[] = []) =>
+    mergePatientExercises([{ ...(stored[0] ? { id: stored[0].id } : {}), exerciseId: SQUAT, sets }], names, stored, {
+      planTypes,
+      measures: time,
+      stampAt: NOON,
+    })[0]!;
+
+  it('keeps the duration of a time exercise and snapshots its measure', () => {
+    const entry = mergeTime([{ durationSeconds: 45, rir: 2, done: true }]);
+    expect(entry.measure).toBe('time');
+    expect(entry.sets[0]).toMatchObject({ durationSeconds: 45, rir: 2 });
+    expect(publicContent({ sessionTitle: 'x', exercises: [entry] }).exercises[0]).toMatchObject({ measure: 'time' });
+  });
+
+  it.each([{ reps: 10 }, { weightKg: 20 }])('refuses reps or weight in a time exercise (%o)', (set) => {
+    expect(() => mergeTime([set])).toThrow(AppError);
+  });
+
+  it('refuses a duration in a reps_weight exercise', () => {
+    expect(() => merge([{ durationSeconds: 30 }])).toThrow(AppError);
+  });
+
+  it('keeps the measure the log was first saved with, whatever the plan says now', () => {
+    const before = mergeTime([{ durationSeconds: 30 }]);
+    // merge() passes no measures, so only the stored one can say it is a time exercise.
+    expect(() => merge([{ reps: 10 }], [before])).toThrow(AppError);
   });
 });

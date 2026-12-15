@@ -1,13 +1,15 @@
 'use client';
 
 import type { ExerciseProgress } from '@app/shared';
-import { BarbellIcon, NotePencilIcon, PlusIcon, QuestionIcon } from '@phosphor-icons/react/ssr';
-import { useState } from 'react';
+import { BarbellIcon, MinusIcon, NotePencilIcon, PlayIcon, PlusIcon, QuestionIcon } from '@phosphor-icons/react/ssr';
+import { Fragment, useState } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome } from '@/lib/workout/outcome';
+import { formatClock } from '@/lib/workout/restTimer';
 import { exerciseFinished, planLine, setLabels, type ExerciseDraft } from '@/lib/workout/sessionDraft';
 import { SetRow, type SetField } from './SetRow';
+import type { Stopwatch } from './useStopwatch';
 
 const text = messages.workout;
 const TONES = { progressed: 'ok', same: 'neutral', regressed: 'warn', first: 'neutral' } as const;
@@ -15,7 +17,11 @@ const TONES = { progressed: 'ok', same: 'neutral', regressed: 'warn', first: 'ne
 type ExerciseCardProps = {
   exercise: ExerciseDraft;
   progress: ExerciseProgress | undefined;
+  /** Position of the exercise in the day, to tell which set the stopwatch belongs to. */
+  index: number;
+  stopwatch: Stopwatch;
   onField: (set: number, field: SetField, value: string) => void;
+  onDuration: (set: number, seconds: number | null) => void;
   onToggleDone: (set: number) => void;
   onSetNote: (set: number, note: string) => void;
   onExerciseNote: (note: string) => void;
@@ -25,7 +31,7 @@ type ExerciseCardProps = {
   onDetail: () => void;
 };
 
-const ExerciseCard = ({ exercise, progress, onField, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, onCommit, onDetail }: ExerciseCardProps) => {
+const ExerciseCard = ({ exercise, progress, index: position, stopwatch, onField, onDuration, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, onCommit, onDetail }: ExerciseCardProps) => {
   const [rirHelp, setRirHelp] = useState(false);
   const [openNotes, setOpenNotes] = useState<ReadonlySet<number>>(new Set());
   const [exerciseNoteOpen, setExerciseNoteOpen] = useState(false);
@@ -34,6 +40,8 @@ const ExerciseCard = ({ exercise, progress, onField, onToggleDone, onSetNote, on
   const finished = exerciseFinished(exercise);
   const outcome = exerciseOutcome(progress?.result ?? null);
   const line = planLine(exercise);
+  const timed = exercise.measure === 'time';
+  const running = stopwatch.active?.exercise === position ? stopwatch.active.set : null;
 
   const toggleNote = (set: number) =>
     setOpenNotes((current) => {
@@ -58,8 +66,14 @@ const ExerciseCard = ({ exercise, progress, onField, onToggleDone, onSetNote, on
 
       <div className="mt-2 grid grid-cols-[48px_repeat(3,minmax(0,1fr))_48px] items-center justify-items-center gap-x-1.5 gap-y-2">
         <span className="text-[0.8125rem] text-muted">{text.columns.set}</span>
-        <span className="text-[0.8125rem] text-muted">{text.columns.reps}</span>
-        <span className="text-[0.8125rem] text-muted">{text.columns.weight}</span>
+        {timed ? (
+          <span className="col-span-2 text-[0.8125rem] text-muted">{text.columns.time}</span>
+        ) : (
+          <>
+            <span className="text-[0.8125rem] text-muted">{text.columns.reps}</span>
+            <span className="text-[0.8125rem] text-muted">{text.columns.weight}</span>
+          </>
+        )}
         <button
           type="button"
           aria-expanded={rirHelp}
@@ -71,18 +85,52 @@ const ExerciseCard = ({ exercise, progress, onField, onToggleDone, onSetNote, on
         </button>
         <span />
         {exercise.sets.map((set, index) => (
-          <SetRow
-            key={index}
-            set={set}
-            label={labels[index] ?? ''}
-            name={text.setName(String(index + 1))}
-            noteOpen={openNotes.has(index)}
-            onField={(field, value) => onField(index, field, value)}
-            onToggleDone={() => onToggleDone(index)}
-            onToggleNote={() => toggleNote(index)}
-            onNote={(note) => onSetNote(index, note)}
-            onCommit={onCommit}
-          />
+          <Fragment key={index}>
+            <SetRow
+              set={set}
+              liveSeconds={running === index ? stopwatch.seconds : null}
+              onDuration={(seconds) => onDuration(index, seconds)}
+              label={labels[index] ?? ''}
+              name={text.setName(String(index + 1))}
+              noteOpen={openNotes.has(index)}
+              onField={(field, value) => onField(index, field, value)}
+              onToggleDone={() => onToggleDone(index)}
+              onToggleNote={() => toggleNote(index)}
+              onNote={(note) => onSetNote(index, note)}
+              onCommit={onCommit}
+            />
+            {timed && !set.done && (
+              <div className="col-span-5 w-full">
+                {running === index ? (
+                  <div className="flex items-center gap-2 rounded-full border border-brand bg-chrome px-2 py-1.5">
+                    <button type="button" aria-label={text.stopwatch.lessAria} onClick={() => stopwatch.adjust(-1)} className="grid h-11 w-12 place-items-center rounded-control hover:bg-raised">
+                      <MinusIcon weight="bold" size={16} aria-hidden="true" />
+                      <span className="sr-only">−15 s</span>
+                    </button>
+                    <div className="flex flex-1 flex-col items-center leading-tight">
+                      <span className="text-[0.8125rem] text-muted">{text.stopwatch.running}</span>
+                      <output aria-label={text.stopwatch.aria} className="font-display text-[1.75rem] font-bold tabular-nums text-brand-strong">
+                        {formatClock(stopwatch.seconds)}
+                      </output>
+                    </div>
+                    <button type="button" aria-label={text.stopwatch.moreAria} onClick={() => stopwatch.adjust(1)} className="grid h-11 w-12 place-items-center rounded-control hover:bg-raised">
+                      <PlusIcon weight="bold" size={16} aria-hidden="true" />
+                      <span className="sr-only">+15 s</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => stopwatch.start(position, index)}
+                    className="mx-auto inline-flex h-11 items-center gap-2 rounded-control bg-brand-soft px-4 text-sm font-semibold text-brand-strong"
+                  >
+                    <PlayIcon weight="bold" size={18} aria-hidden="true" />
+                    {text.stopwatch.start}
+                  </button>
+                )}
+              </div>
+            )}
+          </Fragment>
         ))}
       </div>
 

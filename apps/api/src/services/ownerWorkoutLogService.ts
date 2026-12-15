@@ -1,4 +1,4 @@
-import type { OwnerWorkoutLogDto } from '@app/shared';
+import type { ExerciseMeasure, OwnerWorkoutLogDto } from '@app/shared';
 import { Types } from 'mongoose';
 import { APP_TIMEZONE } from '../config/tracking';
 import { WORKOUT_EDITABLE_DAYS, WORKOUT_OWNER_DEFAULT_DAYS, WORKOUT_OWNER_MAX_DAYS } from '../config/workoutLog';
@@ -162,16 +162,20 @@ const createOwnerWorkoutLogService = ({ codec, routines, exercises, now = () => 
     const names = new Map(
       [...(routine?.exercises ?? []), ...(stored?.exercises ?? [])].map((exercise) => [exercise.exerciseId, exercise.nameSnapshot]),
     );
+    const measures = new Map<string, ExerciseMeasure>();
     const added = [...new Set(input.exercises.map((exercise) => exercise.exerciseId).filter((id) => !names.has(id)))];
     if (added.length > 0) {
-      for (const [id, snapshot] of await exercises.snapshotsByIds(added)) names.set(id, snapshot.name);
+      for (const [id, snapshot] of await exercises.snapshotsByIds(added)) {
+        names.set(id, snapshot.name);
+        measures.set(id, snapshot.measure);
+      }
     }
     // A tick is stamped only when the log is saved on its own day.
     const stampAt = day === today() ? now().toISOString() : null;
     const content: StoredOwnerContent = {
       // The title it was first saved with: renaming the routine does not rewrite the past.
       sessionTitle: stored?.sessionTitle ?? (routine as NonNullable<typeof routine>).name,
-      exercises: mergeOwnerExercises(input.exercises, { routine: routine?.exercises ?? [], names, stored: stored?.exercises ?? [], stampAt }),
+      exercises: mergeOwnerExercises(input.exercises, { routine: routine?.exercises ?? [], names, measures, stored: stored?.exercises ?? [], stampAt }),
     };
     const exerciseIds = doneExerciseIds(content.exercises).map((id) => new Types.ObjectId(id));
 

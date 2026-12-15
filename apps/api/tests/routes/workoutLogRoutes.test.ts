@@ -304,9 +304,9 @@ describe('isolation between patients', () => {
 
 const PUBLIC_KEYS = {
   log: ['date', 'exercises', 'finishedAt', 'id', 'sessionDay', 'sessionTitle', 'startedAt', 'summary', 'updatedAt', 'version'],
-  exercise: ['exerciseId', 'id', 'nameSnapshot', 'sets'],
+  exercise: ['exerciseId', 'id', 'measure', 'nameSnapshot', 'sets'],
   set: ['done', 'extra', 'id', 'reps', 'type', 'weightKg'],
-  summary: ['durationMinutes', 'exercises', 'previousVolumeKg', 'progressedCount', 'setCount', 'volumeDiffKg', 'volumeKg'],
+  summary: ['durationMinutes', 'exercises', 'previousVolumeKg', 'progressedCount', 'setCount', 'timeMinutes', 'volumeDiffKg', 'volumeKg'],
   exerciseProgress: ['entryId', 'result', 'sets'],
   setProgress: ['change', 'previous', 'setId'],
 };
@@ -427,7 +427,7 @@ describe('each exercise against the last time it was done', () => {
     const codec = createWorkoutLogCodec({ cipher: createFieldCipher(ctx.env.encryptionKey, 'clinical'), logger: { error: () => undefined } });
     const _id = new Types.ObjectId();
     const sets = [{ id: 'b'.repeat(16), type: 'working' as const, extra: false, done, reps: 10, weightKg }];
-    const content = { sessionTitle: 'Otra', exercises: [{ id: 'a'.repeat(16), exerciseId, nameSnapshot: 'Ejercicio', sets }] };
+    const content = { sessionTitle: 'Otra', exercises: [{ id: 'a'.repeat(16), exerciseId, nameSnapshot: 'Ejercicio', measure: 'reps_weight' as const, sets }] };
     const day = new Date(date);
     await WorkoutLog.create({ _id, patientId, planId: new Types.ObjectId(), date: day, sessionDay: day, version: 1, data: codec.encrypt(_id.toString(), content) });
   };
@@ -464,6 +464,7 @@ describe('each exercise against the last time it was done', () => {
       id: id.repeat(16),
       exerciseId: SQUAT,
       nameSnapshot: 'Sentadilla',
+      measure: 'reps_weight' as const,
       sets: [{ id: `${id}0`.repeat(8), type: 'working' as const, extra: false, done, reps: 10, weightKg }],
     });
     const content = { sessionTitle: 'Doble', exercises: [entry('a', 90, false), entry('b', 40, true)] };
@@ -686,5 +687,41 @@ describe('deleting the patient', () => {
     for (const url of [ownerBase(patient.id), `${ownerBase(patient.id)}/${logId}`]) {
       expect((await request(ctx.app).get(url).set('Cookie', ctx.owner)).status).toBe(404);
     }
+  });
+});
+
+describe('the log of a time exercise', () => {
+  const PLANK = new Types.ObjectId().toString();
+  const plank = { ...exercise(PLANK, 'Plancha'), series: [{ type: 'working' as SetType, reps: '', load: '', durationSeconds: 45 }] };
+  const timeBody = (sets: object[]) => body({ exercises: [{ exerciseId: PLANK, sets }] });
+  const withPlank = async (ctx: Context) => {
+    const session = await enroll(ctx, { email: 'tiempo@example.com' });
+    await seedPlan(ctx, session.patient.id, [{ ...plank, measure: 'time' }, exercise(SQUAT, 'Sentadilla')] as ReturnType<typeof exercise>[]);
+    return session.access;
+  };
+
+  it('saves the duration and RER, and answers the measure of the exercise', async () => {
+    const ctx = await buildTestApp();
+    const access = await withPlank(ctx);
+    const res = await save(ctx, access, timeBody([{ durationSeconds: 50, rir: 2, done: true }]));
+    expect(res.status).toBe(200);
+    expect(res.body.data.exercises[0]).toMatchObject({ measure: 'time', sets: [{ durationSeconds: 50, rir: 2, done: true }] });
+    expect(res.body.data.summary).toMatchObject({ volumeKg: 0, timeMinutes: 0.8 });
+  });
+
+  it('refuses reps or weight in it, and a duration in a reps and weight exercise', async () => {
+    const ctx = await buildTestApp();
+    const access = await withPlank(ctx);
+    expect((await save(ctx, access, timeBody([{ reps: 10 }]))).status).toBe(400);
+    expect((await save(ctx, access, timeBody([{ weightKg: 5 }]))).status).toBe(400);
+    const lift = body({ exercises: [{ exerciseId: SQUAT, sets: [{ durationSeconds: 30 }] }] });
+    expect((await save(ctx, access, lift)).status).toBe(400);
+  });
+
+  it('refuses a duration beyond two hours or with decimals', async () => {
+    const ctx = await buildTestApp();
+    const access = await withPlank(ctx);
+    expect((await save(ctx, access, timeBody([{ durationSeconds: 7201 }]))).status).toBe(400);
+    expect((await save(ctx, access, timeBody([{ durationSeconds: 1.5 }]))).status).toBe(400);
   });
 });

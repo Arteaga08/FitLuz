@@ -1,4 +1,4 @@
-import type { SetType, WorkoutContent } from '@app/shared';
+import type { ExerciseMeasure, SetType, WorkoutContent } from '@app/shared';
 import { WORKOUT_ENTRY_ID_BYTES } from '../config/workoutLog';
 import { AppError } from '../utils/AppError';
 import { generateToken } from '../utils/tokenHash';
@@ -6,16 +6,23 @@ import type { StoredWorkoutContent, StoredWorkoutExercise, StoredWorkoutSet } fr
 
 // What a patient may send: no names, no comments of hers, and no type: the plan decides that. The id says which stored
 // set or entry it corrects; without one it is a new one.
-type PatientSetInput = { id?: string; reps?: number; weightKg?: number; rir?: number; done?: boolean; note?: string };
+type PatientSetInput = { id?: string; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done?: boolean; note?: string };
 type PatientExerciseInput = { id?: string; exerciseId: string; note?: string; sets: PatientSetInput[] };
 // The types of the sets of the plan, by exercise, and the moment to stamp on a set that is ticked now. stampAt is null
 // unless the log is being saved on its own day: a correction made later does not make up a time for a tick.
-type MergeContext = { planTypes: ReadonlyMap<string, readonly SetType[]>; stampAt: string | null };
+// measures: how each exercise of the session is measured, by exercise; one that is not there reads as reps_weight.
+type MergeContext = {
+  planTypes: ReadonlyMap<string, readonly SetType[]>;
+  measures: ReadonlyMap<string, ExerciseMeasure>;
+  stampAt: string | null;
+};
 type CommentInput = { exerciseIndex: number; setIndex: number | null; coachComment: string };
 
 const UNKNOWN_EXERCISE_MESSAGE = 'Ese ejercicio no está en la rutina de ese día.';
 const UNKNOWN_ENTRY_MESSAGE = 'No pudimos reconocer una de tus series; recarga e intenta de nuevo.';
 const COMMENTED_REMOVED_MESSAGE = 'No puedes quitar una serie o un ejercicio que tu nutrióloga ya comentó.';
+const TIME_ONLY_MESSAGE = 'En un ejercicio de tiempo se anota el tiempo, no repeticiones ni peso.';
+const REPS_ONLY_MESSAGE = 'En un ejercicio de repeticiones se anotan repeticiones y peso, no tiempo.';
 const BAD_TARGET_MESSAGE = 'Ese comentario apunta a un ejercicio o una serie que no existe.';
 
 const newEntryId = (): string => generateToken(WORKOUT_ENTRY_ID_BYTES);
@@ -50,6 +57,12 @@ const tickTime = (done: boolean, previous: StoredWorkoutSet | undefined, stampAt
   return stampAt ?? undefined;
 };
 
+// A time exercise takes a duration and RER, a reps_weight one takes reps and weight: never the other's numbers.
+const assertMeasure = (measure: ExerciseMeasure, input: PatientSetInput): void => {
+  if (measure === 'time' && (input.reps !== undefined || input.weightKg !== undefined)) throw new AppError(TIME_ONLY_MESSAGE, 400);
+  if (measure === 'reps_weight' && input.durationSeconds !== undefined) throw new AppError(REPS_ONLY_MESSAGE, 400);
+};
+
 const buildSet = (
   input: PatientSetInput,
   previous: StoredWorkoutSet | undefined,
@@ -66,6 +79,7 @@ const buildSet = (
     ...(doneAt === undefined ? {} : { doneAt }),
     ...(input.reps === undefined ? {} : { reps: input.reps }),
     ...(input.weightKg === undefined ? {} : { weightKg: input.weightKg }),
+    ...(input.durationSeconds === undefined ? {} : { durationSeconds: input.durationSeconds }),
     ...(input.rir === undefined ? {} : { rir: input.rir }),
   };
   return withText(withText(set, 'note', input.note), 'coachComment', previous?.coachComment);
@@ -79,23 +93,30 @@ const mergeSetList = <T extends PatientSetInput>(
   input: T[],
   stored: StoredWorkoutSet[],
   slotFor: SlotFor<T>,
+  measure: ExerciseMeasure,
   stampAt: string | null,
 ): StoredWorkoutSet[] => {
   const claims = createClaims(stored);
+  input.forEach((set) => assertMeasure(measure, set));
   const merged = input.map((set, position) => buildSet(set, claims.claim(set.id), slotFor(position, set), stampAt));
   if (claims.removed().some((set) => set.coachComment)) throw new AppError(COMMENTED_REMOVED_MESSAGE, 400);
   return merged;
 };
 
-const mergeSets = (input: PatientSetInput[], stored: StoredWorkoutSet[], types: readonly SetType[], stampAt: string | null): StoredWorkoutSet[] =>
-  mergeSetList(input, stored, (position) => slotOf(position, types), stampAt);
+const mergeSets = (
+  input: PatientSetInput[],
+  stored: StoredWorkoutSet[],
+  types: readonly SetType[],
+  measure: ExerciseMeasure,
+  stampAt: string | null,
+): StoredWorkoutSet[] => mergeSetList(input, stored, (position) => slotOf(position, types), measure, stampAt);
 
 // The patient's new version of the day. Every comment of hers stays on the set or entry she wrote it on.
 const mergePatientExercises = (
   input: PatientExerciseInput[],
   names: ReadonlyMap<string, string>,
   stored: StoredWorkoutExercise[],
-  { planTypes, stampAt }: MergeContext,
+  { planTypes, measures, stampAt }: MergeContext,
 ): StoredWorkoutExercise[] => {
   const claims = createClaims(stored);
   const merged = input.map((exercise) => {
@@ -103,11 +124,14 @@ const mergePatientExercises = (
     if (nameSnapshot === undefined) throw new AppError(UNKNOWN_EXERCISE_MESSAGE, 400);
     const previous = claims.claim(exercise.id);
     if (previous && previous.exerciseId !== exercise.exerciseId) throw new AppError(UNKNOWN_ENTRY_MESSAGE, 400);
+    // What the log was first saved with wins over the plan of today.
+    const measure = previous?.measure ?? measures.get(exercise.exerciseId) ?? 'reps_weight';
     const base = {
       id: previous?.id ?? newEntryId(),
       exerciseId: exercise.exerciseId,
       nameSnapshot,
-      sets: mergeSets(exercise.sets, previous?.sets ?? [], planTypes.get(exercise.exerciseId) ?? [], stampAt),
+      measure,
+      sets: mergeSets(exercise.sets, previous?.sets ?? [], planTypes.get(exercise.exerciseId) ?? [], measure, stampAt),
     };
     return withText(withText(base, 'note', exercise.note), 'coachComment', previous?.coachComment);
   });
@@ -139,6 +163,7 @@ const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
     id: exercise.id,
     exerciseId: exercise.exerciseId,
     nameSnapshot: exercise.nameSnapshot,
+    measure: exercise.measure,
     sets: exercise.sets.map((set) => ({
       id: set.id,
       type: set.type,
@@ -146,6 +171,7 @@ const publicContent = (content: StoredWorkoutContent): WorkoutContent => ({
       done: set.done,
       ...optional('reps', set.reps),
       ...optional('weightKg', set.weightKg),
+      ...optional('durationSeconds', set.durationSeconds),
       ...optional('rir', set.rir),
       ...optional('note', set.note),
       ...optional('coachComment', set.coachComment),

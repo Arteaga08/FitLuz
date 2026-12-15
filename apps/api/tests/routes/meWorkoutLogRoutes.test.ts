@@ -595,8 +595,8 @@ describe('what leaves /me, field by field', () => {
         'updatedAt',
         'version',
       ]);
-      expect(Object.keys(log.exercises[0]).sort()).toEqual(['exerciseId', 'extra', 'id', 'nameSnapshot', 'note', 'sets']);
-      expect(Object.keys(log.exercises[1]).sort()).toEqual(['exerciseId', 'extra', 'id', 'nameSnapshot', 'sets']);
+      expect(Object.keys(log.exercises[0]).sort()).toEqual(['exerciseId', 'extra', 'id', 'measure', 'nameSnapshot', 'note', 'sets']);
+      expect(Object.keys(log.exercises[1]).sort()).toEqual(['exerciseId', 'extra', 'id', 'measure', 'nameSnapshot', 'sets']);
       expect(Object.keys(log.exercises[0].sets[0]).sort()).toEqual(['done', 'extra', 'id', 'note', 'reps', 'rir', 'type', 'weightKg']);
       expect(Object.keys(log.summary).sort()).toEqual([
         'durationMinutes',
@@ -604,6 +604,7 @@ describe('what leaves /me, field by field', () => {
         'previousVolumeKg',
         'progressedCount',
         'setCount',
+        'timeMinutes',
         'volumeDiffKg',
         'volumeKg',
       ]);

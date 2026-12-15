@@ -1,4 +1,4 @@
-import type { SetType } from '@app/shared';
+import type { ExerciseMeasure, SetType } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import {
   compareSet,
@@ -24,12 +24,13 @@ const aSet = (overrides: Partial<StoredWorkoutSet> = {}): StoredWorkoutSet => ({
   done: true,
   ...overrides,
 });
-const log = (exercises: { exerciseId?: string; sets: StoredWorkoutSet[] }[]): StoredWorkoutContent => ({
+const log = (exercises: { exerciseId?: string; measure?: ExerciseMeasure; sets: StoredWorkoutSet[] }[]): StoredWorkoutContent => ({
   sessionTitle: 'Pierna A',
   exercises: exercises.map((exercise) => ({
     id: nextId(),
     exerciseId: exercise.exerciseId ?? SQUAT,
     nameSnapshot: 'Sentadilla',
+    measure: exercise.measure ?? 'reps_weight',
     sets: exercise.sets,
   })),
 });
@@ -289,11 +290,12 @@ describe('summarizeOwnerWorkout: each exercise against the last time she did tha
     id: nextId(),
     exerciseId,
     nameSnapshot: 'Ejercicio',
+    measure: 'reps_weight' as const,
     extra,
     sets,
   });
   const session = (...exercises: ReturnType<typeof entry>[]): StoredOwnerContent => ({ sessionTitle: 'Empuje', exercises });
-  const before = (exerciseId: string, ...sets: StoredWorkoutSet[]): StoredWorkoutExercise => ({ id: nextId(), exerciseId, nameSnapshot: 'Ejercicio', sets });
+  const before = (exerciseId: string, ...sets: StoredWorkoutSet[]): StoredWorkoutExercise => ({ id: nextId(), exerciseId, nameSnapshot: 'Ejercicio', measure: 'reps_weight', sets });
 
   it('compares each exercise with its own previous entry, which can come from different logs', () => {
     const today = session(entry(SQUAT, [aSet({ weightKg: 50, reps: 8 })]), entry(PRESS, [aSet({ weightKg: 30, reps: 8 })]));
@@ -397,6 +399,7 @@ describe('summarizeTraining', () => {
     summary: summarize(content, previous).summary,
   });
   const lift = (exerciseId: string, weightKg: number) => log([{ exerciseId, sets: [aSet({ weightKg, reps: 10 })] }]);
+  const plank = (...sets: StoredWorkoutSet[]) => log([{ measure: 'time', sets }]);
   const inARow = (...logs: StoredWorkoutContent[]) => logs.map((content, index) => session(content, logs[index - 1] ?? null));
 
   it('counts each exercise once, by the result of its last comparison', () => {
@@ -407,6 +410,7 @@ describe('summarizeTraining', () => {
       exercisesProgressed: 1,
       exercisesCompared: 2,
       volumeKg: 2350,
+      timeMinutes: 0,
     });
   });
 
@@ -421,12 +425,36 @@ describe('summarizeTraining', () => {
 
   it('does not count a log with no set done as a workout', () => {
     const empty = squat(aSet({ done: false, weightKg: 40, reps: 10 }));
-    expect(summarizeTraining([session(empty)])).toEqual({ workouts: 0, exercisesProgressed: 0, exercisesCompared: 0, volumeKg: 0 });
+    expect(summarizeTraining([session(empty)])).toEqual({ workouts: 0, exercisesProgressed: 0, exercisesCompared: 0, volumeKg: 0, timeMinutes: 0 });
   });
 
   it('adds the weight of every type of set, without float noise', () => {
     const types: SetType[] = ['warmup', 'working', 'drop'];
     const content = squat(...types.map((type) => aSet({ type, weightKg: 0.1, reps: 1 })));
     expect(summarizeTraining([session(content), session(content)]).volumeKg).toBe(0.6);
+  });
+
+  it('adds the minutes of every workout in "Mi resumen"', () => {
+    const one = plank(aSet({ durationSeconds: 120 }));
+    const total = summarizeTraining([session(one), session(one)]);
+    expect(total).toMatchObject({ timeMinutes: 4, volumeKg: 0, workouts: 2 });
+  });
+});
+
+describe('time exercises', () => {
+  const plank = (...sets: StoredWorkoutSet[]) => log([{ measure: 'time', sets }]);
+
+  it('adds no volume and sums its minutes apart, only of the sets she did', () => {
+    const content = log([
+      { sets: [aSet({ reps: 10, weightKg: 40 })] },
+      { exerciseId: 'p'.repeat(24), measure: 'time', sets: [aSet({ durationSeconds: 90 }), aSet({ durationSeconds: 45 }), aSet({ done: false, durationSeconds: 600 })] },
+    ]);
+    const { summary } = summarize(content, null);
+    expect(summary).toMatchObject({ volumeKg: 400, timeMinutes: 2.3, setCount: 3 });
+  });
+
+  it('compares a time set by its duration, then the RER', () => {
+    const { summary } = summarize(plank(aSet({ durationSeconds: 60, rir: 2 })), plank(aSet({ durationSeconds: 45, rir: 2 })));
+    expect(summary.exercises[0]).toMatchObject({ result: 'progressed', sets: [{ change: 'up', previous: { durationSeconds: 45, rir: 2 } }] });
   });
 });

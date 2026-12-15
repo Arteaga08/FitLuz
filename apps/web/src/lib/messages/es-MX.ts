@@ -921,7 +921,7 @@ const messages = {
     noPlan: { title: 'Aún no tienes rutina', text: 'En cuanto tu nutrióloga la active, la verás aquí.' },
   },
   workout: {
-    columns: { set: 'Serie', reps: 'Reps', weight: 'kg', rir: 'RER' },
+    columns: { set: 'Serie', reps: 'Reps', weight: 'kg', time: 'Tiempo', rir: 'RER' },
     setLabels: { warmup: 'Aprox.', drop: 'Drop', failure: 'Fallo' },
     rirHelp: 'RER: repeticiones que te quedaban al terminar la serie, de 0 a 5.',
     addSet: 'Agregar serie',
@@ -932,6 +932,7 @@ const messages = {
     setName: (label: string) => `serie ${label}`,
     repsAria: (name: string) => `Repeticiones, ${name}`,
     weightAria: (name: string) => `Peso en kg, ${name}`,
+    timeAria: (name: string) => `Tiempo, ${name}`,
     rirAria: (name: string) => `RER, ${name}`,
     noteAria: (name: string) => `Nota de la ${name}`,
     saveSet: (name: string) => `Guardar ${name}`,
@@ -950,6 +951,13 @@ const messages = {
       lessAria: 'Quitar 15 segundos',
       moreAria: 'Sumar 15 segundos',
       aria: 'Descanso',
+    },
+    stopwatch: {
+      start: 'Cronómetro',
+      running: 'Cronómetro: termina con ✓',
+      lessAria: 'Quitar 15 segundos al cronómetro',
+      moreAria: 'Sumar 15 segundos al cronómetro',
+      aria: 'Cronómetro',
     },
     outcome: {
       progressed: { chip: 'Progresaste', headline: '¡Felicidades, progresaste en este ejercicio!' },
@@ -970,8 +978,8 @@ const messages = {
       finish: 'Finalizar entrenamiento',
       missing: (count: number) =>
         count === 1
-          ? 'Te falta 1 serie: marca ✓ y anota repeticiones, peso y RER.'
-          : `Te faltan ${count} series: marca ✓ y anota repeticiones, peso y RER.`,
+          ? 'Te falta 1 serie: marca ✓ y anota sus números y el RER.'
+          : `Te faltan ${count} series: marca ✓ y anota sus números y el RER.`,
       title: 'Entrenamiento terminado',
       close: 'Cerrar',
       started: 'Empezó',
@@ -979,6 +987,7 @@ const messages = {
       duration: 'Duración',
       sets: 'Series',
       volume: 'Peso total movido',
+      time: 'Tiempo de ejercicios',
       versus: 'Contra tu vez anterior',
       progressed: 'Ejercicios con progreso',
       minutes: 'min',

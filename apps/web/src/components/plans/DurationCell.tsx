@@ -9,13 +9,18 @@ type DurationCellProps = {
   label: string;
   seconds: number | null;
   onChange: (seconds: number | null) => void;
+  /** The value is only a suggestion (the target of the plan): dashed and muted until it is typed. */
+  suggested?: boolean;
+  /** Fields of the workout are taller and bolder than those of the editor. */
+  large?: boolean;
+  onBlur?: () => void;
 };
 
 const text = messages.routineEditor;
 const UNITS: DurationUnit[] = ['seg', 'min'];
 
 // The time target of one set: a number and its unit, seconds or minutes. It is stored in seconds.
-const DurationCell = ({ label, seconds, onChange }: DurationCellProps) => {
+const DurationCell = ({ label, seconds, onChange, suggested = false, large = false, onBlur }: DurationCellProps) => {
   const [typed, setTyped] = useState<string | null>(null);
   const [chosen, setChosen] = useState<DurationUnit | null>(null);
   const unit = chosen ?? unitOf(seconds);
@@ -36,10 +41,15 @@ const DurationCell = ({ label, seconds, onChange }: DurationCellProps) => {
         autoComplete="off"
         value={amount}
         onChange={(event) => change(event.target.value, unit)}
-        onBlur={() => setTyped(null)}
-        className={`${fieldBox} h-11 min-w-0 flex-1 !px-2 text-center`}
+        onBlur={() => {
+          setTyped(null);
+          onBlur?.();
+        }}
+        className={`${fieldBox} min-w-0 flex-1 !px-2 text-center ${large ? 'h-[52px] text-xl tabular-nums' : 'h-11'} ${
+          suggested ? 'border-dashed font-normal text-muted' : large ? 'font-bold' : ''
+        }`}
       />
-      <div role="group" aria-label={text.durationUnit} className="flex h-11 shrink-0 overflow-hidden rounded-control border border-border">
+      <div role="group" aria-label={text.durationUnit} className={`${large ? 'h-[52px]' : 'h-11'} flex shrink-0 overflow-hidden rounded-control border border-border`}>
         {UNITS.map((option) => (
           <button
             key={option}
