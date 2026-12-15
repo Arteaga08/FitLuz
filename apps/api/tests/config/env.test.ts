@@ -16,6 +16,13 @@ const validSource = (overrides: Record<string, string | undefined> = {}): NodeJS
   ...overrides,
 });
 
+const R2_ENV = {
+  R2_ACCOUNT_ID: 'a'.repeat(32),
+  R2_ACCESS_KEY_ID: 'access-key-id-value',
+  R2_SECRET_ACCESS_KEY: 'r2-secret-that-must-not-leak',
+  R2_BUCKET: 'fitluz-videos',
+};
+
 const CLOUDINARY = {
   CLOUDINARY_CLOUD_NAME: 'demo-cloud',
   CLOUDINARY_API_KEY: '123456789012345',
@@ -68,7 +75,7 @@ describe('loadEnv', () => {
   });
 
   it('requires an https CLIENT_URL in production', () => {
-    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV };
     expect(() => loadEnv(validSource(production))).toThrow(/CLIENT_URL must use https/);
     expect(() => loadEnv(validSource({ ...production, CLIENT_URL: 'https://app.example.com' }))).not.toThrow();
   });
@@ -78,7 +85,7 @@ describe('loadEnv', () => {
     expect(dev.cookieSecure).toBe(false);
     expect(dev.rateLimitEnabled).toBe(false);
 
-    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY }));
+    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV }));
     expect(prod.cookieSecure).toBe(true);
     expect(prod.rateLimitEnabled).toBe(true);
 
@@ -132,7 +139,7 @@ describe('loadEnv', () => {
       expect(() => loadEnv(validSource(production))).toThrow(
         /CLOUDINARY_CLOUD_NAME is required[\s\S]*CLOUDINARY_API_KEY is required[\s\S]*CLOUDINARY_API_SECRET is required/,
       );
-      expect(loadEnv(validSource({ ...production, ...CLOUDINARY })).storage).not.toBeNull();
+      expect(loadEnv(validSource({ ...production, ...CLOUDINARY, ...R2_ENV })).storage).not.toBeNull();
     });
   });
 });
@@ -195,7 +202,7 @@ describe('loadEnv telegram', () => {
 });
 
 describe('loadEnv hardening', () => {
-  const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
+  const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV };
 
   it('accepts a complete production configuration', () => {
     expect(loadEnv(validSource(production))).toMatchObject({ cookieSecure: true, rateLimitEnabled: true, trustProxyHops: 1 });
@@ -220,5 +227,56 @@ describe('loadEnv hardening', () => {
 
   it('refuses a secret made of a few repeated characters', () => {
     expect(() => loadEnv(validSource({ JWT_SECRET: 'abc'.repeat(16) }))).toThrow(/JWT_SECRET is too repetitive/);
+  });
+});
+
+const R2 = R2_ENV;
+
+describe('loadEnv video storage (R2)', () => {
+  it('is null when none is set outside production', () => {
+    expect(loadEnv(validSource()).videoStorage).toBeNull();
+  });
+
+  it('returns a frozen object when the four variables are set', () => {
+    const env = loadEnv(validSource(R2));
+    expect(env.videoStorage).toEqual({
+      accountId: R2.R2_ACCOUNT_ID,
+      accessKeyId: R2.R2_ACCESS_KEY_ID,
+      secretAccessKey: R2.R2_SECRET_ACCESS_KEY,
+      bucket: R2.R2_BUCKET,
+    });
+    expect(Object.isFrozen(env.videoStorage)).toBe(true);
+  });
+
+  it.each(Object.keys(R2))('requires the four together: %s missing', (name) => {
+    expect(() => loadEnv(validSource({ ...R2, [name]: undefined }))).toThrow(new RegExp(`${name} is required`));
+  });
+
+  it('requires all four in production', () => {
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
+    expect(() => loadEnv(validSource(production))).toThrow(
+      /R2_ACCOUNT_ID is required[\s\S]*R2_ACCESS_KEY_ID is required[\s\S]*R2_SECRET_ACCESS_KEY is required[\s\S]*R2_BUCKET is required/,
+    );
+    expect(loadEnv(validSource({ ...production, ...R2 })).videoStorage).not.toBeNull();
+  });
+
+  it.each(['short', 'g'.repeat(32), 'a'.repeat(33)])('rejects the account id %s', (accountId) => {
+    expect(() => loadEnv(validSource({ ...R2, R2_ACCOUNT_ID: accountId }))).toThrow(/R2_ACCOUNT_ID/);
+  });
+
+  it.each(['ab', 'Mayusculas', 'con_guion_bajo', '-empieza', 'termina-', 'a'.repeat(64)])('rejects the bucket %s', (bucket) => {
+    expect(() => loadEnv(validSource({ ...R2, R2_BUCKET: bucket }))).toThrow(/R2_BUCKET/);
+  });
+
+  it('never echoes a value in the error', () => {
+    let message = '';
+    try {
+      loadEnv(validSource({ ...R2, R2_BUCKET: 'Bad Bucket', R2_ACCESS_KEY_ID: undefined }));
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('R2_BUCKET');
+    expect(message).not.toContain('Bad Bucket');
+    expect(message).not.toContain(R2.R2_SECRET_ACCESS_KEY);
   });
 });

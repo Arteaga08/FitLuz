@@ -21,6 +21,7 @@
   "dependencies": {
     "@app/shared": "workspace:*",
     "@react-pdf/renderer": "4.9.2",
+    "aws4fetch": "1.0.20",
     "bcryptjs": "^3.0.3",
     "cloudinary": "2.11.0",
     "cookie-parser": "^1.4.7",
