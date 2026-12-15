@@ -18,6 +18,7 @@ const summary = {
 };
 
 const logOf = (version: number, extra: Partial<WorkoutLogDto> = {}): WorkoutLogDto => ({
+  videos: [],
   id: 'l1',
   date: '2026-12-07',
   sessionDay: '2026-12-07',

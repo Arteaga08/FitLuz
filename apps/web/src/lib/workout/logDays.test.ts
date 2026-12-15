@@ -4,6 +4,7 @@ import { groupByDay, logsOn, sessionTimes, setsLine } from './logDays';
 
 const summary = { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
 const log = (id: string, date: string, extra: Partial<WorkoutLogDto> = {}): WorkoutLogDto => ({
+  videos: [],
   id,
   date,
   sessionDay: date,

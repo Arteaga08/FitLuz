@@ -438,6 +438,8 @@ type WorkoutLogDto = WorkoutContent & {
   startedAt: string | null;
   finishedAt: string | null;
   summary: WorkoutSummary;
+  // The videos of its exercises that are ready or already gone, never an upload in progress. No urls.
+  videos: WorkoutVideoDto[];
 };
 
 // A video of one exercise of a log. Dates are ISO instants, null until the upload is confirmed. Never the object key

@@ -40,6 +40,9 @@ import { createPlanService } from '../services/planService';
 import type { PlanService } from '../services/planService';
 import { createWorkoutLogCodec } from '../services/workoutLogCodec';
 import { createWorkoutLogService } from '../services/workoutLogService';
+import { createWorkoutVideoReader } from '../services/workoutVideoReader';
+import { createWorkoutVideoService } from '../services/workoutVideoService';
+import type { VideoStorage } from '../integrations/videoStorage/videoStoragePort';
 import { createWorkoutSessionLookup } from '../services/workoutSessionLookup';
 import { createPortalAccessClosure } from '../services/portalAccessClosure';
 import type { PortalAccessClosure } from '../services/portalAccessClosure';
@@ -288,16 +291,23 @@ const createNotebookServices = ({ env, logger, audit, content, exercises }: Note
 
 type WorkoutServicesDeps = {
   env: Pick<Env, 'encryptionKey'>;
-  logger: Pick<Logger, 'error'>;
+  logger: Pick<Logger, 'error' | 'warn'>;
+  videoStorage: VideoStorage;
   audit: AuditService;
   plans: Pick<PlanService, 'resolveWeek'>;
 };
 
 // The workout log has its own cipher instance over the 'clinical' key. It joins the patient delete cascades.
-const createWorkoutServices = ({ env, logger, audit, plans }: WorkoutServicesDeps) => {
+const createWorkoutServices = ({ env, logger, audit, plans, videoStorage }: WorkoutServicesDeps) => {
   const codec = createWorkoutLogCodec({ cipher: createFieldCipher(env.encryptionKey, 'clinical'), logger });
-  const workoutLogService = createWorkoutLogService({ codec, audit, sessions: createWorkoutSessionLookup({ plans }) });
-  return { workoutLogService };
+  const workoutLogService = createWorkoutLogService({
+    codec,
+    audit,
+    sessions: createWorkoutSessionLookup({ plans }),
+    videos: createWorkoutVideoReader(),
+  });
+  const workoutVideoService = createWorkoutVideoService({ storage: videoStorage, codec, audit, logger });
+  return { workoutLogService, workoutVideoService };
 };
 
 type PortalServicesDeps = {

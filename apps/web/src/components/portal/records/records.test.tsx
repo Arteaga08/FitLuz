@@ -28,6 +28,7 @@ const weeks: Record<string, PortalWeekDto> = {
 const emptySummary = { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
 // Times are UTC; the practice is six hours behind.
 const log = (id: string, date: string, title: string, extra: Partial<WorkoutLogDto> = {}): WorkoutLogDto => ({
+  videos: [],
   id,
   date,
   sessionDay: date,

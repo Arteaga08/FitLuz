@@ -19,6 +19,10 @@ import { PDF_RATE_LIMIT } from '../config/pdf';
 import { EXPORT_RATE_LIMIT } from '../config/tracking';
 import { createPdfController } from '../controllers/pdfController';
 import { createStorage } from '../integrations/storage/createStorage';
+import { createVideoStorage } from '../integrations/videoStorage/createVideoStorage';
+import { FAKE_BUCKET_PATH } from '../integrations/videoStorage/stubVideoStorage';
+import type { StubVideoStorage } from '../integrations/videoStorage/stubVideoStorage';
+import type { VideoStorage } from '../integrations/videoStorage/videoStoragePort';
 import { createProtect } from '../middlewares/authGuards';
 import { createRateLimiter } from '../middlewares/rateLimit';
 import {
@@ -31,6 +35,7 @@ import { createAuthRouter } from './authRoutes';
 import { createCalendarEventRouter } from './calendarEventRoutes';
 import { createCalendarLabelRouter } from './calendarLabelRoutes';
 import { createChargeRouter } from './chargeRoutes';
+import { createFakeVideoBucketRouter } from './fakeVideoBucketRoutes';
 import { createExerciseRouter } from './exerciseRoutes';
 import { createFoodRouter } from './foodRoutes';
 import { createLibraryTermRouter } from './libraryTermRoutes';
@@ -51,16 +56,21 @@ import { createTagRouter } from './tagRoutes';
 import { createTelegramRouter } from './telegramRoutes';
 import { createTemplateRouter } from './templateRoutes';
 import { createWorkoutLogRouter } from './workoutLogRoutes';
+import { createWorkoutVideoRouter } from './workoutVideoRoutes';
 import { createPortalSummaryService } from '../services/portalSummaryService';
 
 type ApiRouterDeps = {
   env: Env;
   logger: Logger;
+  // Tests hand in a stub they can read; otherwise it is built from the environment.
+  videoStorage?: VideoStorage | StubVideoStorage;
 };
+
+const isStubVideoStorage = (storage: VideoStorage | StubVideoStorage): storage is StubVideoStorage => 'bucket' in storage;
 
 // Mount point for the business routers. Everything mounted here sits behind the full security chain.
 // Each private router starts with `protect`; /public is the only mount without a session.
-const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
+const createApiRouter = ({ env, logger, videoStorage = createVideoStorage({ env, logger }) }: ApiRouterDeps): Router => {
   const { authService, audit } = createAuthServices({ env, logger });
   // Tracking, library, plans and the calendar go before the patients: deleting a patient purges their measurements,
   // plans and calendar events.
@@ -72,7 +82,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
   const { portalInvitationService, portalAuthService, portalRoutineService, portalPlanService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
   const { ownerRoutineService, ownerWorkoutLogService } = createNotebookServices({ env, logger, audit, content: planContent, exercises: exerciseService });
   const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
-  const { workoutLogService } = createWorkoutServices({ env, logger, audit, plans: planService });
+  const { workoutLogService, workoutVideoService } = createWorkoutServices({ env, logger, audit, plans: planService, videoStorage });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
@@ -130,9 +140,14 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
       planPdfService,
       portalSummaryService: createPortalSummaryService({ measurements: measurementService, workouts: workoutLogService }),
       workoutLogService,
+      workoutVideoService,
       env,
     }),
   );
+  // The fake bucket takes the PUTs of the stub storage. With real credentials, or in production, the route does not exist.
+  if (isStubVideoStorage(videoStorage) && !env.videoStorage && env.nodeEnv !== 'production') {
+    router.use(FAKE_BUCKET_PATH, createFakeVideoBucketRouter({ storage: videoStorage }));
+  }
   router.use('/me', createMeRouter({ ownerRoutineService, ownerWorkoutLogService, protect }));
   router.use('/settings', createSettingsRouter({ settingsService, settingsLogoService, protect, uploadLimiter }));
   router.use(
@@ -161,6 +176,7 @@ const createApiRouter = ({ env, logger }: ApiRouterDeps): Router => {
     createMeasurementRouter({ measurementService, trackingReportService, pdfController, protect, exportLimiter, pdfLimiter }),
   );
   router.use('/patients/:id/workout-logs', createWorkoutLogRouter({ workoutLogService, protect }));
+  router.use('/patients/:id/workout-videos', createWorkoutVideoRouter({ workoutVideoService, protect }));
   router.use('/patients/:id/portal-access', createPatientPortalRouter({ portalInvitationService, protect }));
   // Same reason: /patients/:id/plans must not be swallowed by the patient router.
   router.use('/patients/:id/plans', createPatientPlanRouter({ planService, planLifecycle, protect }));

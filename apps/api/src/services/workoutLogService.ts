@@ -23,10 +23,12 @@ import { createWorkoutHistory } from './workoutHistory';
 import type { OpenedLog } from './workoutHistory';
 import { summarizeTraining } from './workoutProgress';
 import type { WorkoutSessionLookup } from './workoutSessionLookup';
+import type { WorkoutVideoReader } from './workoutVideoReader';
 
 type WorkoutLogServiceDeps = {
   codec: WorkoutLogCodec;
   sessions: WorkoutSessionLookup;
+  videos: Pick<WorkoutVideoReader, 'listForLogs' | 'entryIdsWithVideo'>;
   audit: Pick<AuditService, 'record'>;
   now?: () => Date;
 };
@@ -52,9 +54,10 @@ const BAD_DAY_MESSAGE = 'Esa fecha no es válida.';
 const NOT_EDITABLE_MESSAGE = 'Solo puedes registrar o corregir los últimos 7 días.';
 const NOT_VISIBLE_MESSAGE = 'Solo puedes ver los últimos 30 días.';
 const NO_SESSION_MESSAGE = 'Ese día no tiene una rutina para registrar.';
+const VIDEO_REMOVED_MESSAGE = 'No puedes quitar un ejercicio que tiene video. Bórralo primero.';
 const BAD_RANGE_MESSAGE = 'Revisa las fechas: el rango es de máximo 92 días.';
 
-const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date() }: WorkoutLogServiceDeps) => {
+const createWorkoutLogService = ({ codec, sessions, videos, audit, now = () => new Date() }: WorkoutLogServiceDeps) => {
   const today = (): string => todayInZone(now(), APP_TIMEZONE);
   // First day of a window of n calendar days that ends today.
   const firstOfLast = (days: number): string => addCalendarDays(today(), 1 - days);
@@ -70,8 +73,9 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
   const history = createWorkoutHistory({ codec });
 
   // Oldest first, as given. Progress and totals are not stored: they are worked out on every read.
-  const buildDtos = async (patientId: string, logs: readonly OpenedLog<StoredLog>[]): Promise<WorkoutLogDto[]> =>
-    (await history.summarize(patientId, logs)).map(({ doc, content, startedAt, finishedAt, summary }) => ({
+  const buildDtos = async (patientId: string, logs: readonly OpenedLog<StoredLog>[]): Promise<WorkoutLogDto[]> => {
+    const videosByLog = await videos.listForLogs(patientId, logs.map(({ doc }) => doc._id.toString()));
+    return (await history.summarize(patientId, logs)).map(({ doc, content, startedAt, finishedAt, summary }) => ({
       id: doc._id.toString(),
       date: formatCalendarDay(doc.date),
       sessionDay: formatCalendarDay(doc.sessionDay),
@@ -81,7 +85,9 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       startedAt,
       finishedAt,
       summary,
+      videos: videosByLog.get(doc._id.toString()) ?? [],
     }));
+  };
 
   const toDto = async (patientId: string, doc: StoredLog): Promise<WorkoutLogDto> =>
     (await buildDtos(patientId, [{ doc, content: decryptDoc(doc) }]))[0] as WorkoutLogDto;
@@ -128,6 +134,20 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
     return findRange(patientId, from && from > first ? from : first, to && to < today() ? to : today());
   };
 
+  // An exercise with a video stays: the patient deletes the video first.
+  const assertNoVideoRemoved = async (
+    patientId: string,
+    logId: string,
+    before: readonly { id: string }[],
+    after: readonly { id: string }[],
+  ): Promise<void> => {
+    const kept = new Set(after.map((exercise) => exercise.id));
+    const removed = before.filter((exercise) => !kept.has(exercise.id));
+    if (removed.length === 0) return;
+    const withVideo = await videos.entryIdsWithVideo(patientId, logId);
+    if (removed.some((exercise) => withVideo.has(exercise.id))) throw new AppError(VIDEO_REMOVED_MESSAGE, 400);
+  };
+
   const saveByPatient = async (patientId: string, day: string, sessionDay: string, input: SaveInput): Promise<WorkoutLogDto> => {
     const date = parseDay(day);
     if (day < firstOfLast(WORKOUT_EDITABLE_DAYS) || day > today()) throw new AppError(NOT_EDITABLE_MESSAGE, 400);
@@ -162,6 +182,7 @@ const createWorkoutLogService = ({ codec, sessions, audit, now = () => new Date(
       sessionTitle: origin.title,
       exercises: mergePatientExercises(input.exercises, names, stored?.exercises ?? [], { planTypes, measures, stampAt }),
     };
+    if (existing && stored) await assertNoVideoRemoved(patientId, existing._id.toString(), stored.exercises, content.exercises);
     const changes = { planId: origin.planId, sessionDay: sessionDate };
 
     if (existing) {
