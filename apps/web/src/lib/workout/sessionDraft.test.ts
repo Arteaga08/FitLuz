@@ -40,6 +40,7 @@ const session: RoutineSession = {
 };
 
 const log = (overrides: Partial<WorkoutLogDto> = {}): WorkoutLogDto => ({
+  videos: [],
   id: 'log1',
   date: '2026-12-08',
   sessionDay: '2026-12-08',

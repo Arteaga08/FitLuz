@@ -312,7 +312,7 @@ describe('isolation between patients', () => {
 });
 
 const PUBLIC_KEYS = {
-  log: ['date', 'exercises', 'finishedAt', 'id', 'sessionDay', 'sessionTitle', 'startedAt', 'summary', 'updatedAt', 'version'],
+  log: ['date', 'exercises', 'finishedAt', 'id', 'sessionDay', 'sessionTitle', 'startedAt', 'summary', 'updatedAt', 'version', 'videos'],
   exercise: ['exerciseId', 'id', 'measure', 'nameSnapshot', 'sets'],
   set: ['done', 'extra', 'id', 'reps', 'type', 'weightKg'],
   summary: ['durationMinutes', 'exercises', 'previousVolumeKg', 'progressedCount', 'setCount', 'timeMinutes', 'volumeDiffKg', 'volumeKg'],

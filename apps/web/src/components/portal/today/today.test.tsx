@@ -43,6 +43,7 @@ const emptySummary = { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeK
 // The server numbers sets and entries; this stands in for it.
 type SaveBody = { version: number; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number; durationSeconds?: number }[] }[] };
 const saved = (body: SaveBody, sessionDay = '2026-12-08'): WorkoutLogDto => ({
+  videos: [],
   id: `log-${sessionDay}`,
   date: '2026-12-08',
   sessionDay,
