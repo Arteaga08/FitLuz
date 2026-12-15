@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import { WeekPage } from '@/components/portal/records/WeekPage';
 import { patientSections } from '@/components/shell/sections';
-import { SectionPage } from '@/components/shell/SectionPage';
 
 const metadata: Metadata = { title: patientSections.week.title };
 
-const WeekPage = () => <SectionPage section={patientSections.week} />;
+const Records = () => <WeekPage />;
 
 export { metadata };
-export default WeekPage;
+export default Records;

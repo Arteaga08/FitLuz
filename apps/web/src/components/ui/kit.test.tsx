@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { CalendarPanel } from './CalendarPanel';
 import { Checkbox } from './Checkbox';
 import { DatePicker } from './DatePicker';
 import { Dialog } from './Dialog';
@@ -130,6 +131,17 @@ describe('own calendar', () => {
     await user.click(screen.getByRole('button', { name: /fecha de nacimiento/i }));
 
     expect(screen.getByRole('button', { name: '10 de diciembre de 2026' })).toBeDisabled();
+  });
+});
+
+describe('calendar marks', () => {
+  it('tells a screen reader which days have a record, and leaves the others as they were', () => {
+    render(
+      <CalendarPanel value="" initial="2026-12-08" min="2026-11-01" max="2026-12-31" startWithYear={false} onPick={() => {}} marked={(iso) => iso === '2026-12-05'} />,
+    );
+
+    expect(screen.getByRole('button', { name: '5 de diciembre de 2026, con entrenamiento' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '6 de diciembre de 2026' })).toBeInTheDocument();
   });
 });
 

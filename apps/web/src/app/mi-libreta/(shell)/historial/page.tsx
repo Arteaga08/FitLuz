@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import { HistoryPage } from '@/components/portal/records/HistoryPage';
 import { patientSections } from '@/components/shell/sections';
-import { SectionPage } from '@/components/shell/SectionPage';
 
 const metadata: Metadata = { title: patientSections.history.title };
 
-const HistoryPage = () => <SectionPage section={patientSections.history} />;
+const Records = () => <HistoryPage />;
 
 export { metadata };
-export default HistoryPage;
+export default Records;
