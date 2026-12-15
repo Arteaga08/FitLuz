@@ -2,6 +2,7 @@ import type { WorkoutExercise, WorkoutLogDto, WorkoutSet } from '@app/shared';
 import { formatTime } from '@/lib/dates/format';
 import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
+import { formatWeight, type WeightUnit } from './weightUnit';
 
 const text = messages.records;
 
@@ -38,17 +39,17 @@ const sessionTimes = (log: Pick<WorkoutLogDto, 'startedAt' | 'finishedAt' | 'sum
   return durationMinutes === null ? range : `${range} · ${minutesLabel(durationMinutes)}`;
 };
 
-const setText = (set: Pick<WorkoutSet, 'reps' | 'weightKg' | 'durationSeconds'>, measure: WorkoutExercise['measure']): string => {
+const setText = (set: Pick<WorkoutSet, 'reps' | 'weightKg' | 'durationSeconds'>, measure: WorkoutExercise['measure'], unit: WeightUnit): string => {
   if (measure === 'time') return set.durationSeconds === undefined ? '' : formatDuration(set.durationSeconds);
   if (set.reps === undefined) return '';
-  return set.weightKg === undefined ? String(set.reps) : `${set.reps} × ${set.weightKg} kg`;
+  return set.weightKg === undefined ? String(set.reps) : `${set.reps} × ${formatWeight(set.weightKg, unit)}`;
 };
 
 /** "10 × 30 kg, 9 × 30 kg" or "45 s, 40 s": the sets she did, as she wrote them. */
-const setsLine = (exercise: { measure: WorkoutExercise['measure']; sets: (Pick<WorkoutSet, 'done' | 'reps' | 'weightKg' | 'durationSeconds'>)[] }): string =>
+const setsLine = (exercise: { measure: WorkoutExercise['measure']; sets: (Pick<WorkoutSet, 'done' | 'reps' | 'weightKg' | 'durationSeconds'>)[] }, unit: WeightUnit = 'kg'): string =>
   exercise.sets
     .filter((set) => set.done)
-    .map((set) => setText(set, exercise.measure))
+    .map((set) => setText(set, exercise.measure, unit))
     .filter((item) => item !== '')
     .join(', ');
 

@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome, setChangeView, type SetChangeView } from '@/lib/workout/outcome';
+import { formatWeight, type WeightUnit } from '@/lib/workout/weightUnit';
 import { setLabels, type ExerciseDraft, type SetDraft } from '@/lib/workout/sessionDraft';
 import { videoUrl } from '@/lib/workout/workoutWhatsApp';
 
@@ -13,8 +14,8 @@ const text = messages.workout.setDone;
 const CHANGE_ICONS = { up: TrendUpIcon, same: EqualsIcon, down: TrendDownIcon, extra: PlusIcon, none: null } as const;
 const CHANGE_CLASSES = { up: 'text-success', down: 'text-warning', same: '', extra: '', none: 'text-muted' } as const;
 
-const measures = ({ reps, weightKg, durationSeconds, rir }: PreviousSet): string => {
-  const main = [reps, weightKg === undefined ? undefined : `${weightKg} kg`, durationSeconds === undefined ? undefined : formatDuration(durationSeconds)]
+const measures = ({ reps, weightKg, durationSeconds, rir }: PreviousSet, unit: WeightUnit): string => {
+  const main = [reps, weightKg === undefined ? undefined : formatWeight(weightKg, unit), durationSeconds === undefined ? undefined : formatDuration(durationSeconds)]
     .filter((part) => part !== undefined)
     .join(' × ');
   return rir === undefined ? main : `${main} · ${text.rir(rir)}`;
@@ -44,11 +45,13 @@ type SetDoneDialogProps = {
   day: string;
   /** The patient can send the video to her nutritionist; the owner has nobody to send it to. */
   video?: boolean;
+  /** The unit she trains with: the weights are kept in kilos. */
+  unit: WeightUnit;
   onClose: () => void;
 };
 
 // Opens by itself when the last set of an exercise is ticked and the server has answered how it went.
-const SetDoneDialog = ({ exercise, progress, day, video = true, onClose }: SetDoneDialogProps) => {
+const SetDoneDialog = ({ exercise, progress, day, video = true, unit, onClose }: SetDoneDialogProps) => {
   const outcome = exerciseOutcome(progress?.result ?? null);
   const labels = exercise ? setLabels(exercise) : [];
   const rows = (exercise?.sets ?? []).flatMap((set, index) => {
@@ -84,8 +87,8 @@ const SetDoneDialog = ({ exercise, progress, day, video = true, onClose }: SetDo
                 {rows.map(({ label, set, entry }) => (
                   <tr key={entry.setId}>
                     <td className="py-1.5">{label}</td>
-                    <td className="text-muted">{entry.previous ? measures(entry.previous) : '—'}</td>
-                    <td>{measures(today(set))}</td>
+                    <td className="text-muted">{entry.previous ? measures(entry.previous, unit) : '—'}</td>
+                    <td>{measures(today(set), unit)}</td>
                     <ChangeCell view={setChangeView(entry.change)} />
                   </tr>
                 ))}

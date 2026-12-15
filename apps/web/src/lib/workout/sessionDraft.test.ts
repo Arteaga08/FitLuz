@@ -13,6 +13,7 @@ import {
   sanitizeWeight,
   sessionComplete,
   sessionReducer,
+  setComplete,
   setLabels,
   toSaveBody,
 } from './sessionDraft';
@@ -332,14 +333,20 @@ describe('a time exercise', () => {
     expect(toSaveBody(state).exercises[0]!.sets[0]).toEqual({ done: true, durationSeconds: 50, rir: 2 });
   });
 
+  it('counts a ticked time set as complete without RER, but a reps set still needs it', () => {
+    let state = sessionReducer(start(), { type: 'setDuration', exercise: 0, set: 0, seconds: 50 });
+    state = sessionReducer(state, { type: 'toggleDone', exercise: 0, set: 0 });
+    expect(setComplete(state.exercises[0]!.sets[0]!)).toBe(true);
+    expect(missingCells(state)[0]?.parts ?? []).not.toContain('rir');
+    expect(toSaveBody(state).exercises[0]!.sets[0]).toEqual({ done: true, durationSeconds: 50 });
+  });
+
   it('does not send the suggestion nobody touched', () => {
     expect(toSaveBody(start()).exercises[0]!.sets[0]).toEqual({ done: false });
   });
 
-  it('asks for the time and RER, not for reps and weight, to count a set as complete', () => {
-    let state = sessionReducer(start(), { type: 'toggleDone', exercise: 0, set: 0 });
-    expect(incompleteCount(state)).toBe(2);
-    state = sessionReducer(state, { type: 'setField', exercise: 0, set: 0, field: 'rir', value: '1' });
+  it('asks only for the tick and the time, not for reps, weight or RER, to count a set as complete', () => {
+    const state = sessionReducer(start(), { type: 'toggleDone', exercise: 0, set: 0 });
     expect(incompleteCount(state)).toBe(1);
   });
 

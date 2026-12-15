@@ -175,7 +175,7 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, unit, on
         </button>
       </div>
       {setTypes && choosingType && (
-        <div role="group" aria-label={text.setTypeChoice} className="mt-1.5 grid grid-cols-4 gap-1.5">
+        <div role="group" aria-label={text.setTypeChoice} className="mt-1.5 grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-4">
           {SET_TYPE_CHOICES.map((type) => (
             <button
               key={type}

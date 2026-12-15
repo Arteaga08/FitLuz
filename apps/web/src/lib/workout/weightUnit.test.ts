@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTypedWeight, toDisplay, toKilos } from './weightUnit';
+import { formatWeight, isTypedWeight, toDisplay, toKilos } from './weightUnit';
 
 describe('weight in pounds', () => {
   it('shows kilos as they are and pounds with one decimal at most', () => {
@@ -20,5 +20,13 @@ describe('weight in pounds', () => {
     expect(isTypedWeight('45.', 'lb')).toBe(true);
     expect(isTypedWeight('45.55', 'lb')).toBe(false);
     expect(isTypedWeight('45,25', 'kg')).toBe(true);
+  });
+});
+
+describe('a weight written for reading', () => {
+  it('keeps kilos as they are and converts to pounds with one decimal', () => {
+    expect(formatWeight(30, 'kg')).toBe('30 kg');
+    expect(formatWeight(30, 'lb')).toBe('66.1 lb');
+    expect(formatWeight(0, 'lb')).toBe('0 lb');
   });
 });

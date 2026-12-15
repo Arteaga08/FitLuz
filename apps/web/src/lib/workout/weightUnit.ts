@@ -29,5 +29,9 @@ const isTypedWeight = (typed: string, unit: WeightUnit): boolean => {
   return pattern.test(normal) && Number(normal || 0) <= (unit === 'kg' ? MAX_WEIGHT_KG : MAX_WEIGHT_LB);
 };
 
-export { isTypedWeight, toDisplay, toKilos };
+/** A weight kept in kilos as she reads it in her unit: "30 kg" or "66.1 lb". */
+const formatWeight = (kg: number, unit: WeightUnit): string =>
+  unit === 'kg' ? `${kg.toLocaleString('es-MX')} kg` : `${round(kg * LB_PER_KG, 1).toLocaleString('es-MX')} lb`;
+
+export { formatWeight, isTypedWeight, toDisplay, toKilos };
 export type { WeightUnit };

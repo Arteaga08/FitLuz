@@ -189,9 +189,9 @@ type SessionAction =
 
 const exerciseFinished = (exercise: ExerciseDraft): boolean => exercise.sets.length > 0 && exercise.sets.every((set) => set.done);
 
-/** Ticked, with its numbers (reps and weight, or the time) and RER: what a set needs before the day can be finished. */
+/** Ticked, with its numbers: the time for a time set (RER optional), or reps, weight and RER for the rest. */
 const setComplete = (set: SetDraft): boolean =>
-  set.done && set.rir !== '' && (set.measure === 'time' ? set.durationSeconds !== null : set.reps !== '' && set.weightKg !== '');
+  set.done && (set.measure === 'time' ? set.durationSeconds !== null : set.reps !== '' && set.weightKg !== '' && set.rir !== '');
 
 /** How many sets still lack the tick or one of the three numbers. */
 const incompleteCount = (draft: SessionDraft): number =>
@@ -210,8 +210,8 @@ const missingCells = (draft: SessionDraft): MissingSet[] =>
       } else {
         if (set.reps === '') parts.push('reps');
         if (set.weightKg === '') parts.push('weight');
+        if (set.rir === '') parts.push('rir');
       }
-      if (set.rir === '') parts.push('rir');
       if (!set.done) parts.push('done');
       return parts.length === 0 ? [] : [{ exercise: exerciseIndex, set: setIndex, parts }];
     }),
