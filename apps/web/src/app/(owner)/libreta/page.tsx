@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import { OwnerLog } from '@/components/log/OwnerLog';
 import { ownerSections } from '@/components/shell/sections';
-import { EmptyState } from '@/components/ui/EmptyState';
 
-const section = ownerSections.log;
-const metadata: Metadata = { title: section.title };
+const metadata: Metadata = { title: ownerSections.log.title };
 
-const LogPage = () => <EmptyState icon={section.icon} text={section.empty} />;
+const LogPage = () => <OwnerLog />;
 
 export { metadata };
 export default LogPage;

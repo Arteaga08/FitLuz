@@ -1,7 +1,7 @@
 'use client';
 
 import type { PortalWeekDto, WorkoutLogDto } from '@app/shared';
-import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';
@@ -14,13 +14,12 @@ import { logsOn } from '@/lib/workout/logDays';
 import { planRange, weekOfDay } from '@/lib/workout/planWeek';
 import { DayChooser } from './DayChooser';
 import { NoPlan } from './NoPlan';
+import { WeekArrow } from './WeekArrow';
 import { useRecentLogs } from './useRecentLogs';
 
 const text = messages.records;
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
-const arrow = 'grid size-11 shrink-0 place-items-center rounded-control border-[1.5px] border-border bg-surface hover:enabled:bg-raised disabled:opacity-45';
-
 type WeekViewProps = {
   data: PortalWeekDto;
   logs: WorkoutLogDto[];
@@ -42,12 +41,8 @@ const WeekView = ({ data, logs, onGo }: WeekViewProps) => {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-label={text.previousWeek} disabled={week.weekNumber <= 1} onClick={() => onGo(week.weekNumber - 1)} className={arrow}>
-          <CaretLeftIcon weight="bold" size={16} aria-hidden="true" />
-        </button>
-        <button type="button" aria-label={text.nextWeek} disabled={week.weekNumber >= weekCount} onClick={() => onGo(week.weekNumber + 1)} className={arrow}>
-          <CaretRightIcon weight="bold" size={16} aria-hidden="true" />
-        </button>
+        <WeekArrow direction="previous" label={text.previousWeek} disabled={week.weekNumber <= 1} onClick={() => onGo(week.weekNumber - 1)} />
+        <WeekArrow direction="next" label={text.nextWeek} disabled={week.weekNumber >= weekCount} onClick={() => onGo(week.weekNumber + 1)} />
         <DayChooser
           min={first}
           max={last}

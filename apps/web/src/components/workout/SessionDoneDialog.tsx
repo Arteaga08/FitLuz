@@ -11,7 +11,9 @@ const kilos = (value: number) => `${value.toLocaleString('es-MX')} kg`;
 
 type Stat = { label: string; value: string };
 
-const statsOf = ({ summary, startedAt, finishedAt }: WorkoutLogDto): Stat[] => {
+type DoneLog = Pick<WorkoutLogDto, 'summary' | 'startedAt' | 'finishedAt'>;
+
+const statsOf = ({ summary, startedAt, finishedAt }: DoneLog): Stat[] => {
   const { setCount, volumeKg, timeMinutes, volumeDiffKg, progressedCount, durationMinutes, exercises } = summary;
   const diff = volumeDiffKg === null ? '—' : `${volumeDiffKg >= 0 ? '+' : '−'}${kilos(Math.abs(volumeDiffKg))}`;
   return [
@@ -27,7 +29,7 @@ const statsOf = ({ summary, startedAt, finishedAt }: WorkoutLogDto): Stat[] => {
   ];
 };
 
-type SessionDoneDialogProps = { log: WorkoutLogDto | null; open: boolean; onClose: () => void };
+type SessionDoneDialogProps = { log: DoneLog | null; open: boolean; onClose: () => void };
 
 // Start and end are the first and last ✓, set by the server: nobody types them.
 const SessionDoneDialog = ({ log, open, onClose }: SessionDoneDialogProps) => (

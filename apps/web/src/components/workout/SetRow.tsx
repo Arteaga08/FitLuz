@@ -1,7 +1,9 @@
 import { CheckIcon, NotePencilIcon } from '@phosphor-icons/react/ssr';
+import { useState } from 'react';
 import { DurationCell } from '@/components/plans/DurationCell';
 import { messages } from '@/lib/messages/es-MX';
 import type { SetDraft } from '@/lib/workout/sessionDraft';
+import { isTypedWeight, toDisplay, toKilos, type WeightUnit } from '@/lib/workout/weightUnit';
 
 const text = messages.workout;
 
@@ -11,6 +13,7 @@ type SetRowProps = {
   /** "Aprox.", "Drop", "Fallo" or the number. */
   label: string;
   name: string;
+  unit: WeightUnit;
   noteOpen: boolean;
   onField: (field: SetField, value: string) => void;
   /** The time of a time set, in whole seconds. */
@@ -28,7 +31,9 @@ const input =
 
 // Five cells of the grid of the exercise. Reps and weight come with the suggestion of the plan: dashed and muted until
 // she types or ticks them, so nobody takes a suggestion for something she did.
-const SetRow = ({ set, label, name, noteOpen, onField, onDuration, liveSeconds, onToggleDone, onToggleNote, onNote, onCommit }: SetRowProps) => {
+const SetRow = ({ set, label, name, unit, noteOpen, onField, onDuration, liveSeconds, onToggleDone, onToggleNote, onNote, onCommit }: SetRowProps) => {
+  // Pounds are only how it is read and typed: while she types, her text stays as she wrote it; the draft keeps kilos.
+  const [typing, setTyping] = useState<string | null>(null);
   const suggested = !set.edited && !set.done;
   const value = suggested ? 'border-dashed font-normal text-muted' : 'font-bold';
   const numeric = (field: SetField, mode: 'numeric' | 'decimal', aria: string, current: string, hint?: string) => (
@@ -41,6 +46,33 @@ const SetRow = ({ set, label, name, noteOpen, onField, onDuration, liveSeconds, 
       onBlur={onCommit}
       onFocus={(event) => event.target.select()}
       className={`${input} ${field === 'rir' ? 'font-bold' : value}`}
+    />
+  );
+
+  const weight = (
+    <input
+      inputMode="decimal"
+      value={typing ?? toDisplay(set.weightKg, unit)}
+      placeholder={set.hintLoad}
+      aria-label={text.weightAria(name, unit)}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (!isTypedWeight(value, unit)) return;
+        if (unit === 'kg') {
+          onField('weightKg', value);
+          return;
+        }
+        const kilos = toKilos(value, unit);
+        if (kilos === null) return;
+        setTyping(value);
+        onField('weightKg', kilos);
+      }}
+      onBlur={() => {
+        setTyping(null);
+        onCommit();
+      }}
+      onFocus={(event) => event.target.select()}
+      className={`${input} ${value}`}
     />
   );
 
@@ -72,7 +104,7 @@ const SetRow = ({ set, label, name, noteOpen, onField, onDuration, liveSeconds, 
       ) : (
         <>
           {numeric('reps', 'numeric', text.repsAria(name), set.reps, set.hintReps)}
-          {numeric('weightKg', 'decimal', text.weightAria(name), set.weightKg, set.hintLoad)}
+          {weight}
         </>
       )}
       {numeric('rir', 'numeric', text.rirAria(name), set.rir)}

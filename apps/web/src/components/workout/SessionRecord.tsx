@@ -1,4 +1,5 @@
-import type { WorkoutExercise, WorkoutLogDto } from '@app/shared';
+import type { WorkoutLogDto } from '@app/shared';
+import type { SessionLog } from '@/lib/workout/sessionDraft';
 import { CaretDownIcon } from '@phosphor-icons/react/ssr';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';
@@ -8,8 +9,11 @@ import { exerciseOutcome } from '@/lib/workout/outcome';
 const text = messages.records;
 const TONES = { progressed: 'ok', same: 'neutral', regressed: 'warn', first: 'neutral' } as const;
 
+// A session of either of them: the nutritionist's comments only exist in the patient's.
+type RecordLog = SessionLog & Pick<WorkoutLogDto, 'id'>;
+
 type SessionRecordProps = {
-  log: WorkoutLogDto;
+  log: RecordLog;
   /** Open when it is drawn. */
   defaultOpen?: boolean;
 };
@@ -30,7 +34,7 @@ const Remarks = ({ label, note, comment }: { label: string; note?: string | unde
   </>
 );
 
-const ExerciseLine = ({ exercise, result }: { exercise: WorkoutExercise; result: Parameters<typeof exerciseOutcome>[0] }) => {
+const ExerciseLine = ({ exercise, result }: { exercise: RecordLog['exercises'][number]; result: Parameters<typeof exerciseOutcome>[0] }) => {
   const outcome = exerciseOutcome(result);
   const line = setsLine(exercise);
   return (
@@ -74,3 +78,4 @@ const SessionRecord = ({ log, defaultOpen = false }: SessionRecordProps) => {
 };
 
 export { SessionRecord };
+export type { RecordLog };

@@ -33,6 +33,8 @@ type SetDraft = {
 type ExerciseDraft = {
   id?: string;
   exerciseId: string;
+  /** Added for this one training: it is not in the routine. Only the owner adds them. */
+  extra: boolean;
   name: string;
   measure: ExerciseMeasure;
   /** Seconds of rest of the plan; null = not said. */
@@ -53,7 +55,13 @@ type SessionDraft = {
   exercises: ExerciseDraft[];
 };
 
-type SaveSetBody = { id?: string; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done: boolean; note?: string };
+// What a log looks like to the session, whoever wrote it: the patient's (with the comments of her nutritionist) or the
+// owner's (with extra exercises, and no comments).
+type LoggedSet = Omit<WorkoutSet, 'coachComment'> & { coachComment?: string | undefined };
+type LoggedExercise = Omit<WorkoutExercise, 'sets' | 'coachComment'> & { extra?: boolean; coachComment?: string | undefined; sets: LoggedSet[] };
+type SessionLog = Pick<WorkoutLogDto, 'version' | 'sessionTitle' | 'startedAt' | 'finishedAt' | 'summary'> & { exercises: LoggedExercise[] };
+
+type SaveSetBody = { id?: string; type?: SetType; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done: boolean; note?: string };
 type SaveExerciseBody = { id?: string; exerciseId: string; note?: string; sets: SaveSetBody[] };
 type SaveWorkoutBody = { version: number; exercises: SaveExerciseBody[] };
 
@@ -79,6 +87,7 @@ const planSet = (planned: RoutineSet, measure: ExerciseMeasure): SetDraft => ({
 
 const exerciseFromPlan = (planned: RoutineExercise): ExerciseDraft => ({
   exerciseId: planned.exerciseId,
+  extra: false,
   name: planned.nameSnapshot,
   measure: planned.measure,
   rest: planned.rest,
@@ -88,7 +97,7 @@ const exerciseFromPlan = (planned: RoutineExercise): ExerciseDraft => ({
   sets: planned.series.map((set) => planSet(set, planned.measure)),
 });
 
-const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined, measure: ExerciseMeasure): SetDraft => {
+const logSet = (saved: LoggedSet, planned: RoutineSet | undefined, measure: ExerciseMeasure): SetDraft => {
   const edited = saved.done || saved.reps !== undefined || saved.weightKg !== undefined || saved.durationSeconds !== undefined;
   const base = planSet(planned ?? { type: saved.type, reps: '', load: '', durationSeconds: null }, measure);
   return {
@@ -108,13 +117,16 @@ const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined, measure: Exe
   };
 };
 
-const exerciseFromLog = (saved: WorkoutExercise, planned: RoutineExercise | undefined): ExerciseDraft => {
+const exerciseFromLog = (saved: LoggedExercise, found: RoutineExercise | undefined): ExerciseDraft => {
+  // An exercise added for the day has no plan at all.
+  const planned = saved.extra ? undefined : found;
   // The sets that are not extra are the ones of the plan, in order.
   const planSets = planned?.series ?? [];
   let position = 0;
   return {
     id: saved.id,
     exerciseId: saved.exerciseId,
+    extra: saved.extra ?? false,
     name: saved.nameSnapshot,
     // What the log was saved with, as the server answers it.
     measure: saved.measure,
@@ -127,7 +139,7 @@ const exerciseFromLog = (saved: WorkoutExercise, planned: RoutineExercise | unde
   };
 };
 
-type BuildInput = { sessionDay: string; session: RoutineSession | null; log: WorkoutLogDto | null };
+type BuildInput = { sessionDay: string; session: RoutineSession | null; log: SessionLog | null };
 
 /** The day as the screen shows it: what was saved, plus what the plan still asks for. */
 const buildDraft = ({ sessionDay, session, log }: BuildInput): SessionDraft => {
@@ -136,7 +148,7 @@ const buildDraft = ({ sessionDay, session, log }: BuildInput): SessionDraft => {
     return { sessionDay, title: session?.title ?? '', version: 0, exercises: (session?.exercises ?? []).map(exerciseFromPlan) };
   }
   const logged = log.exercises.map((exercise) => exerciseFromLog(exercise, planned.get(exercise.exerciseId)));
-  const loggedIds = new Set(log.exercises.map((exercise) => exercise.exerciseId));
+  const loggedIds = new Set(log.exercises.filter((exercise) => !exercise.extra).map((exercise) => exercise.exerciseId));
   const missing = (session?.exercises ?? []).filter((exercise) => !loggedIds.has(exercise.exerciseId)).map(exerciseFromPlan);
   return { sessionDay, title: log.sessionTitle, version: log.version, exercises: [...logged, ...missing] };
 };
@@ -162,11 +174,15 @@ const sanitizeRir = (value: string): string | null => {
 
 const SANITIZERS = { reps: sanitizeReps, weightKg: sanitizeWeight, rir: sanitizeRir } as const;
 
+type ExtraExercise = { exerciseId: string; name: string; measure: ExerciseMeasure };
+
 type SessionAction =
+  | { type: 'addExercise'; added: ExtraExercise }
+  | { type: 'removeExercise'; exercise: number }
   | { type: 'setField'; exercise: number; set: number; field: keyof typeof SANITIZERS; value: string }
   | { type: 'setDuration'; exercise: number; set: number; seconds: number | null }
   | { type: 'toggleDone'; exercise: number; set: number }
-  | { type: 'addSet'; exercise: number }
+  | { type: 'addSet'; exercise: number; setType?: SetType }
   | { type: 'removeExtraSet'; exercise: number }
   | { type: 'setSetNote'; exercise: number; set: number; note: string }
   | { type: 'setExerciseNote'; exercise: number; note: string };
@@ -181,10 +197,30 @@ const setComplete = (set: SetDraft): boolean =>
 const incompleteCount = (draft: SessionDraft): number =>
   draft.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => !setComplete(set)).length, 0);
 
+type MissingPart = 'done' | 'reps' | 'weight' | 'time' | 'rir';
+type MissingSet = { exercise: number; set: number; parts: MissingPart[] };
+
+/** Which cells of which set still lack their ✓ or a number, in the order she sees them. */
+const missingCells = (draft: SessionDraft): MissingSet[] =>
+  draft.exercises.flatMap((exercise, exerciseIndex) =>
+    exercise.sets.flatMap((set, setIndex): MissingSet[] => {
+      const parts: MissingPart[] = [];
+      if (set.measure === 'time') {
+        if (set.durationSeconds === null) parts.push('time');
+      } else {
+        if (set.reps === '') parts.push('reps');
+        if (set.weightKg === '') parts.push('weight');
+      }
+      if (set.rir === '') parts.push('rir');
+      if (!set.done) parts.push('done');
+      return parts.length === 0 ? [] : [{ exercise: exerciseIndex, set: setIndex, parts }];
+    }),
+  );
+
 const sessionComplete = (draft: SessionDraft): boolean => draft.exercises.length > 0 && incompleteCount(draft) === 0;
 
-const newExtraSet = (last: SetDraft | undefined, measure: ExerciseMeasure): SetDraft => ({
-  type: 'working',
+const newExtraSet = (last: SetDraft | undefined, measure: ExerciseMeasure, type: SetType = 'working'): SetDraft => ({
+  type,
   measure,
   extra: true,
   done: false,
@@ -198,8 +234,40 @@ const newExtraSet = (last: SetDraft | undefined, measure: ExerciseMeasure): SetD
   hintLoad: '',
 });
 
+/** Sets of a new exercise for the day, and the least of them: she asked for it, not the plan. */
+const EXTRA_EXERCISE_SETS = 3;
+
+const exerciseFromLibrary = ({ exerciseId, name, measure }: ExtraExercise): ExerciseDraft => ({
+  exerciseId,
+  extra: true,
+  name,
+  measure,
+  rest: null,
+  hint: '',
+  planSets: [],
+  note: '',
+  sets: Array.from({ length: EXTRA_EXERCISE_SETS }, () => ({ ...newExtraSet(undefined, measure), extra: false })),
+});
+
+/** Only the last set can go, and only one she added: or, in an exercise of the day, any of them but the first. */
+const canRemoveSet = (exercise: ExerciseDraft): boolean => {
+  const last = exercise.sets.at(-1);
+  if (!last || last.coachComment) return false;
+  return last.extra || (exercise.extra && exercise.sets.length > 1);
+};
+
+/** An exercise added for the day goes as long as nothing in it was ticked and another one stays. */
+const canRemoveExercise = (draft: SessionDraft, index: number): boolean => {
+  const exercise = draft.exercises[index];
+  return exercise !== undefined && exercise.extra && draft.exercises.length > 1 && !exercise.sets.some((set) => set.done);
+};
+
 // Returns the same state when the action changes nothing, so React does not paint again.
 const sessionReducer = (state: SessionDraft, action: SessionAction): SessionDraft => {
+  if (action.type === 'addExercise') return { ...state, exercises: [...state.exercises, exerciseFromLibrary(action.added)] };
+  if (action.type === 'removeExercise') {
+    return canRemoveExercise(state, action.exercise) ? { ...state, exercises: state.exercises.filter((_, index) => index !== action.exercise) } : state;
+  }
   const current = state.exercises[action.exercise];
   if (!current) return state;
   const withExercise = (change: (exercise: ExerciseDraft) => ExerciseDraft): SessionDraft => ({
@@ -221,11 +289,13 @@ const sessionReducer = (state: SessionDraft, action: SessionAction): SessionDraf
     case 'toggleDone':
       return current.sets[action.set] ? withSet(action.set, (draft) => ({ ...draft, done: !draft.done })) : state;
     case 'addSet':
-      return withExercise((exercise) => ({ ...exercise, sets: [...exercise.sets, newExtraSet(exercise.sets.at(-1), exercise.measure)] }));
+      return withExercise((exercise) => ({
+        ...exercise,
+        sets: [...exercise.sets, newExtraSet(exercise.sets.at(-1), exercise.measure, action.setType)],
+      }));
     case 'removeExtraSet': {
-      const last = current.sets.at(-1);
       // A set the coach commented on cannot go: the server refuses it.
-      if (!last?.extra || last.coachComment) return state;
+      if (!canRemoveSet(current)) return state;
       return withExercise((exercise) => ({ ...exercise, sets: exercise.sets.slice(0, -1) }));
     }
     case 'setSetNote':
@@ -237,7 +307,7 @@ const sessionReducer = (state: SessionDraft, action: SessionAction): SessionDraf
 
 const numeric = (value: string) => (value === '' ? undefined : Number(value));
 
-const toSetBody = (set: SetDraft): SaveSetBody => {
+const toSetBody = (set: SetDraft, withType: boolean): SaveSetBody => {
   // A suggestion nobody touched or ticked is not a record.
   const counts = set.edited || set.done;
   // A time set sends its duration and never reps or weight, and the other way round: the server refuses a mix.
@@ -249,6 +319,8 @@ const toSetBody = (set: SetDraft): SaveSetBody => {
   const note = set.note.trim();
   return {
     ...(set.id === undefined ? {} : { id: set.id }),
+    // Only the owner says what kind of set it is; for the patient the plan does.
+    ...(withType ? { type: set.type } : {}),
     done: set.done,
     ...(reps === undefined ? {} : { reps }),
     ...(weightKg === undefined ? {} : { weightKg }),
@@ -258,7 +330,7 @@ const toSetBody = (set: SetDraft): SaveSetBody => {
   };
 };
 
-const toSaveBody = (draft: SessionDraft): SaveWorkoutBody => ({
+const toSaveBody = (draft: SessionDraft, withType = false): SaveWorkoutBody => ({
   version: draft.version,
   exercises: draft.exercises.map((exercise) => {
     const note = exercise.note.trim();
@@ -266,16 +338,21 @@ const toSaveBody = (draft: SessionDraft): SaveWorkoutBody => ({
       ...(exercise.id === undefined ? {} : { id: exercise.id }),
       exerciseId: exercise.exerciseId,
       ...(note === '' ? {} : { note }),
-      sets: exercise.sets.map(toSetBody),
+      sets: exercise.sets.map((set) => toSetBody(set, withType)),
     };
   }),
 });
+
+type SavedLog = {
+  version: number;
+  exercises: { id: string; coachComment?: string | undefined; sets: { id: string; type: SetType; extra: boolean; coachComment?: string | undefined }[] }[];
+};
 
 /**
  * What the server answered to a save. It decides ids, version, set types and the comments of the coach; what she
  * is typing meanwhile stays as it is.
  */
-const applySaved = (draft: SessionDraft, saved: WorkoutLogDto): SessionDraft => ({
+const applySaved = (draft: SessionDraft, saved: SavedLog): SessionDraft => ({
   ...draft,
   version: saved.version,
   exercises: draft.exercises.map((exercise, index) => {
@@ -307,6 +384,7 @@ const anyDone = (draft: SessionDraft): boolean => draft.exercises.some((exercise
 
 /** "1 de aprox. + 2 × 10 · 45 kg · 90 s". */
 const planLine = (exercise: ExerciseDraft): string => {
+  if (exercise.extra) return text.extra;
   const warmups = exercise.planSets.filter((set) => set.type === 'warmup');
   const working = exercise.planSets.filter((set) => set.type !== 'warmup');
   const first = working[0];
@@ -322,5 +400,5 @@ const planLine = (exercise: ExerciseDraft): string => {
   return [counts.join(' + '), load, rest].filter(Boolean).join(' · ');
 };
 
-export { anyDone, applySaved, buildDraft, exerciseFinished, incompleteCount, planLine, sanitizeReps, sanitizeRir, sanitizeWeight, sessionComplete, sessionReducer, setComplete, setLabels, toSaveBody };
-export type { ExerciseDraft, SaveWorkoutBody, SessionAction, SessionDraft, SetDraft };
+export { anyDone, applySaved, buildDraft, canRemoveExercise, canRemoveSet, exerciseFinished, incompleteCount, missingCells, planLine, sanitizeReps, sanitizeRir, sanitizeWeight, sessionComplete, sessionReducer, setComplete, setLabels, toSaveBody };
+export type { ExerciseDraft, ExtraExercise, SaveWorkoutBody, SessionAction, SessionDraft, SessionLog, SetDraft };

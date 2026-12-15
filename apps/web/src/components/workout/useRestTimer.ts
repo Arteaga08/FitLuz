@@ -43,7 +43,13 @@ const useRestTimer = () => {
     [phase],
   );
 
-  return { phase, seconds, start, adjust };
+  // Skipping goes back to waiting for the next ✓, with the default rest ready.
+  const skip = useCallback(() => {
+    setPhase('idle');
+    setSeconds(DEFAULT_REST_SECONDS);
+  }, []);
+
+  return { phase, seconds, start, adjust, skip };
 };
 
 export { useRestTimer };

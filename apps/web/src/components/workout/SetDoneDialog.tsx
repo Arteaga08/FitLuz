@@ -42,11 +42,13 @@ type SetDoneDialogProps = {
   progress: ExerciseProgress | undefined;
   /** The day she trained (YYYY-MM-DD), for the message of the video. */
   day: string;
+  /** The patient can send the video to her nutritionist; the owner has nobody to send it to. */
+  video?: boolean;
   onClose: () => void;
 };
 
 // Opens by itself when the last set of an exercise is ticked and the server has answered how it went.
-const SetDoneDialog = ({ exercise, progress, day, onClose }: SetDoneDialogProps) => {
+const SetDoneDialog = ({ exercise, progress, day, video = true, onClose }: SetDoneDialogProps) => {
   const outcome = exerciseOutcome(progress?.result ?? null);
   const labels = exercise ? setLabels(exercise) : [];
   const rows = (exercise?.sets ?? []).flatMap((set, index) => {
@@ -91,10 +93,12 @@ const SetDoneDialog = ({ exercise, progress, day, onClose }: SetDoneDialogProps)
             </table>
           )}
           <div className="flex flex-col gap-2">
-            <a href={videoUrl(exercise.name, day)} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'w-full')}>
-              <WhatsappLogoIcon weight="bold" size={18} aria-hidden="true" />
-              {text.video}
-            </a>
+            {video && (
+              <a href={videoUrl(exercise.name, day)} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'w-full')}>
+                <WhatsappLogoIcon weight="bold" size={18} aria-hidden="true" />
+                {text.video}
+              </a>
+            )}
             <Button data-autofocus onClick={onClose} className="w-full">
               {text.next}
             </Button>
