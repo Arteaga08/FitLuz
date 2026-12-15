@@ -16,7 +16,8 @@ const routineExercise = (exerciseId: string, name: string, types: SetType[]): Ro
   nameSnapshot: name,
   categoryNameSnapshot: 'Pecho',
   equipmentNameSnapshot: 'Barra',
-  series: types.map((type) => ({ type, reps: '10', load: '' })),
+  measure: 'reps_weight' as const,
+  series: types.map((type) => ({ type, reps: '10', load: '', durationSeconds: null })),
   rest: 90,
   notes: '',
 });

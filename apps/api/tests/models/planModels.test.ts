@@ -32,7 +32,7 @@ describe('routine exercise of a template', () => {
   it('keeps its sets and leaves the rest unsaid by default', async () => {
     const template = await RoutineTemplate.create(templateWith({ series: [{ type: 'drop', reps: '12', load: '20 kg' }] }));
     const stored = template.toObject().baseWeek[0]!.exercises[0]!;
-    expect(stored.series).toEqual([{ type: 'drop', reps: '12', load: '20 kg' }]);
+    expect(stored.series).toEqual([{ type: 'drop', reps: '12', load: '20 kg', durationSeconds: null }]);
     expect(stored.rest).toBeNull();
   });
 

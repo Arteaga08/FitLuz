@@ -47,6 +47,7 @@ describe('POST /me/routines', () => {
       'categoryNameSnapshot',
       'equipmentNameSnapshot',
       'exerciseId',
+      'measure',
       'nameSnapshot',
       'notes',
       'rest',

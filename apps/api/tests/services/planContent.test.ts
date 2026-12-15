@@ -47,6 +47,29 @@ describe('planContent.buildRoutine', () => {
     expect(day?.exercises[0]).toMatchObject({ series, rest: 0, notes: '' });
   });
 
+  it('copies the measure of the exercise as a snapshot, whatever the client sends', async () => {
+    const { content, library } = setup();
+    const [squat] = await createTestExercises();
+    await library.exerciseService.update(squat!.id, { measure: 'time' }, TEST_ACTOR);
+    const input = buildRoutineInput([squat!.id]);
+    (input.baseWeek[0]!.exercises[0] as Record<string, unknown>).measure = 'reps_weight';
+    const routine = await content.buildRoutine(input as never);
+    expect(routine.baseWeek[0]?.exercises[0]?.measure).toBe('time');
+  });
+
+  it('keeps only the time of a time exercise and only reps and load of a reps_weight one', async () => {
+    const { content, library } = setup();
+    const [plank, squat] = await createTestExercises();
+    await library.exerciseService.update(plank!.id, { measure: 'time' }, TEST_ACTOR);
+    const mixed = { type: 'working', reps: '10', load: '20 kg', durationSeconds: 45 };
+    const baseWeek = [
+      { weekday: 'mon', exercises: [{ exerciseId: plank!.id, series: [mixed] }, { exerciseId: squat!.id, series: [mixed] }] },
+    ];
+    const [day] = await content.buildBaseWeek(baseWeek as never);
+    expect(day?.exercises[0]?.series).toEqual([{ type: 'working', reps: '', load: '', durationSeconds: 45 }]);
+    expect(day?.exercises[1]?.series).toEqual([{ type: 'working', reps: '10', load: '20 kg', durationSeconds: null }]);
+  });
+
   it('fills the empty reps, load and rest of a set', async () => {
     const { content } = setup();
     const [squat] = await createTestExercises();

@@ -14,6 +14,7 @@
     "reset-2fa": "tsx src/scripts/resetTwoFactor.ts",
     "seed-defaults": "tsx src/scripts/seedDefaults.ts",
     "migrate-routine-sets": "tsx src/scripts/migrateRoutineSets.ts",
+    "migrate-exercise-measure": "tsx src/scripts/migrateExerciseMeasure.ts",
     "telegram-webhook": "tsx src/scripts/telegramWebhook.ts"
   },
   "dependencies": {

@@ -2,6 +2,7 @@ import type { DietContent, DietMeal, RoutineContent, RoutineExercise, Weekday } 
 import { CaretDownIcon } from '@phosphor-icons/react/ssr';
 import type { ReactNode } from 'react';
 import { dayName } from '@/components/plans/DayPicker';
+import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 
 const text = messages.plans.viewer;
@@ -14,7 +15,13 @@ const ExerciseText = ({ exercise }: { exercise: RoutineExercise }) => (
     {exercise.series.map((set, index) => (
       <p key={index} className={line}>
         <span>{text.set(index + 1, messages.routineEditor.setTypes[set.type])}</span>
-        <span className="text-right font-semibold">{[set.reps && text.reps(set.reps), set.load].filter(Boolean).join(' · ')}</span>
+        <span className="text-right font-semibold">
+          {exercise.measure === 'time'
+            ? set.durationSeconds === null
+              ? ''
+              : formatDuration(set.durationSeconds)
+            : [set.reps && text.reps(set.reps), set.load].filter(Boolean).join(' · ')}
+        </span>
       </p>
     ))}
     {exercise.rest !== null && <p className={muted}>{text.rest(exercise.rest)}</p>}

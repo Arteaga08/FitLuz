@@ -81,7 +81,7 @@ const exerciseFromPlan = (planned: RoutineExercise): ExerciseDraft => ({
 
 const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined): SetDraft => {
   const edited = saved.done || saved.reps !== undefined || saved.weightKg !== undefined;
-  const base = planned ? planSet(planned) : { ...planSet({ type: saved.type, reps: '', load: '' }) };
+  const base = planned ? planSet(planned) : { ...planSet({ type: saved.type, reps: '', load: '', durationSeconds: null }) };
   return {
     ...base,
     id: saved.id,

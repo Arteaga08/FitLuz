@@ -21,12 +21,13 @@ const squat: ExerciseDto = {
   categoryName: 'Cuádriceps',
   equipmentId: 'q1',
   equipmentName: 'Barra',
+  measure: 'reps_weight' as const,
   imageUrl: null,
   isCustom: true,
   active: true,
 };
 const term = (id: string, name: string, active = true): LibraryTermDto => ({ id, name, active, isCustom: false });
-const categories = [term('c1', 'Cuádriceps'), term('c2', 'Femoral'), term('c3', 'Cuello', false)];
+const categories = [term('c1', 'Cuádriceps'), term('c2', 'Femoral'), term('c3', 'Cuello', false), term('c4', 'Cardio')];
 const equipment = [term('q1', 'Barra'), term('q2', 'Polea')];
 
 type Call = { method: string; path: string; query: URLSearchParams; body: unknown };
@@ -201,6 +202,7 @@ describe('exercise dialog', () => {
     expect(writes().map((call) => call.path)).toEqual(['/exercise-categories', '/exercise-equipment', '/exercises']);
     expect(writes().at(-1)!.body).toEqual({
       name: 'Prensa',
+      measure: 'reps_weight',
       categoryId: 'new/exercise-categories',
       equipmentId: 'new/exercise-equipment',
     });
@@ -216,10 +218,29 @@ describe('exercise dialog', () => {
 
     expect(await screen.findByText(text.exercise.saved)).toBeInTheDocument();
     expect(writes()).toEqual([
-      { method: 'POST', path: '/exercises', body: { name: 'Prensa', categoryId: 'c1', equipmentId: 'q1' } },
+      { method: 'POST', path: '/exercises', body: { name: 'Prensa', measure: 'reps_weight', categoryId: 'c1', equipmentId: 'q1' } },
       { method: 'PUT', path: '/exercises/e1/image', body: expect.any(FormData) },
     ]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks how it is measured, reps and weight by default, and sends the choice', async () => {
+    const { user, dialog } = await openNew();
+    await user.type(dialog.getByLabelText(text.exercise.name), 'Plancha');
+    expect(dialog.getByRole('button', { name: new RegExp(text.exercise.measureRepsWeight) })).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: new RegExp(text.exercise.measure) }));
+    await user.click(await screen.findByRole('option', { name: text.exercise.measureTime }));
+    await user.click(dialog.getByRole('button', { name: text.exercise.save }));
+
+    await screen.findByText(text.exercise.saved);
+    expect(writes()[0]).toMatchObject({ method: 'POST', path: '/exercises', body: { name: 'Plancha', measure: 'time' } });
+  });
+
+  it('suggests time for a cardio category until she chooses', async () => {
+    const { user, dialog } = await openNew();
+    await user.click(dialog.getByRole('button', { name: new RegExp(text.exercise.category) }));
+    await user.click(await screen.findByRole('option', { name: 'Cardio' }));
+    expect(dialog.getByRole('button', { name: new RegExp(`${text.exercise.measure}.*${text.exercise.measureTime}`) })).toBeInTheDocument();
   });
 
   it('keeps the saved exercise when only the photo fails, so a retry does not create it twice', async () => {
@@ -268,7 +289,7 @@ describe('exercise dialog', () => {
 
     expect(await screen.findByText(text.exercise.archivedDone)).toBeInTheDocument();
     expect(writes()).toEqual([
-      { method: 'PATCH', path: '/exercises/e1', body: { name: squat.name, categoryId: 'c1', equipmentId: 'q1', active: false } },
+      { method: 'PATCH', path: '/exercises/e1', body: { name: squat.name, measure: 'reps_weight', categoryId: 'c1', equipmentId: 'q1', active: false } },
       { method: 'DELETE', path: '/exercises/e1/image', body: undefined },
     ]);
   });

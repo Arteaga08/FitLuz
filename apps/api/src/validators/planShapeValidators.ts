@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import {
   DIET_NOTES_MAX,
+  DURATION_SECONDS_MAX,
   EXERCISE_NOTES_MAX,
   FOOD_NAME_MAX,
   FOOD_PORTION_MAX,
@@ -45,6 +46,13 @@ const setSchema = Joi.object({
     .messages({ '*': 'Revisa el tipo de serie.' }),
   reps: text(REPS_MAX, 'las repeticiones'),
   load: text(LOAD_MAX, 'la carga'),
+  durationSeconds: Joi.number()
+    .integer()
+    .min(0)
+    .max(DURATION_SECONDS_MAX)
+    .allow(null)
+    .default(null)
+    .messages({ '*': 'El tiempo debe estar entre 0 segundos y 2 horas.' }),
 }).messages({ 'object.base': 'Revisa las series.' });
 
 const NO_SETS_MESSAGE = 'Agrega al menos una serie.';

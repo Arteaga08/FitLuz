@@ -1,4 +1,4 @@
-import type { ExerciseDto, PaginationMeta } from '@app/shared';
+import type { ExerciseDto, ExerciseMeasure, PaginationMeta } from '@app/shared';
 import { Types } from 'mongoose';
 import { Exercise } from '../models/Exercise';
 import { ExerciseCategory } from '../models/ExerciseCategory';
@@ -18,9 +18,9 @@ type ExerciseServiceDeps = {
   equipment: Pick<LibraryTermService, 'assertActive' | 'namesById'>;
 };
 
-type ExerciseCreateInput = { name: string; categoryId: string; equipmentId: string };
-type ExerciseUpdateInput = { name?: string; categoryId?: string; equipmentId?: string; active?: boolean };
-type ExerciseSnapshot = { name: string; categoryName: string; equipmentName: string };
+type ExerciseCreateInput = { name: string; measure?: ExerciseMeasure; categoryId: string; equipmentId: string };
+type ExerciseUpdateInput = { name?: string; measure?: ExerciseMeasure; categoryId?: string; equipmentId?: string; active?: boolean };
+type ExerciseSnapshot = { name: string; measure: ExerciseMeasure; categoryName: string; equipmentName: string };
 type ExerciseList = { items: ExerciseDto[]; meta: PaginationMeta };
 
 const NOT_FOUND_MESSAGE = 'No encontramos ese ejercicio.';
@@ -102,6 +102,10 @@ const createExerciseService = ({ audit, categories, equipment }: ExerciseService
       doc.name = input.name;
       fields.push('name');
     }
+    if (input.measure !== undefined) {
+      doc.measure = input.measure;
+      fields.push('measure');
+    }
     // Moving into an archived category is refused; keeping the current (archived) one is fine.
     if (input.categoryId !== undefined) {
       if (input.categoryId.toLowerCase() !== doc.categoryId.toString()) await categories.assertActive(input.categoryId);
@@ -131,7 +135,7 @@ const createExerciseService = ({ audit, categories, equipment }: ExerciseService
   // exercises and terms are included (an old plan may point to them). Malformed and unknown ids are skipped.
   const snapshotsByIds = async (ids: readonly string[]): Promise<Map<string, ExerciseSnapshot>> => {
     const valid = [...new Set(ids)].filter((id) => Types.ObjectId.isValid(id));
-    const rows = valid.length > 0 ? await Exercise.find({ _id: { $in: valid } }).select('name categoryId equipmentId').lean() : [];
+    const rows = valid.length > 0 ? await Exercise.find({ _id: { $in: valid } }).select('name measure categoryId equipmentId').lean() : [];
     const [categoryNames, equipmentNames] = await Promise.all([
       categories.namesById(rows.map((row) => row.categoryId.toString())),
       equipment.namesById(rows.map((row) => row.equipmentId.toString())),
@@ -141,6 +145,7 @@ const createExerciseService = ({ audit, categories, equipment }: ExerciseService
         row._id.toString(),
         {
           name: row.name,
+          measure: row.measure ?? 'reps_weight',
           categoryName: categoryNames.get(row.categoryId.toString()) ?? '',
           equipmentName: equipmentNames.get(row.equipmentId.toString()) ?? '',
         },

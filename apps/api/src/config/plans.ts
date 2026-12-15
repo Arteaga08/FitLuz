@@ -15,6 +15,8 @@ const SET_TYPES: readonly SetType[] = ['warmup', 'working', 'failure', 'drop'];
 const SETS_MAX = 20;
 const REPS_MAX = 20;
 const LOAD_MAX = 30;
+// Target time of one set of a `time` exercise: up to two hours.
+const DURATION_SECONDS_MAX = 7200;
 const REST_SECONDS_MAX = 600;
 const EXERCISE_NOTES_MAX = 300;
 
@@ -32,6 +34,7 @@ const PLAN_BODY_LIMIT = '128kb';
 
 export {
   DIET_NOTES_MAX,
+  DURATION_SECONDS_MAX,
   EXERCISE_NOTES_MAX,
   FOOD_NAME_MAX,
   FOOD_PORTION_MAX,

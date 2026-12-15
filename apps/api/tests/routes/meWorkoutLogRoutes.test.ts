@@ -455,7 +455,8 @@ const patientWithExercise = async (setupResult: Setup, exerciseId: string) => {
     nameSnapshot: 'Press inclinado',
     categoryNameSnapshot: 'Pecho',
     equipmentNameSnapshot: 'Barra',
-    series: [{ type: 'working' as const, reps: '10', load: '' }],
+    measure: 'reps_weight' as const,
+    series: [{ type: 'working' as const, reps: '10', load: '', durationSeconds: null }],
     rest: 90,
     notes: '',
   };

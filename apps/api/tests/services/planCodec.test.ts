@@ -24,9 +24,10 @@ const content = (): PlanContent => ({
             nameSnapshot: 'Sentadilla',
             categoryNameSnapshot: 'Cuádriceps',
             equipmentNameSnapshot: 'Barra',
+            measure: 'reps_weight' as const,
             series: [
-              { type: 'warmup', reps: '15', load: '' },
-              { type: 'working', reps: '8-12', load: '40 kg' },
+              { type: 'warmup', reps: '15', load: '', durationSeconds: null },
+              { type: 'working', reps: '8-12', load: '40 kg', durationSeconds: null },
             ],
             rest: 90,
             notes: 'Espalda recta',
@@ -88,6 +89,21 @@ describe('planCodec', () => {
       const payload = cipher.encrypt(JSON.stringify(value), `plan:${planId}:content`);
       expect(() => codec.decrypt(planId, payload)).toThrow(AppError);
     }
+  });
+
+  it('opens a plan saved before F7x, without measure or durationSeconds, and rejects a bad measure', () => {
+    const { codec } = build();
+    const planId = id();
+    const old = content();
+    const exercise = old.routine.baseWeek[0]!.exercises[0]! as Record<string, unknown>;
+    delete exercise.measure;
+    for (const set of exercise.series as Array<Record<string, unknown>>) delete set.durationSeconds;
+    const payload = cipher.encrypt(JSON.stringify(old), `plan:${planId}:content`);
+    expect(() => codec.decrypt(planId, payload)).not.toThrow();
+
+    exercise.measure = 'distance';
+    const bad = cipher.encrypt(JSON.stringify(old), `plan:${planId}:content`);
+    expect(() => codec.decrypt(planId, bad)).toThrow(AppError);
   });
 
   it('accepts a rest that was not said', () => {

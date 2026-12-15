@@ -11,7 +11,7 @@ import {
 const run = (schema: Joi.ObjectSchema, value: unknown) => schema.validate(value, { abortEarly: false, stripUnknown: true, convert: true });
 const messageOf = (schema: Joi.ObjectSchema, value: unknown) => run(schema, value).error?.details.map((d) => d.message).join(' ');
 const ID = 'a'.repeat(24);
-const set = (overrides: Record<string, unknown> = {}) => ({ type: 'working', reps: '10', load: '40 kg', ...overrides });
+const set = (overrides: Record<string, unknown> = {}) => ({ type: 'working', reps: '10', load: '40 kg', durationSeconds: null, ...overrides });
 const exercise = (overrides: Record<string, unknown> = {}) => ({ exerciseId: ID, series: [set()], ...overrides });
 const routine = (exercises: unknown[] = [exercise()]) => ({ baseWeek: [{ weekday: 'mon', title: 'Pierna', exercises }], overrides: [] });
 const meal = (overrides: Record<string, unknown> = {}) => ({ name: 'Desayuno', items: [{ foodName: 'Avena', portion: '1 taza' }], ...overrides });
@@ -80,7 +80,7 @@ describe('routine series and rest', () => {
   it('accepts the four set types and defaults a missing one to working', () => {
     const series = ['warmup', 'working', 'failure', 'drop'].map((type) => set({ type }));
     expect(check({ series }).error).toBeUndefined();
-    expect(saved({ series: [{ reps: '8' }] }).series).toEqual([{ type: 'working', reps: '8' }]);
+    expect(saved({ series: [{ reps: '8' }] }).series).toEqual([{ type: 'working', reps: '8', durationSeconds: null }]);
   });
 
   it('rejects an unknown set type', () => {
@@ -107,6 +107,14 @@ describe('routine series and rest', () => {
 
   it('drops the old sets, reps and load fields of the exercise', () => {
     expect(saved({ sets: 4, reps: '10', load: '5 kg' })).toEqual({ exerciseId: ID, series: [set()], rest: null });
+  });
+
+  it('accepts a target time in seconds up to two hours and rejects the rest', () => {
+    expect(saved({ series: [{ type: 'working', durationSeconds: 45 }] }).series).toEqual([{ type: 'working', durationSeconds: 45 }]);
+    expect(message({ series: [set({ durationSeconds: 7201 })] })).toBe('El tiempo debe estar entre 0 segundos y 2 horas.');
+    expect(message({ series: [set({ durationSeconds: -1 })] })).toBe('El tiempo debe estar entre 0 segundos y 2 horas.');
+    expect(message({ series: [set({ durationSeconds: 1.5 })] })).toBe('El tiempo debe estar entre 0 segundos y 2 horas.');
+    expect(message({ series: [set({ durationSeconds: 'rápido' })] })).toBe('El tiempo debe estar entre 0 segundos y 2 horas.');
   });
 
   it('caps and cleans reps and load of each set', () => {

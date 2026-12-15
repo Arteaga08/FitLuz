@@ -25,12 +25,13 @@ const session: RoutineSession = {
       nameSnapshot: 'Sentadilla con barra',
       categoryNameSnapshot: 'Pierna',
       equipmentNameSnapshot: 'Barra',
+      measure: 'reps_weight' as const,
       rest: 90,
       notes: 'Baja hasta donde la rodilla no moleste.',
       series: [
-        { type: 'warmup', reps: '10', load: '20' },
-        { type: 'working', reps: '10', load: '45' },
-        { type: 'working', reps: '8-12', load: 'banda roja' },
+        { type: 'warmup', reps: '10', load: '20', durationSeconds: null },
+        { type: 'working', reps: '10', load: '45', durationSeconds: null },
+        { type: 'working', reps: '8-12', load: 'banda roja', durationSeconds: null },
       ],
     },
   ],
@@ -221,15 +222,15 @@ describe('sanitizers', () => {
 describe('planLine', () => {
   it('summarizes warm-ups, working sets, load and rest', () => {
     const [exercise] = buildDraft({ sessionDay: '2026-12-08', session: { title: 'x', exercises: [{ ...session.exercises[0]!, series: [
-      { type: 'warmup', reps: '10', load: '20' },
-      { type: 'working', reps: '10', load: '45' },
-      { type: 'working', reps: '10', load: '45' },
+      { type: 'warmup', reps: '10', load: '20', durationSeconds: null },
+      { type: 'working', reps: '10', load: '45', durationSeconds: null },
+      { type: 'working', reps: '10', load: '45', durationSeconds: null },
     ] }] }, log: null }).exercises;
     expect(planLine(exercise!)).toBe('1 de aprox. + 2 × 10 · 45 kg · 90 s');
   });
 
   it('leaves out what the plan does not say', () => {
-    const [exercise] = buildDraft({ sessionDay: '2026-12-08', session: { title: 'x', exercises: [{ ...session.exercises[0]!, rest: null, series: [{ type: 'working', reps: '', load: '' }] }] }, log: null }).exercises;
+    const [exercise] = buildDraft({ sessionDay: '2026-12-08', session: { title: 'x', exercises: [{ ...session.exercises[0]!, rest: null, series: [{ type: 'working', reps: '', load: '', durationSeconds: null }] }] }, log: null }).exercises;
     expect(planLine(exercise!)).toBe('1 serie');
   });
 });
@@ -239,11 +240,11 @@ describe('setLabels and anyDone', () => {
     const state = buildDraft({
       sessionDay: '2026-12-08',
       session: { title: 'x', exercises: [{ ...session.exercises[0]!, series: [
-        { type: 'warmup', reps: '', load: '' },
-        { type: 'working', reps: '', load: '' },
-        { type: 'working', reps: '', load: '' },
-        { type: 'failure', reps: '', load: '' },
-        { type: 'drop', reps: '', load: '' },
+        { type: 'warmup', reps: '', load: '', durationSeconds: null },
+        { type: 'working', reps: '', load: '', durationSeconds: null },
+        { type: 'working', reps: '', load: '', durationSeconds: null },
+        { type: 'failure', reps: '', load: '', durationSeconds: null },
+        { type: 'drop', reps: '', load: '', durationSeconds: null },
       ] }] },
       log: null,
     });

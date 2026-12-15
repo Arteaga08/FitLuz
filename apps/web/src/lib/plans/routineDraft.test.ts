@@ -1,17 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { routineReducer, type RoutineDraft } from './routineDraft';
 
-const squat = { exerciseId: 'e1', name: 'Sentadilla' };
+const squat = { exerciseId: 'e1', name: 'Sentadilla', measure: 'reps_weight' as const };
 const empty: RoutineDraft = {};
 const add = (state: RoutineDraft) => routineReducer(state, { type: 'addExercise', day: 'mon', exercise: squat });
 const times = (state: RoutineDraft, count: number, step: (s: RoutineDraft) => RoutineDraft) =>
   Array.from({ length: count }).reduce<RoutineDraft>((current) => step(current), state);
 
 describe('routineReducer', () => {
+  it('keeps the measure of the exercise it adds', () => {
+    const plank = { exerciseId: 'e2', name: 'Plancha', measure: 'time' as const };
+    expect(routineReducer(empty, { type: 'addExercise', day: 'mon', exercise: plank }).mon?.exercises[0]?.measure).toBe('time');
+  });
+
+  it('sets the duration of a set', () => {
+    const plank = { exerciseId: 'e2', name: 'Plancha', measure: 'time' as const };
+    const state = routineReducer(empty, { type: 'addExercise', day: 'mon', exercise: plank });
+    const next = routineReducer(state, { type: 'setSet', day: 'mon', exercise: 0, set: 0, changes: { durationSeconds: 45 } });
+    expect(next.mon?.exercises[0]?.series[0]?.durationSeconds).toBe(45);
+  });
+
   it('creates the day when something is written in it', () => {
     expect(add(empty).mon).toEqual({
       title: '',
-      exercises: [{ ...squat, series: [{ type: 'working', reps: '', load: '' }], rest: '', notes: '' }],
+      exercises: [{ ...squat, series: [{ type: 'working', reps: '', load: '', durationSeconds: null }], rest: '', notes: '' }],
     });
     expect(routineReducer(empty, { type: 'setDayTitle', day: 'tue', title: 'Pierna' }).tue?.title).toBe('Pierna');
     expect(empty).toEqual({});
@@ -25,7 +37,7 @@ describe('routineReducer', () => {
   it('copies the last set and stops at 20', () => {
     const typed = routineReducer(add(empty), { type: 'setSet', day: 'mon', exercise: 0, set: 0, changes: { reps: '10', load: '40 kg' } });
     const addSet = (state: RoutineDraft) => routineReducer(state, { type: 'addSet', day: 'mon', exercise: 0 });
-    expect(addSet(typed).mon?.exercises[0]?.series[1]).toEqual({ type: 'working', reps: '10', load: '40 kg' });
+    expect(addSet(typed).mon?.exercises[0]?.series[1]).toEqual({ type: 'working', reps: '10', load: '40 kg', durationSeconds: null });
     const full = times(typed, 19, addSet);
     expect(full.mon?.exercises[0]?.series).toHaveLength(20);
     expect(addSet(full)).toBe(full);

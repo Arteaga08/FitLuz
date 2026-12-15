@@ -29,6 +29,7 @@ type PlanChanges = {
 const fromExercise = (exercise: RoutineExercise): ExerciseDraft => ({
   exerciseId: exercise.exerciseId,
   name: exercise.nameSnapshot,
+  measure: exercise.measure,
   series: exercise.series.map((set) => ({ ...set })),
   rest: exercise.rest === null ? '' : String(exercise.rest),
   notes: exercise.notes,

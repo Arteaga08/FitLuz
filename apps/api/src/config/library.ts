@@ -3,6 +3,7 @@ const MB = 1024 * 1024;
 
 const LIBRARY_TERM_NAME_MAX = 40;
 const EXERCISE_NAME_MAX = 80;
+const EXERCISE_MEASURES = ['reps_weight', 'time'] as const;
 const FOOD_NAME_MAX = 80;
 const FOOD_PORTION_MAX = 60;
 const LIBRARY_SEARCH_MAX = 80;
@@ -41,6 +42,7 @@ const STORAGE_FOLDERS = ['exercises', 'branding'] as const;
 
 export {
   EXERCISE_IMAGE_TYPES,
+  EXERCISE_MEASURES,
   EXERCISE_NAME_MAX,
   FOOD_AUTOCOMPLETE_MAX,
   FOOD_LIST_MAX,

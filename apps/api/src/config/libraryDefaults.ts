@@ -1,7 +1,8 @@
 // Starter catalog for seed-defaults. It is a sample to try the app with, in the same format a full catalog would use.
 // Keys are stable identifiers (never shown to users): the seed upserts by them and never touches her edits.
 type DefaultTerm = { key: string; name: string };
-type DefaultExercise = { key: string; name: string; categoryKey: string; equipmentKey: string };
+// measure is only written for the ones measured by time; the rest are reps and weight.
+type DefaultExercise = { key: string; name: string; categoryKey: string; equipmentKey: string; measure?: 'time' };
 
 const DEFAULT_CATEGORIES: readonly DefaultTerm[] = [
   { key: 'chest', name: 'Pecho' },
@@ -66,17 +67,17 @@ const DEFAULT_EXERCISES: readonly DefaultExercise[] = [
   { key: 'machine-calf-raise', name: 'Elevación de talones en máquina', categoryKey: 'calves', equipmentKey: 'machine' },
   { key: 'seated-calf-raise', name: 'Elevación de talones sentado con mancuerna', categoryKey: 'calves', equipmentKey: 'dumbbells' },
 
-  { key: 'plank', name: 'Plancha', categoryKey: 'abs', equipmentKey: 'bodyweight' },
+  { key: 'plank', name: 'Plancha', categoryKey: 'abs', equipmentKey: 'bodyweight', measure: 'time' },
   { key: 'crunch', name: 'Crunch abdominal', categoryKey: 'abs', equipmentKey: 'bodyweight' },
   { key: 'hanging-leg-raise', name: 'Elevación de piernas colgado', categoryKey: 'abs', equipmentKey: 'bodyweight' },
 
-  { key: 'treadmill-walk', name: 'Caminata en caminadora', categoryKey: 'cardio', equipmentKey: 'machine' },
-  { key: 'stationary-bike', name: 'Bicicleta estática', categoryKey: 'cardio', equipmentKey: 'machine' },
-  { key: 'jumping-jacks', name: 'Saltos de tijera', categoryKey: 'cardio', equipmentKey: 'bodyweight' },
+  { key: 'treadmill-walk', name: 'Caminata en caminadora', categoryKey: 'cardio', equipmentKey: 'machine', measure: 'time' },
+  { key: 'stationary-bike', name: 'Bicicleta estática', categoryKey: 'cardio', equipmentKey: 'machine', measure: 'time' },
+  { key: 'jumping-jacks', name: 'Saltos de tijera', categoryKey: 'cardio', equipmentKey: 'bodyweight', measure: 'time' },
 
-  { key: 'hip-mobility', name: 'Movilidad de cadera', categoryKey: 'mobility', equipmentKey: 'bodyweight' },
-  { key: 'thoracic-rotation', name: 'Rotación torácica', categoryKey: 'mobility', equipmentKey: 'bodyweight' },
-  { key: 'band-hamstring-stretch', name: 'Estiramiento de isquiotibiales con banda', categoryKey: 'mobility', equipmentKey: 'band' },
+  { key: 'hip-mobility', name: 'Movilidad de cadera', categoryKey: 'mobility', equipmentKey: 'bodyweight', measure: 'time' },
+  { key: 'thoracic-rotation', name: 'Rotación torácica', categoryKey: 'mobility', equipmentKey: 'bodyweight', measure: 'time' },
+  { key: 'band-hamstring-stretch', name: 'Estiramiento de isquiotibiales con banda', categoryKey: 'mobility', equipmentKey: 'band', measure: 'time' },
 ];
 
 export { DEFAULT_CATEGORIES, DEFAULT_EQUIPMENT, DEFAULT_EXERCISES };

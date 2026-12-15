@@ -1,4 +1,5 @@
 import type { PlanContent } from '@app/shared';
+import { EXERCISE_MEASURES } from '../config/library';
 import type { Logger } from '../config/logger';
 import { SET_TYPES, WEEKDAYS } from '../config/plans';
 import { AppError } from '../utils/AppError';
@@ -16,9 +17,13 @@ const everyRecord = (value: unknown, check: (entry: Record<string, unknown>) => 
   Array.isArray(value) && value.every((entry) => isRecord(entry) && check(entry));
 
 const isSet = (entry: Record<string, unknown>): boolean =>
-  (SET_TYPES as readonly unknown[]).includes(entry.type) && isString(entry.reps) && isString(entry.load);
+  (SET_TYPES as readonly unknown[]).includes(entry.type) &&
+  isString(entry.reps) &&
+  isString(entry.load) &&
+  (entry.durationSeconds === undefined || entry.durationSeconds === null || typeof entry.durationSeconds === 'number');
 const isExercise = (entry: Record<string, unknown>): boolean =>
   ['exerciseId', 'nameSnapshot', 'categoryNameSnapshot', 'equipmentNameSnapshot', 'notes'].every((key) => isString(entry[key])) &&
+  (entry.measure === undefined || (EXERCISE_MEASURES as readonly unknown[]).includes(entry.measure)) &&
   everyRecord(entry.series, isSet) &&
   (entry.rest === null || typeof entry.rest === 'number');
 

@@ -1,5 +1,7 @@
 import { Schema } from 'mongoose';
+import { EXERCISE_MEASURES } from '../config/library';
 import {
+  DURATION_SECONDS_MAX,
   EXERCISE_NOTES_MAX,
   FOOD_NAME_MAX,
   FOOD_PORTION_MAX,
@@ -19,7 +21,12 @@ import {
 const text = (max: number) => ({ type: String, default: '', trim: true, maxlength: max });
 
 const setSchema = new Schema(
-  { type: { type: String, enum: SET_TYPES, required: true }, reps: text(REPS_MAX), load: text(LOAD_MAX) },
+  {
+    type: { type: String, enum: SET_TYPES, required: true },
+    reps: text(REPS_MAX),
+    load: text(LOAD_MAX),
+    durationSeconds: { type: Number, default: null, min: 0, max: DURATION_SECONDS_MAX },
+  },
   { _id: false },
 );
 
@@ -29,6 +36,7 @@ const exerciseSchema = new Schema(
     nameSnapshot: { type: String, required: true },
     categoryNameSnapshot: { type: String, required: true },
     equipmentNameSnapshot: { type: String, required: true },
+    measure: { type: String, enum: EXERCISE_MEASURES, default: 'reps_weight' },
     series: { type: [setSchema], default: [] },
     rest: { type: Number, default: null, min: 0, max: REST_SECONDS_MAX },
     notes: text(EXERCISE_NOTES_MAX),

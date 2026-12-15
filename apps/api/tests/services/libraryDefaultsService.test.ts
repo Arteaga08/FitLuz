@@ -15,6 +15,18 @@ useTestDatabase('library_defaults_service_test');
 const service = () => createLibraryDefaultsService({ audit: createTestAudit() });
 const TOTAL = DEFAULT_CATEGORIES.length + DEFAULT_EQUIPMENT.length + DEFAULT_EXERCISES.length;
 
+describe('library defaults measure', () => {
+  it('seeds the seven sample exercises measured by time and the rest by reps and weight', async () => {
+    await service().seed();
+    const stored = await Exercise.find().lean();
+    expect(stored.filter((exercise) => exercise.measure === 'time').map((exercise) => exercise.name).sort()).toEqual(
+      DEFAULT_EXERCISES.filter((exercise) => exercise.measure === 'time').map((exercise) => exercise.name).sort(),
+    );
+    expect(stored.filter((exercise) => exercise.measure === 'time')).toHaveLength(7);
+    expect(stored.filter((exercise) => exercise.measure === 'reps_weight')).toHaveLength(29);
+  });
+});
+
 describe('library defaults data', () => {
   it('has 12 categories, 8 equipment and 3 sample exercises per category', () => {
     expect(DEFAULT_CATEGORIES).toHaveLength(12);

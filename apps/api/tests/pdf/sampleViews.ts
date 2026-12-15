@@ -9,7 +9,8 @@ const move = (name: string, equipment: string, notes = ''): RoutineExercise => (
   nameSnapshot: name,
   categoryNameSnapshot: 'Categoría',
   equipmentNameSnapshot: equipment,
-  series: Array.from({ length: 4 }, () => ({ type: 'working' as const, reps: '10-12', load: '40 kg' })),
+  measure: 'reps_weight' as const,
+  series: Array.from({ length: 4 }, () => ({ type: 'working' as const, reps: '10-12', load: '40 kg', durationSeconds: null })),
   rest: 90,
   notes,
 });

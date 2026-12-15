@@ -8,7 +8,7 @@ import { totalDays } from '../utils/planWeeks';
 import type { ExerciseService, ExerciseSnapshot } from './exerciseService';
 import type { FoodInput, FoodService } from './foodService';
 
-type SetInput = { type: SetType; reps?: string; load?: string };
+type SetInput = { type: SetType; reps?: string; load?: string; durationSeconds?: number | null };
 type ExerciseInput = { exerciseId: string; series: SetInput[]; rest?: number | null; notes?: string };
 type SessionInput = { title?: string; exercises: ExerciseInput[] };
 type BaseWeekInput = Array<SessionInput & { weekday: Weekday }>;
@@ -78,7 +78,13 @@ const createPlanContent = ({ exercises, foods, logger }: PlanContentDeps) => {
       nameSnapshot: snapshot.name,
       categoryNameSnapshot: snapshot.categoryName,
       equipmentNameSnapshot: snapshot.equipmentName,
-      series: input.series.map((set) => ({ type: set.type, reps: set.reps ?? '', load: set.load ?? '' })),
+      measure: snapshot.measure,
+      // A set only keeps what its exercise measures: time, or reps and weight.
+      series: input.series.map((set) =>
+        snapshot.measure === 'time'
+          ? { type: set.type, reps: '', load: '', durationSeconds: set.durationSeconds ?? null }
+          : { type: set.type, reps: set.reps ?? '', load: set.load ?? '', durationSeconds: null },
+      ),
       rest: input.rest ?? null,
       notes: input.notes ?? '',
     };
