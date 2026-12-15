@@ -15,6 +15,8 @@ type CalendarDaysProps = {
   onPick: (iso: string) => void;
   /** Some days only, like the ones with a record. The others can be walked over but not picked. */
   isAllowed?: ((iso: string) => boolean) | undefined;
+  /** Days that get a dot, like the ones she trained. It is also said to a screen reader. */
+  marked?: ((iso: string) => boolean) | undefined;
 };
 
 const nextDay = (key: string, shift: boolean, day: string): string | null => {
@@ -41,7 +43,7 @@ const nextDay = (key: string, shift: boolean, day: string): string | null => {
 };
 
 // One month. Only the focused day is reachable with Tab; arrows move between days.
-const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPick, isAllowed }: CalendarDaysProps) => {
+const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPick, isAllowed, marked }: CalendarDaysProps) => {
   const button = useRef<HTMLButtonElement>(null);
   const moved = useRef(autoFocus);
 
@@ -83,11 +85,14 @@ const CalendarDays = ({ focused, selected, min, max, autoFocus, onFocusDay, onPi
                     disabled={day < min || day > max}
                     aria-disabled={(isAllowed && !isAllowed(day)) || undefined}
                     aria-pressed={day === selected}
-                    aria-label={formatCalendarDay(day)}
+                    aria-label={`${formatCalendarDay(day)}${marked?.(day) ? messages.records.withTraining : ''}`}
                     onClick={() => (!isAllowed || isAllowed(day)) && onPick(day)}
-                    className="h-10 w-full rounded-control hover:enabled:bg-border aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:opacity-45 aria-disabled:hover:bg-transparent! aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand"
+                    className="relative h-10 w-full rounded-control hover:enabled:bg-border aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:opacity-45 aria-disabled:hover:bg-transparent! aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand"
                   >
                     {parts(day).day}
+                    {marked?.(day) && (
+                      <span aria-hidden="true" className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-brand-strong" />
+                    )}
                   </button>
                 )}
               </td>

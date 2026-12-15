@@ -44,6 +44,7 @@ Ajustes a la maqueta por DESIGN.md: el selector de sesión no usa Sora, se dibuj
   - Guardado: `PUT` en cada ✓ con `version`; un 409 muestra error inline y recarga; fuera de la ventana de 7 días es solo lectura.
   - `components/portal/today/TodayPage.tsx` con "Hoy toca descanso" + "Elegir sesión" y "Aún no tienes rutina" (404).
 - **Bloque 2 — Semana e Historial.** 🧪 `lib/workout/weekView.ts`, `WeekList`, `HistoryList`, selector de día (futuros deshabilitados en Historial, punto en días entrenados), rutas `semana` e `historial`.
+  - Decidido el 2026-12-15 (tras F7x): Semana es la **semana del plan** (`/portal/week?week=n`, puede ir de miércoles a martes), con flechas y "Elegir día"; Historial muestra **una tarjeta por sesión** bajo el día, en el orden en que se empezaron; los dos son **solo lectura** (solo Hoy escribe). Se agrupa por `date` y se invierte la lista newest-first del servidor para ordenar por inicio (`lib/workout/logDays.ts`, `planWeek.ts`). La API solo deja ver 30 días, así que semanas más viejas salen sin marcas de "Hecho".
 - **Bloque 3 — Mi plan y Mi resumen.** `PlanPage` (Dieta/Rutina, PDF, sin plan), `SummaryPage`, 🧪 `lib/workout/encouragement.ts`. Cierre de F7a: `requesting-code-review`, `verification-before-completion`.
 
 ### F7b — Libreta de la dueña (`feat/f7b-owner-log`)

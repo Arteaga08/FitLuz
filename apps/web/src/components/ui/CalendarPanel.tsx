@@ -16,6 +16,7 @@ type CalendarPanelProps = {
   startWithYear: boolean;
   onPick: (iso: string) => void;
   isAllowed?: ((iso: string) => boolean) | undefined;
+  marked?: ((iso: string) => boolean) | undefined;
 };
 
 type View = 'years' | 'months' | 'days';
@@ -23,7 +24,7 @@ type View = 'years' | 'months' | 'days';
 const pad = (value: number) => String(value).padStart(2, '0');
 const arrow = 'grid size-11 shrink-0 place-items-center rounded-control hover:enabled:bg-border';
 
-const CalendarPanel = ({ value, initial, min, max, startWithYear, onPick, isAllowed }: CalendarPanelProps) => {
+const CalendarPanel = ({ value, initial, min, max, startWithYear, onPick, isAllowed, marked }: CalendarPanelProps) => {
   const [view, setView] = useState<View>(startWithYear && !value ? 'years' : 'days');
   const [focused, setFocused] = useState(clampIso(value || initial, min, max));
   const [fromChoices, setFromChoices] = useState(false);
@@ -99,6 +100,7 @@ const CalendarPanel = ({ value, initial, min, max, startWithYear, onPick, isAllo
         onFocusDay={setFocused}
         onPick={onPick}
         isAllowed={isAllowed}
+        marked={marked}
       />
     </>
   );

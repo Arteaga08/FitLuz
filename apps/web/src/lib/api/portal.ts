@@ -7,10 +7,10 @@ const logUrl = (date: string, session: string) =>
   `/portal/workout-logs/${encodeURIComponent(date)}?session=${encodeURIComponent(session)}`;
 
 const portalApi = {
-  /** The week of the active plan with today's date; null when she has no active plan yet (404). */
-  week: async (): Promise<PortalWeekDto | null> => {
+  /** A week of the active plan (the current one without a number) with today's date; null when she has no active plan yet (404). */
+  week: async (weekNumber?: number): Promise<PortalWeekDto | null> => {
     try {
-      return await api.get<PortalWeekDto>('/portal/week');
+      return await api.get<PortalWeekDto>(weekNumber === undefined ? '/portal/week' : `/portal/week?week=${weekNumber}`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
