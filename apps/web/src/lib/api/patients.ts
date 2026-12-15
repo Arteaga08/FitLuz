@@ -8,7 +8,9 @@ import type {
   PortalAccessDto,
   PortalInvitationDto,
   TagDto,
+  WorkoutLogDto,
 } from '@app/shared';
+import type { CommentsBody } from '@/lib/workout/fileComments';
 import type { PatientInput } from '@/lib/patients/patientForm';
 import { api } from './client';
 
@@ -20,7 +22,11 @@ const one = (id: string) => `/patients/${encodeURIComponent(id)}`;
 
 const patientsApi = {
   list: ({ search, status, page }: ListQuery) => {
-    const query = new URLSearchParams({ status, page: String(page), limit: String(PAGE_SIZE) });
+    const query = new URLSearchParams({
+      status,
+      page: String(page),
+      limit: String(PAGE_SIZE),
+    });
     if (search) query.set('search', search);
     return api.page<PatientSummary>(`/patients?${query}`);
   },
@@ -36,6 +42,10 @@ const patientsApi = {
   access: (id: string) => api.get<PortalAccessDto>(`${one(id)}/portal-access`),
   invite: (id: string) => api.post<PortalInvitationDto>(`${one(id)}/portal-access/invitation`),
   revoke: (id: string) => api.delete(`${one(id)}/portal-access`),
+  /** The last thirty days of what the patient logged, newest first. */
+  workoutLogs: (id: string) => api.get<WorkoutLogDto[]>(`${one(id)}/workout-logs`),
+  commentWorkoutLog: (id: string, logId: string, body: CommentsBody) =>
+    api.put<WorkoutLogDto>(`${one(id)}/workout-logs/${encodeURIComponent(logId)}/comments`, body),
   tags: () => api.get<TagDto[]>('/tags'),
 };
 

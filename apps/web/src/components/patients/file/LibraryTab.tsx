@@ -17,6 +17,7 @@ import { formatDayMonth } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
 import { libraryAccessView } from '@/lib/patients/libraryAccess';
 import { LoadError } from '../LoadError';
+import { FileLog } from './log/FileLog';
 
 const text = messages.libraryTab;
 
@@ -63,51 +64,54 @@ const LibraryTab = ({ patient }: { patient: PatientDetail }) => {
     });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Chip tone={view.tone}>{view.label}</Chip>
-        <span className="text-[0.8125rem] text-muted">{view.detail}</span>
-      </div>
-      <div className="flex flex-col items-start gap-2">
-        {view.action === 'invite' ? (
-          <Button loading={busy} loadingText={text.inviting} onClick={invite}>
-            <PlusIcon weight="bold" size={18} aria-hidden="true" />
-            {text.invite}
-          </Button>
-        ) : (
-          <Button
-            variant="danger"
-            onClick={() => {
-              setFailure('');
-              setAsking(true);
-            }}
-          >
-            {text.revoke}
-          </Button>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Chip tone={view.tone}>{view.label}</Chip>
+          <span className="text-[0.8125rem] text-muted">{view.detail}</span>
+        </div>
+        <div className="flex flex-col items-start gap-2">
+          {view.action === 'invite' ? (
+            <Button loading={busy} loadingText={text.inviting} onClick={invite}>
+              <PlusIcon weight="bold" size={18} aria-hidden="true" />
+              {text.invite}
+            </Button>
+          ) : (
+            <Button
+              variant="danger"
+              onClick={() => {
+                setFailure('');
+                setAsking(true);
+              }}
+            >
+              {text.revoke}
+            </Button>
+          )}
+          {failure && !asking && <InlineError>{failure}</InlineError>}
+        </div>
+        {invitation && (
+          <LinkShare
+            key={invitation.url}
+            url={invitation.url}
+            phone={patient.phone}
+            message={text.message(patient.firstName, invitation.url)}
+            note={text.expires(formatDayMonth(invitation.expiresAt))}
+          />
         )}
-        {failure && !asking && <InlineError>{failure}</InlineError>}
-      </div>
-      {invitation && (
-        <LinkShare
-          key={invitation.url}
-          url={invitation.url}
-          phone={patient.phone}
-          message={text.message(patient.firstName, invitation.url)}
-          note={text.expires(formatDayMonth(invitation.expiresAt))}
+        <ConfirmDialog
+          open={asking}
+          title={text.confirm.title}
+          text={text.confirm.text}
+          confirm={text.confirm.confirm}
+          busyText={text.confirm.busy}
+          busy={busy}
+          error={failure}
+          variant="danger"
+          onConfirm={revoke}
+          onClose={() => setAsking(false)}
         />
-      )}
-      <ConfirmDialog
-        open={asking}
-        title={text.confirm.title}
-        text={text.confirm.text}
-        confirm={text.confirm.confirm}
-        busyText={text.confirm.busy}
-        busy={busy}
-        error={failure}
-        variant="danger"
-        onConfirm={revoke}
-        onClose={() => setAsking(false)}
-      />
+      </div>
+      <FileLog patientId={patient.id} />
     </div>
   );
 };

@@ -53,5 +53,5 @@ const setsLine = (exercise: { measure: WorkoutExercise['measure']; sets: (Pick<W
     .filter((item) => item !== '')
     .join(', ');
 
-export { groupByDay, logsOn, sessionTimes, setsLine };
+export { groupByDay, logsOn, sessionTimes, setsLine, setText };
 export type { LogDay };
