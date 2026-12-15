@@ -1,6 +1,6 @@
 import type { DietContent, DietMeal, PlanDetail, RoutineExercise, RoutineSession, RoutineSet, SetType, Weekday } from '@app/shared';
 import { formatCalendarDay, parseCalendarDay } from '../../utils/calendarDay';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatRest, formatShortDay, printable } from '../../utils/pdfFormat';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatDuration, formatRest, formatShortDay, printable } from '../../utils/pdfFormat';
 import { weekRange, weekdayOf } from '../../utils/planWeeks';
 import { CELL_SIDES, columnWidths, fitRows } from './dietFit';
 import { fitRoutine } from './routineFit';
@@ -31,15 +31,17 @@ const groupSets = (series: readonly RoutineSet[]): SetGroup[] => {
   const groups: SetGroup[] = [];
   for (const set of series) {
     const last = groups.at(-1);
-    if (last && last.type === set.type && last.reps === set.reps && last.load === set.load) last.count += 1;
+    if (last && last.type === set.type && last.reps === set.reps && last.load === set.load && last.durationSeconds === set.durationSeconds) last.count += 1;
     else groups.push({ ...set, count: 1 });
   }
   return groups;
 };
 
-const groupVolume = ({ count, type, reps }: SetGroup): string => {
+const groupVolume = ({ count, type, reps, durationSeconds }: SetGroup): string => {
   const label = SET_LABELS[type];
   const head = label ? `${count} ${label}` : `${count}`;
+  // A time exercise says how long each set lasts; the others, how many reps.
+  if (durationSeconds !== null) return `${head} × ${formatDuration(durationSeconds)}`;
   if (reps) return `${head} × ${printable(reps)}`;
   return label ? head : `${count} series`;
 };

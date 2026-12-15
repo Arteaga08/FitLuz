@@ -39,7 +39,7 @@ describe('weekly routine on one sheet', () => {
   });
 
   it('tightens the layout when the sets of each exercise take several lines', () => {
-    const mixed = ['warmup', 'working', 'failure', 'drop'].map((type, index) => ({ type, reps: `${12 - index}`, load: '40 kg' }));
+    const mixed = ['warmup', 'working', 'failure', 'drop'].map((type, index) => ({ type, reps: `${12 - index}`, load: '40 kg', durationSeconds: null }));
     const routine = routineOf(5, 6);
     routine.baseWeek.forEach((day) => day.exercises.forEach((entry) => (entry.series = mixed as typeof entry.series)));
     expect(viewOf(routineOf(5, 6)).routine?.scale).toBeGreaterThan(viewOf(routine).routine?.scale ?? 1);

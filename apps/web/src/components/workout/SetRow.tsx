@@ -1,4 +1,5 @@
 import { CheckIcon, NotePencilIcon } from '@phosphor-icons/react/ssr';
+import { DurationCell } from '@/components/plans/DurationCell';
 import { messages } from '@/lib/messages/es-MX';
 import type { SetDraft } from '@/lib/workout/sessionDraft';
 
@@ -12,6 +13,10 @@ type SetRowProps = {
   name: string;
   noteOpen: boolean;
   onField: (field: SetField, value: string) => void;
+  /** The time of a time set, in whole seconds. */
+  onDuration: (seconds: number | null) => void;
+  /** What the stopwatch of this set reads while it runs; null when it is not running. */
+  liveSeconds: number | null;
   onToggleDone: () => void;
   onToggleNote: () => void;
   onNote: (note: string) => void;
@@ -23,7 +28,7 @@ const input =
 
 // Five cells of the grid of the exercise. Reps and weight come with the suggestion of the plan: dashed and muted until
 // she types or ticks them, so nobody takes a suggestion for something she did.
-const SetRow = ({ set, label, name, noteOpen, onField, onToggleDone, onToggleNote, onNote, onCommit }: SetRowProps) => {
+const SetRow = ({ set, label, name, noteOpen, onField, onDuration, liveSeconds, onToggleDone, onToggleNote, onNote, onCommit }: SetRowProps) => {
   const suggested = !set.edited && !set.done;
   const value = suggested ? 'border-dashed font-normal text-muted' : 'font-bold';
   const numeric = (field: SetField, mode: 'numeric' | 'decimal', aria: string, current: string, hint?: string) => (
@@ -53,8 +58,23 @@ const SetRow = ({ set, label, name, noteOpen, onField, onToggleDone, onToggleNot
         <span>{label}</span>
         <NotePencilIcon weight={set.note ? 'fill' : 'bold'} size={13} aria-hidden="true" className="text-muted" />
       </button>
-      {numeric('reps', 'numeric', text.repsAria(name), set.reps, set.hintReps)}
-      {numeric('weightKg', 'decimal', text.weightAria(name), set.weightKg, set.hintLoad)}
+      {set.measure === 'time' ? (
+        <div className="col-span-2 w-full min-w-0">
+          <DurationCell
+            large
+            label={text.timeAria(name)}
+            seconds={liveSeconds ?? set.durationSeconds}
+            suggested={suggested && liveSeconds === null}
+            onChange={onDuration}
+            onBlur={onCommit}
+          />
+        </div>
+      ) : (
+        <>
+          {numeric('reps', 'numeric', text.repsAria(name), set.reps, set.hintReps)}
+          {numeric('weightKg', 'decimal', text.weightAria(name), set.weightKg, set.hintLoad)}
+        </>
+      )}
       {numeric('rir', 'numeric', text.rirAria(name), set.rir)}
       <button
         type="button"

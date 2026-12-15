@@ -1,4 +1,4 @@
-import type { OwnerWorkoutExercise, OwnerWorkoutSet, RoutineExercise, SetType } from '@app/shared';
+import type { ExerciseMeasure, OwnerWorkoutExercise, OwnerWorkoutSet, RoutineExercise, SetType } from '@app/shared';
 import { AppError } from '../utils/AppError';
 import type { StoredOwnerContent, StoredOwnerExercise } from './ownerWorkoutLogCodec';
 import { UNKNOWN_ENTRY_MESSAGE, createClaims, mergeSetList, newEntryId, optional, withText } from './workoutContent';
@@ -14,6 +14,8 @@ type MergeOwnerContext = {
   routine: readonly RoutineExercise[];
   // Library names of the exercises that are not in the routine or in the log yet, by exercise id.
   names: ReadonlyMap<string, string>;
+  // Library measure of those same exercises; one that is not there reads as reps_weight.
+  measures: ReadonlyMap<string, ExerciseMeasure>;
   stored: StoredOwnerExercise[];
   // null unless the log is being saved on its own day: a correction made later does not make up a time for a tick.
   stampAt: string | null;
@@ -21,14 +23,14 @@ type MergeOwnerContext = {
 
 const UNKNOWN_EXERCISE_MESSAGE = 'Ese ejercicio ya no existe en tu biblioteca.';
 
-type RoutineSlot = { nameSnapshot: string; types: SetType[] };
+type RoutineSlot = { nameSnapshot: string; measure: ExerciseMeasure; types: SetType[] };
 
 // The n-th time an exercise appears in her routine is paired with the n-th time it appears in the log.
 const createRoutineSlots = (routine: readonly RoutineExercise[]) => {
   const slots = new Map<string, RoutineSlot[]>();
   for (const exercise of routine) {
     const list = slots.get(exercise.exerciseId) ?? [];
-    list.push({ nameSnapshot: exercise.nameSnapshot, types: exercise.series.map((set) => set.type) });
+    list.push({ nameSnapshot: exercise.nameSnapshot, measure: exercise.measure, types: exercise.series.map((set) => set.type) });
     slots.set(exercise.exerciseId, list);
   }
   const taken = new Map<string, number>();
@@ -49,7 +51,7 @@ const slotsOf = (types: readonly SetType[]) => (position: number, input: OwnerSe
 
 // Her new version of one session. An exercise of the routine takes its name and the types of its sets from the
 // routine; one that is not in the routine is an extra exercise, named from the library.
-const mergeOwnerExercises = (input: OwnerExerciseInput[], { routine, names, stored, stampAt }: MergeOwnerContext): StoredOwnerExercise[] => {
+const mergeOwnerExercises = (input: OwnerExerciseInput[], { routine, names, measures, stored, stampAt }: MergeOwnerContext): StoredOwnerExercise[] => {
   const claims = createClaims(stored);
   const nextSlot = createRoutineSlots(routine);
   return input.map((exercise) => {
@@ -60,14 +62,17 @@ const mergeOwnerExercises = (input: OwnerExerciseInput[], { routine, names, stor
     const isExtra = previous ? previous.extra : fromRoutine === undefined;
     const nameSnapshot = previous?.nameSnapshot ?? fromRoutine?.nameSnapshot ?? names.get(exercise.exerciseId);
     if (nameSnapshot === undefined) throw new AppError(UNKNOWN_EXERCISE_MESSAGE, 400);
+    // The measure it was logged with, then the routine's, then the library's.
+    const measure = previous?.measure ?? fromRoutine?.measure ?? measures.get(exercise.exerciseId) ?? 'reps_weight';
     // If the routine no longer has the exercise, the sets already logged speak.
     const types = fromRoutine?.types ?? previous?.sets.filter((set) => !set.extra).map((set) => set.type) ?? [];
     const base: StoredOwnerExercise = {
       id: previous?.id ?? newEntryId(),
       exerciseId: exercise.exerciseId,
       nameSnapshot,
+      measure,
       extra: isExtra,
-      sets: mergeSetList(exercise.sets, previous?.sets ?? [], isExtra ? ownSlot : slotsOf(types), stampAt),
+      sets: mergeSetList(exercise.sets, previous?.sets ?? [], isExtra ? ownSlot : slotsOf(types), measure, stampAt),
     };
     return withText(base, 'note', exercise.note);
   });
@@ -87,6 +92,7 @@ const publicSet = (set: StoredWorkoutSet): OwnerWorkoutSet => ({
   done: set.done,
   ...optional('reps', set.reps),
   ...optional('weightKg', set.weightKg),
+  ...optional('durationSeconds', set.durationSeconds),
   ...optional('rir', set.rir),
   ...optional('note', set.note),
 });
@@ -99,6 +105,7 @@ const publicOwnerContent = (content: StoredOwnerContent): { sessionTitle: string
     id: exercise.id,
     exerciseId: exercise.exerciseId,
     nameSnapshot: exercise.nameSnapshot,
+    measure: exercise.measure,
     extra: exercise.extra,
     sets: exercise.sets.map(publicSet),
     ...optional('note', exercise.note),

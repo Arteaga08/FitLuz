@@ -45,13 +45,14 @@ const log = (overrides: Partial<WorkoutLogDto> = {}): WorkoutLogDto => ({
   updatedAt: '2026-12-08T17:00:00.000Z',
   startedAt: null,
   finishedAt: null,
-  summary: { setCount: 0, volumeKg: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] },
+  summary: { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] },
   sessionTitle: 'Pierna',
   exercises: [
     {
       id: 'e1e1e1e1e1e1e1e1',
       exerciseId: EX_ID,
       nameSnapshot: 'Sentadilla con barra',
+      measure: 'reps_weight',
       coachComment: 'Quédate en 40 kg.',
       sets: [
         { id: 's1s1s1s1s1s1s1s1', type: 'warmup', extra: false, done: true, reps: 10, weightKg: 20 },
@@ -287,5 +288,68 @@ describe('a day that can be finished', () => {
     state = sessionReducer(state, { type: 'setField', exercise: 0, set: 2, field: 'reps', value: '10' });
     state = sessionReducer(state, { type: 'setField', exercise: 0, set: 2, field: 'weightKg', value: '30' });
     expect(sessionComplete(state)).toBe(true);
+  });
+});
+
+describe('a time exercise', () => {
+  const plank: RoutineSession = {
+    title: 'Core',
+    exercises: [
+      {
+        ...session.exercises[0]!,
+        exerciseId: 'c'.repeat(24),
+        nameSnapshot: 'Plancha',
+        measure: 'time',
+        series: [
+          { type: 'working', reps: '', load: '', durationSeconds: 45 },
+          { type: 'working', reps: '', load: '', durationSeconds: 45 },
+        ],
+      },
+    ],
+  };
+  const start = () => buildDraft({ sessionDay: '2026-12-08', session: plank, log: null });
+
+  it('suggests the target time of the plan and no reps or weight', () => {
+    expect(start().exercises[0]!.sets[0]).toMatchObject({ measure: 'time', durationSeconds: 45, reps: '', weightKg: '', edited: false });
+    expect(planLine(start().exercises[0]!)).toBe('2 × 45 s · desc. 90 s'.replace('desc. ', ''));
+  });
+
+  it('sends the duration and RER, never reps or weight, once the set is ticked', () => {
+    let state = sessionReducer(start(), { type: 'setDuration', exercise: 0, set: 0, seconds: 50 });
+    state = sessionReducer(state, { type: 'setField', exercise: 0, set: 0, field: 'rir', value: '2' });
+    state = sessionReducer(state, { type: 'toggleDone', exercise: 0, set: 0 });
+    expect(toSaveBody(state).exercises[0]!.sets[0]).toEqual({ done: true, durationSeconds: 50, rir: 2 });
+  });
+
+  it('does not send the suggestion nobody touched', () => {
+    expect(toSaveBody(start()).exercises[0]!.sets[0]).toEqual({ done: false });
+  });
+
+  it('asks for the time and RER, not for reps and weight, to count a set as complete', () => {
+    let state = sessionReducer(start(), { type: 'toggleDone', exercise: 0, set: 0 });
+    expect(incompleteCount(state)).toBe(2);
+    state = sessionReducer(state, { type: 'setField', exercise: 0, set: 0, field: 'rir', value: '1' });
+    expect(incompleteCount(state)).toBe(1);
+  });
+
+  it('reads the saved duration and keeps the measure of the log', () => {
+    const saved = log({
+      exercises: [
+        {
+          id: 'e1e1e1e1e1e1e1e1',
+          exerciseId: 'c'.repeat(24),
+          nameSnapshot: 'Plancha',
+          measure: 'time',
+          sets: [{ id: 's1s1s1s1s1s1s1s1', type: 'working', extra: false, done: true, durationSeconds: 60, rir: 1 }],
+        },
+      ],
+    });
+    const draft = buildDraft({ sessionDay: '2026-12-08', session: plank, log: saved });
+    expect(draft.exercises[0]!.sets[0]).toMatchObject({ measure: 'time', durationSeconds: 60, edited: true, rir: '1' });
+  });
+
+  it('adds an extra set that is a time set too', () => {
+    const state = sessionReducer(start(), { type: 'addSet', exercise: 0 });
+    expect(state.exercises[0]!.sets[2]).toMatchObject({ measure: 'time', extra: true, durationSeconds: 45 });
   });
 });

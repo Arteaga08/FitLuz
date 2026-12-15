@@ -51,6 +51,13 @@ const formatRest = (seconds: number | null): string => {
   return `desc. ${parts.join(' ')}`;
 };
 
+// Target time of a set from whole seconds: "45 s", "5 min" or "1 min 30 s".
+const formatDuration = (seconds: number): string => {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return seconds % 60 === 0 ? `${minutes} min` : `${minutes} min ${seconds % 60} s`;
+};
+
 // Both are YYYY-MM-DD: one year less while the birthday has not arrived.
 const ageOn = (birthDate: string, today: string): number =>
   Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
@@ -62,6 +69,7 @@ export {
   ageOn,
   formatChange,
   formatDay,
+  formatDuration,
   formatHeight,
   formatInstantDay,
   formatMoney,

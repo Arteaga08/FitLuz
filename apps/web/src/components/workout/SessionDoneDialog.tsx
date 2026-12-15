@@ -12,15 +12,17 @@ const kilos = (value: number) => `${value.toLocaleString('es-MX')} kg`;
 type Stat = { label: string; value: string };
 
 const statsOf = ({ summary, startedAt, finishedAt }: WorkoutLogDto): Stat[] => {
-  const { setCount, volumeKg, volumeDiffKg, progressedCount, durationMinutes, exercises } = summary;
+  const { setCount, volumeKg, timeMinutes, volumeDiffKg, progressedCount, durationMinutes, exercises } = summary;
   const diff = volumeDiffKg === null ? '—' : `${volumeDiffKg >= 0 ? '+' : '−'}${kilos(Math.abs(volumeDiffKg))}`;
   return [
     { label: text.started, value: startedAt ? formatTime(startedAt) : '—' },
     { label: text.finished, value: finishedAt ? formatTime(finishedAt) : '—' },
     { label: text.duration, value: durationMinutes === null ? '—' : `${durationMinutes} ${text.minutes}` },
     { label: text.sets, value: String(setCount) },
-    { label: text.volume, value: kilos(volumeKg) },
-    { label: text.versus, value: diff },
+    // Time exercises add no weight: their minutes are shown apart, and the weight only when there was some.
+    ...(volumeKg > 0 || timeMinutes === 0 ? [{ label: text.volume, value: kilos(volumeKg) }] : []),
+    ...(timeMinutes > 0 ? [{ label: text.time, value: `${timeMinutes.toLocaleString('es-MX')} ${text.minutes}` }] : []),
+    ...(volumeKg > 0 || timeMinutes === 0 ? [{ label: text.versus, value: diff }] : []),
     { label: text.progressed, value: text.of(progressedCount, exercises.length) },
   ];
 };

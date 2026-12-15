@@ -1,4 +1,5 @@
-import type { RoutineExercise, RoutineSession, RoutineSet, SetType, WorkoutExercise, WorkoutLogDto, WorkoutSet } from '@app/shared';
+import type { ExerciseMeasure, RoutineExercise, RoutineSession, RoutineSet, SetType, WorkoutExercise, WorkoutLogDto, WorkoutSet } from '@app/shared';
+import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 
 const text = messages.workout.plan;
@@ -11,11 +12,15 @@ type SetDraft = {
   /** Missing until the server has saved the set. */
   id?: string;
   type: SetType;
+  /** A time set takes a duration and RER; the others, reps, weight and RER. */
+  measure: ExerciseMeasure;
   extra: boolean;
   done: boolean;
   /** As typed. Until she edits or ticks the set, reps and weight are only the suggestion of the plan. */
   reps: string;
   weightKg: string;
+  /** Whole seconds of a time set; null = nothing yet. Until she edits or ticks it, it is the target of the plan. */
+  durationSeconds: number | null;
   rir: string;
   note: string;
   edited: boolean;
@@ -29,6 +34,7 @@ type ExerciseDraft = {
   id?: string;
   exerciseId: string;
   name: string;
+  measure: ExerciseMeasure;
   /** Seconds of rest of the plan; null = not said. */
   rest: number | null;
   /** The note of the plan for this exercise. */
@@ -47,7 +53,7 @@ type SessionDraft = {
   exercises: ExerciseDraft[];
 };
 
-type SaveSetBody = { id?: string; reps?: number; weightKg?: number; rir?: number; done: boolean; note?: string };
+type SaveSetBody = { id?: string; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done: boolean; note?: string };
 type SaveExerciseBody = { id?: string; exerciseId: string; note?: string; sets: SaveSetBody[] };
 type SaveWorkoutBody = { version: number; sessionDay: string; exercises: SaveExerciseBody[] };
 
@@ -56,32 +62,35 @@ const NUMBER = /^\d+([.,]\d+)?$/;
 const suggestion = (value: string): string => (NUMBER.test(value.trim()) ? value.trim().replace(',', '.') : '');
 const hint = (value: string): string => (value.trim() !== '' && suggestion(value) === '' ? value.trim() : '');
 
-const planSet = (planned: RoutineSet): SetDraft => ({
+const planSet = (planned: RoutineSet, measure: ExerciseMeasure): SetDraft => ({
   type: planned.type,
+  measure,
   extra: false,
   done: false,
-  reps: suggestion(planned.reps),
-  weightKg: suggestion(planned.load),
+  reps: measure === 'time' ? '' : suggestion(planned.reps),
+  weightKg: measure === 'time' ? '' : suggestion(planned.load),
+  durationSeconds: measure === 'time' ? planned.durationSeconds : null,
   rir: '',
   note: '',
   edited: false,
-  hintReps: hint(planned.reps),
-  hintLoad: hint(planned.load),
+  hintReps: measure === 'time' ? '' : hint(planned.reps),
+  hintLoad: measure === 'time' ? '' : hint(planned.load),
 });
 
 const exerciseFromPlan = (planned: RoutineExercise): ExerciseDraft => ({
   exerciseId: planned.exerciseId,
   name: planned.nameSnapshot,
+  measure: planned.measure,
   rest: planned.rest,
   hint: planned.notes,
   planSets: planned.series,
   note: '',
-  sets: planned.series.map(planSet),
+  sets: planned.series.map((set) => planSet(set, planned.measure)),
 });
 
-const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined): SetDraft => {
-  const edited = saved.done || saved.reps !== undefined || saved.weightKg !== undefined;
-  const base = planned ? planSet(planned) : { ...planSet({ type: saved.type, reps: '', load: '', durationSeconds: null }) };
+const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined, measure: ExerciseMeasure): SetDraft => {
+  const edited = saved.done || saved.reps !== undefined || saved.weightKg !== undefined || saved.durationSeconds !== undefined;
+  const base = planSet(planned ?? { type: saved.type, reps: '', load: '', durationSeconds: null }, measure);
   return {
     ...base,
     id: saved.id,
@@ -91,6 +100,7 @@ const logSet = (saved: WorkoutSet, planned: RoutineSet | undefined): SetDraft =>
     // A set with nothing typed keeps offering the plan.
     reps: edited ? String(saved.reps ?? '') : base.reps,
     weightKg: edited ? String(saved.weightKg ?? '') : base.weightKg,
+    durationSeconds: edited ? (saved.durationSeconds ?? null) : base.durationSeconds,
     rir: saved.rir === undefined ? '' : String(saved.rir),
     note: saved.note ?? '',
     edited,
@@ -106,12 +116,14 @@ const exerciseFromLog = (saved: WorkoutExercise, planned: RoutineExercise | unde
     id: saved.id,
     exerciseId: saved.exerciseId,
     name: saved.nameSnapshot,
+    // What the log was saved with, as the server answers it.
+    measure: saved.measure,
     rest: planned?.rest ?? null,
     hint: planned?.notes ?? '',
     planSets,
     note: saved.note ?? '',
     coachComment: saved.coachComment,
-    sets: saved.sets.map((set) => logSet(set, set.extra ? undefined : planSets[position++])),
+    sets: saved.sets.map((set) => logSet(set, set.extra ? undefined : planSets[position++], saved.measure)),
   };
 };
 
@@ -153,6 +165,7 @@ const SANITIZERS = { reps: sanitizeReps, weightKg: sanitizeWeight, rir: sanitize
 
 type SessionAction =
   | { type: 'setField'; exercise: number; set: number; field: keyof typeof SANITIZERS; value: string }
+  | { type: 'setDuration'; exercise: number; set: number; seconds: number | null }
   | { type: 'toggleDone'; exercise: number; set: number }
   | { type: 'addSet'; exercise: number }
   | { type: 'removeExtraSet'; exercise: number }
@@ -161,8 +174,9 @@ type SessionAction =
 
 const exerciseFinished = (exercise: ExerciseDraft): boolean => exercise.sets.length > 0 && exercise.sets.every((set) => set.done);
 
-/** Ticked, with reps, weight and RER: what a set needs before the day can be finished. */
-const setComplete = (set: SetDraft): boolean => set.done && set.reps !== '' && set.weightKg !== '' && set.rir !== '';
+/** Ticked, with its numbers (reps and weight, or the time) and RER: what a set needs before the day can be finished. */
+const setComplete = (set: SetDraft): boolean =>
+  set.done && set.rir !== '' && (set.measure === 'time' ? set.durationSeconds !== null : set.reps !== '' && set.weightKg !== '');
 
 /** How many sets still lack the tick or one of the three numbers. */
 const incompleteCount = (draft: SessionDraft): number =>
@@ -170,12 +184,14 @@ const incompleteCount = (draft: SessionDraft): number =>
 
 const sessionComplete = (draft: SessionDraft): boolean => draft.exercises.length > 0 && incompleteCount(draft) === 0;
 
-const newExtraSet = (last: SetDraft | undefined): SetDraft => ({
+const newExtraSet = (last: SetDraft | undefined, measure: ExerciseMeasure): SetDraft => ({
   type: 'working',
+  measure,
   extra: true,
   done: false,
   reps: last?.reps ?? '',
   weightKg: last?.weightKg ?? '',
+  durationSeconds: last?.durationSeconds ?? null,
   rir: '',
   note: '',
   edited: false,
@@ -201,10 +217,12 @@ const sessionReducer = (state: SessionDraft, action: SessionAction): SessionDraf
       if (value === null) return state;
       return withSet(action.set, (draft) => ({ ...draft, [action.field]: value, edited: action.field === 'rir' ? draft.edited : true }));
     }
+    case 'setDuration':
+      return current.sets[action.set] ? withSet(action.set, (draft) => ({ ...draft, durationSeconds: action.seconds, edited: true })) : state;
     case 'toggleDone':
       return current.sets[action.set] ? withSet(action.set, (draft) => ({ ...draft, done: !draft.done })) : state;
     case 'addSet':
-      return withExercise((exercise) => ({ ...exercise, sets: [...exercise.sets, newExtraSet(exercise.sets.at(-1))] }));
+      return withExercise((exercise) => ({ ...exercise, sets: [...exercise.sets, newExtraSet(exercise.sets.at(-1), exercise.measure)] }));
     case 'removeExtraSet': {
       const last = current.sets.at(-1);
       // A set the coach commented on cannot go: the server refuses it.
@@ -223,8 +241,11 @@ const numeric = (value: string) => (value === '' ? undefined : Number(value));
 const toSetBody = (set: SetDraft): SaveSetBody => {
   // A suggestion nobody touched or ticked is not a record.
   const counts = set.edited || set.done;
-  const reps = counts ? numeric(set.reps) : undefined;
-  const weightKg = counts ? numeric(set.weightKg) : undefined;
+  // A time set sends its duration and never reps or weight, and the other way round: the server refuses a mix.
+  const timed = set.measure === 'time';
+  const reps = counts && !timed ? numeric(set.reps) : undefined;
+  const weightKg = counts && !timed ? numeric(set.weightKg) : undefined;
+  const durationSeconds = counts && timed && set.durationSeconds !== null ? set.durationSeconds : undefined;
   const rir = numeric(set.rir);
   const note = set.note.trim();
   return {
@@ -232,6 +253,7 @@ const toSetBody = (set: SetDraft): SaveSetBody => {
     done: set.done,
     ...(reps === undefined ? {} : { reps }),
     ...(weightKg === undefined ? {} : { weightKg }),
+    ...(durationSeconds === undefined ? {} : { durationSeconds }),
     ...(rir === undefined ? {} : { rir }),
     ...(note === '' ? {} : { note }),
   };
@@ -290,11 +312,14 @@ const planLine = (exercise: ExerciseDraft): string => {
   const warmups = exercise.planSets.filter((set) => set.type === 'warmup');
   const working = exercise.planSets.filter((set) => set.type !== 'warmup');
   const first = working[0];
+  // A time exercise says how long each set lasts ("3 × 45 s") and has no load.
+  const timed = exercise.measure === 'time';
+  const target = timed && first?.durationSeconds != null ? formatDuration(first.durationSeconds) : (first?.reps.trim() ?? '');
   const counts = [
     warmups.length > 0 ? text.warmups(warmups.length) : '',
-    working.length > 0 ? text.working(working.length, first?.reps.trim() ?? '') : '',
+    working.length > 0 ? text.working(working.length, target) : '',
   ].filter(Boolean);
-  const load = first?.load.trim() ? text.load(first.load.trim()) : '';
+  const load = !timed && first?.load.trim() ? text.load(first.load.trim()) : '';
   const rest = exercise.rest === null ? '' : text.rest(exercise.rest);
   return [counts.join(' + '), load, rest].filter(Boolean).join(' · ');
 };

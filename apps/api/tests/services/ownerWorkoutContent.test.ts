@@ -28,13 +28,14 @@ const names = new Map([
 ]);
 
 const merge = (input: OwnerExerciseInput[], stored: StoredOwnerExercise[] = [], stampAt: string | null = NOON, routine = ROUTINE) =>
-  mergeOwnerExercises(input, { routine, names, stored, stampAt });
+  mergeOwnerExercises(input, { routine, names, measures: new Map(), stored, stampAt });
 
 const aSet = (overrides: Partial<StoredWorkoutSet> = {}): StoredWorkoutSet => ({ id: 'c'.repeat(16), type: 'working', extra: false, done: false, ...overrides });
 const storedPress = (sets: StoredWorkoutSet[], overrides: Partial<StoredOwnerExercise> = {}): StoredOwnerExercise => ({
   id: 'e'.repeat(16),
   exerciseId: PRESS,
   nameSnapshot: 'Press inclinado',
+  measure: 'reps_weight',
   extra: false,
   sets,
   ...overrides,
@@ -133,6 +134,7 @@ describe('mergeOwnerExercises: an exercise that is not in the routine', () => {
     const [entry] = mergeOwnerExercises([{ id: before.id, exerciseId: SQUAT, sets: [{ id: before.sets[0]!.id }] }], {
       routine: ROUTINE,
       names: new Map([[SQUAT, 'Sentadilla']]),
+      measures: new Map(),
       stored: [before],
       stampAt: NOON,
     });
@@ -172,6 +174,30 @@ describe('mergeOwnerExercises: ids, ticks and removal', () => {
   });
 });
 
+describe('mergeOwnerExercises: measure', () => {
+  const timed = [{ ...routineExercise(PRESS, 'Plancha', ['working']), measure: 'time' as const }];
+
+  it('takes the measure from the routine and keeps durations', () => {
+    const [entry] = merge([{ exerciseId: PRESS, sets: [{ durationSeconds: 60, rir: 1 }] }], [], NOON, timed);
+    expect(entry).toMatchObject({ measure: 'time', sets: [{ durationSeconds: 60, rir: 1 }] });
+  });
+
+  it('refuses reps in a time exercise', () => {
+    expect(() => merge([{ exerciseId: PRESS, sets: [{ reps: 5 }] }], [], NOON, timed)).toThrow();
+  });
+
+  it('takes the measure of an extra exercise from the library', () => {
+    const [entry] = mergeOwnerExercises([{ exerciseId: ROW, sets: [{ durationSeconds: 30 }] }], {
+      routine: [],
+      names,
+      measures: new Map([[ROW, 'time' as const]]),
+      stored: [],
+      stampAt: NOON,
+    });
+    expect(entry).toMatchObject({ extra: true, measure: 'time' });
+  });
+});
+
 describe('doneExerciseIds', () => {
   it('lists the exercises of the routine with at least one set done, once each', () => {
     const entries = [
@@ -189,7 +215,7 @@ describe('publicOwnerContent', () => {
     const entry = storedPress([aSet({ done: true, doneAt: NOON, reps: 8, weightKg: 40, rir: 1, note: 'ok', coachComment: 'no debería' })], { note: 'n' });
     const dirty = { ...entry, coachComment: 'x', secret: 'y' } as unknown as StoredOwnerExercise;
     const { exercises } = publicOwnerContent({ sessionTitle: 'Empuje', exercises: [dirty] });
-    expect(Object.keys(exercises[0]!).sort()).toEqual(['exerciseId', 'extra', 'id', 'nameSnapshot', 'note', 'sets']);
+    expect(Object.keys(exercises[0]!).sort()).toEqual(['exerciseId', 'extra', 'id', 'measure', 'nameSnapshot', 'note', 'sets']);
     expect(Object.keys(exercises[0]!.sets[0]!).sort()).toEqual(['done', 'extra', 'id', 'note', 'reps', 'rir', 'type', 'weightKg']);
   });
 });

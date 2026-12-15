@@ -38,10 +38,10 @@ const week = (today: ResolvedDay['session'], thursday: ResolvedDay['session'] = 
   week: { weekNumber: 1, startDate: '2026-12-07', endDate: '2026-12-13', days: days(today, thursday) },
 });
 
-const emptySummary = { setCount: 0, volumeKg: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
+const emptySummary = { setCount: 0, volumeKg: 0, timeMinutes: 0, previousVolumeKg: null, volumeDiffKg: null, progressedCount: 0, durationMinutes: null, exercises: [] };
 
 // The server numbers sets and entries; this stands in for it.
-type SaveBody = { version: number; sessionDay: string; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number }[] }[] };
+type SaveBody = { version: number; sessionDay: string; exercises: { exerciseId: string; sets: { done: boolean; reps?: number; weightKg?: number; durationSeconds?: number }[] }[] };
 const saved = (body: SaveBody): WorkoutLogDto => ({
   id: 'log1',
   date: '2026-12-08',
@@ -67,6 +67,7 @@ const saved = (body: SaveBody): WorkoutLogDto => ({
     id: `e${index}`.padEnd(16, '0'),
     exerciseId: item.exerciseId,
     nameSnapshot: index === 0 ? 'Sentadilla con barra' : 'Peso muerto rumano',
+    measure: 'reps_weight' as const,
     sets: item.sets.map((set, position) => ({ id: `s${index}${position}`.padEnd(16, '0'), type: 'working' as const, extra: false, ...set })),
   })),
 });
@@ -165,13 +166,13 @@ describe('Hoy with a session', () => {
     const dialog = await startTraining(user);
     const finish = within(dialog).getByRole('button', { name: 'Finalizar entrenamiento' });
     expect(finish).toBeDisabled();
-    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota repeticiones, peso y RER.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota sus números y el RER.')).toBeInTheDocument();
 
     // Ticked but without RER: still not enough.
     await user.click(within(dialog).getAllByRole('button', { name: 'Guardar serie 1' })[0]!);
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(finish).toBeDisabled();
-    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota repeticiones, peso y RER.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Te faltan 4 series: marca ✓ y anota sus números y el RER.')).toBeInTheDocument();
   });
 
   it('finishes when everything is filled, shows the statistics and leaves the day as finished', async () => {
@@ -331,5 +332,37 @@ describe('Hoy with a session', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoy · Empuje' })).toBeInTheDocument();
     expect(screen.getByText('Martes 8 de diciembre')).toBeInTheDocument();
     expect(screen.getByText('Sesión del jueves 10 de diciembre')).toBeInTheDocument();
+  });
+});
+
+describe('Hoy with a time exercise', () => {
+  const plank = {
+    ...exercise(EX_A, 'Plancha', '', ''),
+    measure: 'time' as const,
+    series: [{ type: 'working' as const, reps: '', load: '', durationSeconds: 45 }],
+  };
+
+  it('shows the target time, asks for time and RER only, and the tick takes the stopwatch as the time', async () => {
+    const user = setup({ week: week({ title: 'Core', exercises: [plank] }) });
+    expect(await screen.findByText('1 × 45 s · 60 s')).toBeInTheDocument();
+    const dialog = await startTraining(user);
+
+    expect(within(dialog).queryByLabelText(/Repeticiones/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Peso en kg/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tiempo, serie 1')).toHaveValue('45');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cronómetro' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Sumar 15 segundos al cronómetro' }));
+    expect(within(dialog).getByLabelText('Cronómetro')).toHaveTextContent('0:15');
+    // It cannot be paused: only ±15 s.
+    expect(within(dialog).queryByRole('button', { name: /pausa|detener/i })).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('RER, serie 1'), '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar serie 1' }));
+    // Leaving the RER field saves once; the tick saves again, with the time the stopwatch read.
+    await waitFor(() => expect(puts().at(-1)?.body.exercises[0].sets[0].done).toBe(true));
+    expect(puts().at(-1)!.body.exercises[0].sets[0]).toMatchObject({ done: true, durationSeconds: 15, rir: 2 });
+    expect(puts().at(-1)!.body.exercises[0].sets[0]).not.toHaveProperty('reps');
+    expect(within(dialog).getByLabelText('Tiempo, serie 1')).toHaveValue('15');
   });
 });

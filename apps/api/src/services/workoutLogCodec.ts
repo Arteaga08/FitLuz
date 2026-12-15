@@ -1,5 +1,5 @@
-import type { SetType, WorkoutExercise, WorkoutSet } from '@app/shared';
-import { WORKOUT_MAX_RIR } from '../config/workoutLog';
+import type { ExerciseMeasure, SetType, WorkoutExercise, WorkoutSet } from '@app/shared';
+import { WORKOUT_MAX_DURATION_SECONDS, WORKOUT_MAX_RIR } from '../config/workoutLog';
 import type { Logger } from '../config/logger';
 import { AppError } from '../utils/AppError';
 import type { FieldCipher } from '../utils/fieldCipher';
@@ -24,6 +24,9 @@ const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
 const isTimestamp = (value: unknown): boolean => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isRir = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= WORKOUT_MAX_RIR;
 const isSetType = (value: unknown): boolean => SET_TYPES.includes(value as SetType);
+const isMeasure = (value: unknown): boolean => value === 'reps_weight' || value === 'time';
+const isDuration = (value: unknown): boolean =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= WORKOUT_MAX_DURATION_SECONDS;
 
 // A present field must be valid; an absent one is allowed, because logs saved before B10c-2 do not have it.
 const isStoredSet = (set: unknown): boolean =>
@@ -33,6 +36,7 @@ const isStoredSet = (set: unknown): boolean =>
   isOptional(set.extra, isBoolean) &&
   isOptional(set.done, isBoolean) &&
   isOptional(set.rir, isRir) &&
+  isOptional(set.durationSeconds, isDuration) &&
   isOptional(set.doneAt, isTimestamp);
 
 // Defends against a payload that decrypts fine but has the wrong shape (bad data, or a future bug).
@@ -46,6 +50,7 @@ const hasWorkoutShape = (value: unknown): value is { sessionTitle: string; exerc
       typeof exercise.id === 'string' &&
       typeof exercise.exerciseId === 'string' &&
       typeof exercise.nameSnapshot === 'string' &&
+      isOptional(exercise.measure, isMeasure) &&
       Array.isArray(exercise.sets) &&
       exercise.sets.every(isStoredSet),
   );
@@ -60,6 +65,8 @@ const normalizeWorkoutContent = (value: { sessionTitle: string; exercises: Recor
     ...value,
     exercises: value.exercises.map((exercise) => ({
       ...exercise,
+      // Logs saved before the measure existed were all reps and weight.
+      measure: (exercise.measure ?? 'reps_weight') as ExerciseMeasure,
       sets: (exercise.sets as Record<string, unknown>[]).map(normalizeSet),
     })),
   }) as StoredWorkoutContent;

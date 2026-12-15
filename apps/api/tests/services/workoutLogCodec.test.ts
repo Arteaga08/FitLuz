@@ -31,6 +31,7 @@ describe('workoutLogCodec', () => {
           id: 'a'.repeat(16),
           exerciseId: 'b'.repeat(24),
           nameSnapshot: 'Sentadilla',
+          measure: 'reps_weight',
           sets: [
             { id: 'c'.repeat(16), type: 'warmup', extra: false, done: true, doneAt: '2026-12-09T15:00:00.000Z', reps: 15, weightKg: 20 },
             { id: 'd'.repeat(16), type: 'working', extra: true, done: false, reps: 8, weightKg: 40, rir: 2, note: 'ok' },
@@ -54,6 +55,21 @@ describe('workoutLogCodec', () => {
       weightKg: 40,
       coachComment: 'Bien',
     });
+  });
+
+  it('reads a log saved before the measure existed as reps and weight, and keeps a duration', () => {
+    const { codec } = build();
+    const id = logId();
+    const old = codec.decrypt(id, seal(id, raw([{ id: 'c'.repeat(16), reps: 10, weightKg: 40 }])));
+    expect(old.exercises[0]!.measure).toBe('reps_weight');
+    const timed = { sessionTitle: 'x', exercises: [{ ...raw([{ id: 'c'.repeat(16), durationSeconds: 45 }]).exercises[0]!, measure: 'time' }] };
+    expect(codec.decrypt(id, seal(id, timed)).exercises[0]).toMatchObject({ measure: 'time', sets: [{ durationSeconds: 45 }] });
+  });
+
+  it('refuses a duration that is not whole seconds within two hours', () => {
+    const { codec } = build();
+    const id = logId();
+    expect(() => codec.decrypt(id, seal(id, raw([{ id: 'c'.repeat(16), durationSeconds: 9000 }])))).toThrow(AppError);
   });
 
   it('does not invent a time of tick for an old log', () => {

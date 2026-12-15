@@ -37,6 +37,7 @@ const content = (exerciseId: string, weightKg: number) => ({
       id: 'a'.repeat(16),
       exerciseId,
       nameSnapshot: 'Ejercicio',
+      measure: 'reps_weight' as const,
       sets: [{ id: 'd'.repeat(16), type: 'working' as const, extra: false, done: true, reps: 10, weightKg }],
     },
   ],
@@ -131,7 +132,7 @@ describe('GET /portal/summary', () => {
     expect(keys(data.measurements)).toEqual(['firstDate', 'latestDate', 'metrics']);
     expect(keys(data.measurements.metrics)).toEqual([...PORTAL_SUMMARY_METRICS].sort());
     expect(keys(data.measurements.metrics.weightKg)).toEqual(['change', 'value']);
-    expect(keys(data.training)).toEqual(['exercisesCompared', 'exercisesProgressed', 'from', 'to', 'volumeKg', 'workouts']);
+    expect(keys(data.training)).toEqual(['exercisesCompared', 'exercisesProgressed', 'from', 'timeMinutes', 'to', 'volumeKg', 'workouts']);
     const text = JSON.stringify(data);
     const hidden = [
       'privadas', '98765', 'paymentStatus', 'feeCents', 'nota-de-medicion', 'nota-clinica', 'lesion', 'allergies',
