@@ -161,7 +161,9 @@ describe('exerciseFinished', () => {
 describe('toSaveBody', () => {
   it('sends the version, the day, and the ids that exist', () => {
     const body = toSaveBody(buildDraft({ sessionDay: '2026-12-08', session, log: log() }));
-    expect(body).toMatchObject({ version: 3, sessionDay: '2026-12-08' });
+    expect(body).toMatchObject({ version: 3 });
+    // The session travels in the URL, not in the body.
+    expect(body).not.toHaveProperty('sessionDay');
     expect(body.exercises[0]).toMatchObject({ id: 'e1e1e1e1e1e1e1e1', exerciseId: EX_ID });
     expect(body.exercises[0]!.sets[0]).toEqual({ id: 's1s1s1s1s1s1s1s1', done: true, reps: 10, weightKg: 20 });
   });
@@ -256,12 +258,6 @@ describe('setLabels and anyDone', () => {
     const state = buildDraft({ sessionDay: '2026-12-08', session, log: null });
     expect(anyDone(state)).toBe(false);
     expect(anyDone(sessionReducer(state, { type: 'toggleDone', exercise: 0, set: 0 }))).toBe(true);
-  });
-});
-
-describe('buildDraft for another session of a day that has a log', () => {
-  it('keeps the version given, so the save is not taken as stale', () => {
-    expect(buildDraft({ sessionDay: '2026-12-10', session, log: null, version: 4 }).version).toBe(4);
   });
 });
 

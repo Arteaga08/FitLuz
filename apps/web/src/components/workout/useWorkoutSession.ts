@@ -13,14 +13,14 @@ type Failure = { message: string; conflict: boolean };
 // The dialog that shows what she did on one exercise.
 type Finish = { exercise: number };
 
-type Options = { date: string; initial: SessionDraft; log: WorkoutLogDto | null };
+type Options = { date: string; sessionDay: string; initial: SessionDraft; log: WorkoutLogDto | null };
 
 /**
  * The day she is training. The draft lives in a ref as well as in state: a save started right after a tap must see
  * that tap, and React has not painted it yet. Saves go one after the other, because each one needs the version
  * of the one before.
  */
-const useWorkoutSession = ({ date, initial, log }: Options) => {
+const useWorkoutSession = ({ date, sessionDay, initial, log }: Options) => {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState<WorkoutLogDto | null>(log);
   const [saving, setSaving] = useState(false);
@@ -42,7 +42,7 @@ const useWorkoutSession = ({ date, initial, log }: Options) => {
         dirty.current = false;
         setSaving(true);
         try {
-          const log = await portalApi.saveWorkoutLog(date, toSaveBody(current.current));
+          const log = await portalApi.saveWorkoutLog(date, sessionDay, toSaveBody(current.current));
           replace(applySaved(current.current, log));
           setSaved(log);
           setFailure(null);

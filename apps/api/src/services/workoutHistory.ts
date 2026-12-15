@@ -4,7 +4,7 @@ import { AppError } from '../utils/AppError';
 import type { StoredWorkoutContent, WorkoutLogCodec } from './workoutLogCodec';
 import { pairedEntry, summarizeWorkout } from './workoutProgress';
 
-type EncryptedLog = { _id: Types.ObjectId; date: Date; data: string };
+type EncryptedLog = { _id: Types.ObjectId; date: Date; createdAt: Date; data: string };
 type OpenedLog<T extends EncryptedLog> = { doc: T; content: StoredWorkoutContent };
 
 // An entry with no set done is not a time the exercise was done.
@@ -36,11 +36,15 @@ const createWorkoutHistory = ({ codec }: { codec: Pick<WorkoutLogCodec, 'decrypt
 
   // Walks back from `before` until every wanted exercise has shown up with a set done, however old. The content is
   // encrypted, so it cannot be asked to the database. The patient id is always in the filter.
-  const findLastTimes = async (patientId: string, before: Date, wanted: Set<string>) => {
+  const findLastTimes = async (patientId: string, before: EncryptedLog, wanted: Set<string>) => {
     const found = new Map<string, StoredWorkoutContent>();
     if (wanted.size === 0) return found;
-    const older = WorkoutLog.find({ patientId, date: { $lt: before } })
-      .sort({ date: -1 })
+    const older = WorkoutLog.find({
+      patientId,
+      // Two sessions of the same day go in the order they were created.
+      $or: [{ date: { $lt: before.date } }, { date: before.date, createdAt: { $lt: before.createdAt } }],
+    })
+      .sort({ date: -1, createdAt: -1 })
       .select('+data')
       .lean<EncryptedLog[]>()
       .cursor();
@@ -63,7 +67,7 @@ const createWorkoutHistory = ({ codec }: { codec: Pick<WorkoutLogCodec, 'decrypt
   const summarize = async <T extends EncryptedLog>(patientId: string, logs: readonly OpenedLog<T>[]) => {
     const first = logs[0];
     if (!first) return [];
-    const lastTime = await findLastTimes(patientId, first.doc.date, notSeenBefore(logs));
+    const lastTime = await findLastTimes(patientId, first.doc, notSeenBefore(logs));
     return logs.map(({ doc, content }) => {
       const previous = content.exercises.map((exercise, index) => {
         const last = lastTime.get(exercise.exerciseId);

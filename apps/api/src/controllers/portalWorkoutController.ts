@@ -9,11 +9,15 @@ const createPortalWorkoutController = ({ workoutLogService }: { workoutLogServic
     sendResponse(res, { message: 'Tus registros.', data });
   }),
   get: asyncHandler(async (req, res) => {
-    const log = await workoutLogService.getForPatient(req.portal!.patientId, String(req.params.date));
+    const log = await workoutLogService.getForPatient(
+      req.portal!.patientId,
+      String(req.params.date),
+      String(req.query.session),
+    );
     sendResponse(res, { message: 'Tu registro.', data: { log } });
   }),
   save: asyncHandler(async (req, res) => {
-    const data = await workoutLogService.saveByPatient(req.portal!.patientId, String(req.params.date), req.body as SaveInput);
+    const data = await workoutLogService.saveByPatient(req.portal!.patientId, String(req.params.date), String(req.query.session), req.body as SaveInput);
     sendResponse(res, { message: 'Guardado.', data });
   }),
 });

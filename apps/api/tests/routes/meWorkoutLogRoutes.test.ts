@@ -479,8 +479,9 @@ const patientWithExercise = async (setupResult: Setup, exerciseId: string) => {
 const patientSave = (app: App, access: string, day: string, exerciseId: string, weightKg: number) =>
   request(app)
     .put(`${PORTAL}/workout-logs/${day}`)
+    .query({ session: day })
     .set('Cookie', access)
-    .send({ version: 0, sessionDay: day, exercises: [{ exerciseId, sets: [{ reps: 10, weightKg, done: true }] }] });
+    .send({ version: 0, exercises: [{ exerciseId, sets: [{ reps: 10, weightKg, done: true }] }] });
 
 describe('her notebook never mixes with the patients', () => {
   it('is closed to a patient session, and the portal never shows it', async () => {

@@ -900,13 +900,14 @@ const messages = {
   },
   today: {
     title: 'Hoy',
-    change: 'Cambiar sesión',
+    back: 'Volver a Hoy',
+    addAnother: 'Agregar otra sesión',
     sessionOf: (day: string) => `Sesión del ${day}`,
-    replace: {
-      title: '¿Cambiar la sesión de hoy?',
-      text: 'Ya registraste series hoy. Si cambias de sesión, se reemplaza lo que anotaste.',
-      confirm: 'Cambiar sesión',
-      dismiss: 'Seguir con esta',
+    card: {
+      start: 'Empezar',
+      resume: 'Continuar',
+      review: 'Ver / corregir',
+      progress: (done: number, total: number) => `${done} de ${total} series`,
     },
     start: 'Iniciar entrenamiento',
     resume: 'Continuar entrenamiento',
