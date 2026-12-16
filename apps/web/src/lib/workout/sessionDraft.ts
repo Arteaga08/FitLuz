@@ -1,4 +1,4 @@
-import type { ExerciseMeasure, RoutineExercise, RoutineSession, RoutineSet, SetType, WorkoutExercise, WorkoutLogDto, WorkoutSet } from '@app/shared';
+import type { ExerciseMeasure, RoutineExercise, RoutineSession, RoutineSet, SetType, WorkoutExercise, WorkoutLogDto, WorkoutSet, WorkoutVideoDto } from '@app/shared';
 import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 
@@ -59,7 +59,12 @@ type SessionDraft = {
 // owner's (with extra exercises, and no comments).
 type LoggedSet = Omit<WorkoutSet, 'coachComment'> & { coachComment?: string | undefined };
 type LoggedExercise = Omit<WorkoutExercise, 'sets' | 'coachComment'> & { extra?: boolean; coachComment?: string | undefined; sets: LoggedSet[] };
-type SessionLog = Pick<WorkoutLogDto, 'version' | 'sessionTitle' | 'startedAt' | 'finishedAt' | 'summary'> & { exercises: LoggedExercise[] };
+type SessionLog = Pick<WorkoutLogDto, 'version' | 'sessionTitle' | 'startedAt' | 'finishedAt' | 'summary'> & {
+  exercises: LoggedExercise[];
+  /** The id of the log and its videos: only the patient's has them. */
+  id?: string | undefined;
+  videos?: WorkoutVideoDto[] | undefined;
+};
 
 type SaveSetBody = { id?: string; type?: SetType; reps?: number; weightKg?: number; durationSeconds?: number; rir?: number; done: boolean; note?: string };
 type SaveExerciseBody = { id?: string; exerciseId: string; note?: string; sets: SaveSetBody[] };

@@ -210,6 +210,20 @@ describe('createVideoStorage', () => {
     expect('bucket' in storage).toBe(true);
   });
 
+  // A phone opening the app by the machine's address would send the PUT to its own localhost and never reach the API.
+  it('points the stub urls at the host the app was opened from, on the API port', async () => {
+    const env = createTestEnv({ CLIENT_URL: 'http://192.168.1.20:3100', PORT: '4000' });
+    const storage = createVideoStorage({ env, logger: silentLogger() });
+    const { url } = await storage.signUpload({ key: KEY, contentType: 'video/webm', sizeBytes: 10 });
+    expect(new URL(url).origin).toBe('http://192.168.1.20:4000');
+  });
+
+  it('keeps localhost when the app is opened from localhost', async () => {
+    const storage = createVideoStorage({ env: createTestEnv({ PORT: '4000' }), logger: silentLogger() });
+    const { url } = await storage.signUpload({ key: KEY, contentType: 'video/webm', sizeBytes: 10 });
+    expect(new URL(url).origin).toBe('http://localhost:4000');
+  });
+
   it('uses R2 with credentials', () => {
     const logger = silentLogger();
     const storage = createVideoStorage({

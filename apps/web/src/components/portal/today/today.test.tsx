@@ -86,6 +86,7 @@ const setup = ({ week: plan = week(legs), log = null, logs = log ? [log] : [], s
       return save ? save(body, session) : success(saved(body, session));
     }
     if (path.includes('/portal/workout-logs?')) return success(logs);
+    if (init?.method === 'DELETE' && path.includes('/portal/workout-videos/')) return success();
     return failure(500, 'x');
   });
   render(<TodayPage />);
@@ -283,8 +284,8 @@ describe('Hoy with a session', () => {
     const dialog = await screen.findByRole('dialog', { name: '¡Set terminado!' });
     expect(within(dialog).getByText('¡Felicidades, progresaste en este ejercicio!')).toBeInTheDocument();
     expect(within(dialog).getAllByText('Subió')).toHaveLength(2);
-    const link = within(dialog).getByRole('link', { name: 'Mandar video por WhatsApp' });
-    expect(link.getAttribute('href')).toContain('https://wa.me/?text=');
+    // The video moved to the card of the exercise: this box is only about how it went.
+    expect(within(dialog).queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument();
   });
 
   it('says it plainly when the save fails and tries again', async () => {
@@ -422,5 +423,85 @@ describe('Hoy with a time exercise', () => {
     expect(puts().at(-1)!.body.exercises[0].sets[0]).toMatchObject({ done: true, durationSeconds: 15, rir: 2 });
     expect(puts().at(-1)!.body.exercises[0].sets[0]).not.toHaveProperty('reps');
     expect(within(dialog).getByLabelText('Tiempo, serie 1')).toHaveValue('15');
+  });
+});
+
+describe('Hoy with videos', () => {
+  const entry = 'e0'.padEnd(16, '0');
+  const twoExercises: SaveBody = {
+    version: 1,
+    exercises: [
+      { exerciseId: EX_A, sets: [{ done: false }, { done: false }] },
+      { exerciseId: EX_B, sets: [{ done: false }, { done: false }] },
+    ],
+  };
+  const withVideo = (): WorkoutLogDto => ({
+    ...saved(twoExercises),
+    videos: [{ id: 'vid1', entryId: entry, status: 'ready', readyAt: '2026-12-08T17:30:00.000Z', expiresAt: '2099-01-01T00:00:00.000Z' }],
+  });
+  const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => String(url));
+
+  it('offers to record a video on each exercise, and WhatsApp is not there yet', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+
+    expect(within(dialog).getAllByRole('button', { name: 'Grabar video' })).toHaveLength(2);
+    expect(within(dialog).queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument();
+  });
+
+  it('opens the recorder from the exercise', async () => {
+    const user = setup();
+    const dialog = await startTraining(user);
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Grabar video' })[0]!);
+
+    expect(await screen.findByRole('dialog', { name: 'Grabar video' })).toBeInTheDocument();
+  });
+
+  it('shows the video she already has with when it goes away, and offers to watch, replace or delete it', async () => {
+    const user = setup({ log: withVideo() });
+    const dialog = await startTraining(user);
+    const card = within(dialog).getByRole('region', { name: 'Sentadilla con barra' });
+
+    expect(within(card).getByText('Video guardado')).toBeInTheDocument();
+    expect(within(card).getByText(/^Se borra el /)).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Ver' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Reemplazar' })).toBeInTheDocument();
+    // The other exercise has none.
+    expect(within(dialog).getAllByRole('button', { name: 'Grabar video' })).toHaveLength(1);
+  });
+
+  it('deletes the video after she confirms, and the exercise can record again', async () => {
+    const user = setup({ log: withVideo() });
+    const dialog = await startTraining(user);
+    const card = within(dialog).getByRole('region', { name: 'Sentadilla con barra' });
+
+    await user.click(within(card).getByRole('button', { name: 'Borrar' }));
+    const confirm = await screen.findByRole('dialog', { name: '¿Borrar este video?' });
+    expect(deletes()).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: 'Sí, borrar' }));
+
+    await waitFor(() => expect(deletes()).toEqual(['/api/v1/portal/workout-videos/vid1']));
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Grabar video' })).toBeInTheDocument());
+    expect(within(card).queryByText('Video guardado')).not.toBeInTheDocument();
+  });
+
+  it('keeps the video and says so in plain words when the delete fails', async () => {
+    const user = setup({ log: withVideo() });
+    fetchMock.mockImplementation(async (url, init) => {
+      const path = String(url);
+      if (init?.method === 'DELETE') return failure(500, 'boom');
+      if (path.endsWith('/portal/week')) return success(week(legs));
+      if (path.includes('/portal/workout-logs?')) return success([withVideo()]);
+      return failure(500, 'x');
+    });
+    const dialog = await startTraining(user);
+    const card = within(dialog).getByRole('region', { name: 'Sentadilla con barra' });
+
+    await user.click(within(card).getByRole('button', { name: 'Borrar' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '¿Borrar este video?' })).getByRole('button', { name: 'Sí, borrar' }));
+
+    expect(await screen.findByText('No pudimos borrar el video. Intenta de nuevo.')).toBeInTheDocument();
+    expect(within(card).getByText('Video guardado')).toBeInTheDocument();
   });
 });

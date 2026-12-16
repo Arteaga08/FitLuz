@@ -1,7 +1,7 @@
 'use client';
 
 import { RecordIcon, StopIcon } from '@phosphor-icons/react/ssr';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { useDialogLock } from '@/components/ui/dialogLock';
@@ -25,7 +25,7 @@ const LivePreview = ({ stream }: { stream: MediaStream }) => {
   return <video ref={ref} autoPlay muted playsInline aria-label={text.preview} className="max-h-[60dvh] w-full object-contain" />;
 };
 
-const RecorderBody = ({ onUse, onCancel }: { onUse: (video: RecordedVideo) => void; onCancel: () => void }) => {
+const RecorderBody = ({ onUse, onCancel, fallback }: { onUse: (video: RecordedVideo) => void; onCancel: () => void; fallback?: ReactNode }) => {
   const recorder = useVideoRecorder();
   const { status, stream, countdown, seconds, video, limitReached } = recorder;
 
@@ -65,6 +65,7 @@ const RecorderBody = ({ onUse, onCancel }: { onUse: (video: RecordedVideo) => vo
       )}
 
       {failure && <InlineError>{failure}</InlineError>}
+      {failure && fallback}
       {limitReached && status === 'review' && <p className="text-sm text-muted">{text.limit}</p>}
 
       <div className="flex flex-wrap justify-end gap-2">
@@ -121,12 +122,14 @@ type VideoRecorderProps = {
   /** She keeps the video: it is yours to upload, the recorder forgets it. */
   onUse: (video: RecordedVideo) => void;
   onClose: () => void;
+  /** Shown when the camera does not work: the other way to get the video to her nutritionist. */
+  fallback?: ReactNode;
 };
 
 // Records one video of an exercise: 720p, a 3-2-1, and it cuts at 60 s. Then "Usar" or "Repetir".
-const VideoRecorder = ({ open, onUse, onClose }: VideoRecorderProps) => (
+const VideoRecorder = ({ open, onUse, onClose, fallback }: VideoRecorderProps) => (
   <Dialog open={open} onClose={onClose} title={text.title} keepOnBackdrop>
-    <RecorderBody onUse={onUse} onCancel={onClose} />
+    <RecorderBody onUse={onUse} onCancel={onClose} fallback={fallback} />
   </Dialog>
 );
 

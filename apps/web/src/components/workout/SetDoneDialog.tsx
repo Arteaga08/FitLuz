@@ -1,13 +1,12 @@
 import type { ExerciseProgress, PreviousSet } from '@app/shared';
-import { ConfettiIcon, EqualsIcon, FlagCheckeredIcon, PlusIcon, TrendDownIcon, TrendUpIcon, WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { ConfettiIcon, EqualsIcon, FlagCheckeredIcon, PlusIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react/ssr';
+import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatDuration } from '@/lib/library/duration';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome, setChangeView, type SetChangeView } from '@/lib/workout/outcome';
 import { formatWeight, type WeightUnit } from '@/lib/workout/weightUnit';
 import { setLabels, type ExerciseDraft, type SetDraft } from '@/lib/workout/sessionDraft';
-import { videoUrl } from '@/lib/workout/workoutWhatsApp';
 
 const text = messages.workout.setDone;
 
@@ -41,17 +40,13 @@ const ChangeCell = ({ view }: { view: SetChangeView }) => {
 type SetDoneDialogProps = {
   exercise: ExerciseDraft | null;
   progress: ExerciseProgress | undefined;
-  /** The day she trained (YYYY-MM-DD), for the message of the video. */
-  day: string;
-  /** The patient can send the video to her nutritionist; the owner has nobody to send it to. */
-  video?: boolean;
   /** The unit she trains with: the weights are kept in kilos. */
   unit: WeightUnit;
   onClose: () => void;
 };
 
 // Opens by itself when the last set of an exercise is ticked and the server has answered how it went.
-const SetDoneDialog = ({ exercise, progress, day, video = true, unit, onClose }: SetDoneDialogProps) => {
+const SetDoneDialog = ({ exercise, progress, unit, onClose }: SetDoneDialogProps) => {
   const outcome = exerciseOutcome(progress?.result ?? null);
   const labels = exercise ? setLabels(exercise) : [];
   const rows = (exercise?.sets ?? []).flatMap((set, index) => {
@@ -96,12 +91,6 @@ const SetDoneDialog = ({ exercise, progress, day, video = true, unit, onClose }:
             </table>
           )}
           <div className="flex flex-col gap-2">
-            {video && (
-              <a href={videoUrl(exercise.name, day)} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'w-full')}>
-                <WhatsappLogoIcon weight="bold" size={18} aria-hidden="true" />
-                {text.video}
-              </a>
-            )}
             <Button data-autofocus onClick={onClose} className="w-full">
               {text.next}
             </Button>

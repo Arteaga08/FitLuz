@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@app/shared'],
   // The development badge sits on top of the dock on phone widths.
   devIndicators: false,
+  // Hosts other than localhost that may open `next dev`, such as a phone on the local network: without it the page never hydrates.
+  allowedDevOrigins: process.env.DEV_ALLOWED_ORIGINS?.split(',').map((host) => host.trim()).filter(Boolean) ?? [],
   // Stops `next dev` from writing instructions for AI assistants (AGENTS.md) into the repo.
   agentRules: false,
   experimental: { agentUpgrade: false },

@@ -10,18 +10,26 @@ import { Dialog } from '@/components/ui/Dialog';
 import { InlineError } from '@/components/ui/InlineError';
 import { formatCalendarWeekday } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
+import { IDLE, videoOfEntry } from '@/lib/workout/exerciseVideo';
 import { restFor } from '@/lib/workout/restTimer';
 import { anyDone, buildDraft, canRemoveExercise, missingCells, sessionComplete, setLabels, type SaveWorkoutBody, type SessionLog } from '@/lib/workout/sessionDraft';
+import { videoUrl } from '@/lib/workout/workoutWhatsApp';
 import { patientCapabilities, type SessionCapabilities } from './capabilities';
 import { ExerciseCard } from './ExerciseCard';
+import { ExerciseVideo } from './ExerciseVideo';
 import { RestTimer } from './RestTimer';
 import { SessionDoneDialog } from './SessionDoneDialog';
 import { SessionStart } from './SessionStart';
 import { SetDoneDialog } from './SetDoneDialog';
+import { useExerciseVideos } from './useExerciseVideos';
 import { useRestTimer } from './useRestTimer';
 import { useStopwatch } from './useStopwatch';
 import { useWeightUnit } from './useWeightUnit';
 import { useWorkoutSession } from './useWorkoutSession';
+import { VideoPlayerDialog } from './VideoPlayerDialog';
+import { VideoRecorder } from './VideoRecorder';
+import { buttonClasses } from '@/components/ui/Button';
+import { WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
 
 const text = messages.workout;
 const today = messages.today;
@@ -55,6 +63,10 @@ const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = p
   const work = useWorkoutSession({ initial, log, save, withSetTypes: capabilities.setTypes });
   const timer = useRestTimer();
   const stopwatch = useStopwatch();
+  const exerciseVideos = useExerciseVideos({ initial: log?.videos ?? [], ensureSaved: work.ensureSaved });
+  // The exercise being recorded, and the video being watched.
+  const [recording, setRecording] = useState<number | null>(null);
+  const [watching, setWatching] = useState<string | null>(null);
   const weightUnit = useWeightUnit();
   const [training, setTraining] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -174,6 +186,20 @@ const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = p
               }
               onCommit={() => void work.commit()}
               onDetail={() => setDetail(index)}
+              video={
+                capabilities.video ? (
+                  <ExerciseVideo
+                    video={videoOfEntry(exerciseVideos.videos, exercise.id)}
+                    upload={exerciseVideos.uploads[index] ?? IDLE}
+                    whatsappHref={videoUrl(exercise.name, date)}
+                    onRecord={() => setRecording(index)}
+                    onCancel={() => exerciseVideos.cancel(index)}
+                    onRetry={() => exerciseVideos.retry(index)}
+                    onPlay={setWatching}
+                    onRemove={exerciseVideos.remove}
+                  />
+                ) : undefined
+              }
             />
           ))}
           {capabilities.extraExercises && (
@@ -223,11 +249,29 @@ const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = p
       <SetDoneDialog
         exercise={shown === null ? null : (draft.exercises[shown] ?? null)}
         progress={shown === null ? undefined : progressOf(shown)}
-        day={date}
-        video={capabilities.video}
         unit={weightUnit.unit}
         onClose={closeExercise}
       />
+      <VideoRecorder
+        open={recording !== null}
+        onClose={() => setRecording(null)}
+        onUse={(video) => {
+          if (recording !== null) exerciseVideos.upload(recording, video);
+          setRecording(null);
+        }}
+        fallback={
+          recording === null ? null : (
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-[0.8125rem] text-muted">{text.videos.cameraFallback}</p>
+              <a href={videoUrl(draft.exercises[recording]?.name ?? '', date)} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary')}>
+                <WhatsappLogoIcon weight="bold" size={18} aria-hidden="true" />
+                {text.videos.whatsapp}
+              </a>
+            </div>
+          )
+        }
+      />
+      <VideoPlayerDialog videoId={watching} onClose={() => setWatching(null)} />
       <SessionDoneDialog
         log={work.saved}
         open={summaryOpen}

@@ -5,7 +5,7 @@ type SessionCapabilities = {
   setTypes: boolean;
   /** Adds an exercise that is only for this training. */
   extraExercises: boolean;
-  /** Offers the video of an exercise to be sent to the nutritionist. */
+  /** Records and uploads videos of her exercises for her nutritionist to see. */
   video: boolean;
 };
 
