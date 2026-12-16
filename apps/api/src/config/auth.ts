@@ -13,6 +13,9 @@ const LOGIN_RATE_LIMIT = { windowMs: 15 * 60 * 1000, limit: 5 };
 // Same account from many IPs. Anyone who knows the email can use it up and delay her login for the window.
 const ACCOUNT_RATE_LIMIT = { windowMs: 60 * 60 * 1000, limit: 10 };
 
+// Wrong codes of one account, whatever the IP. Counted in the database: a restart does not clear it.
+const TWO_FACTOR_ACCOUNT_LIMIT = { windowMs: 60 * 60 * 1000, limit: 10 };
+
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
 const CHALLENGE_COOKIE = 'challenge_token';
@@ -32,4 +35,5 @@ export {
   REFRESH_TOKEN_TTL_MS,
   SESSION_FAMILY_MAX_MS,
   TOTP_EPOCH_TOLERANCE_SECONDS,
+  TWO_FACTOR_ACCOUNT_LIMIT,
 };

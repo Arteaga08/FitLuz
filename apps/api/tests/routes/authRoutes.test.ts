@@ -355,3 +355,19 @@ describe('login attempts per account', () => {
     expect((await attempt(app, 'otra@example.com', '10.0.1.2')).status).toBe(401);
   });
 });
+
+describe('per account cap on 2FA codes', () => {
+  it('answers 429 on the 11th wrong code, with the IP limiter out of the way', async () => {
+    await createTestUserWithTwoFactor(env);
+    const { app } = buildAuthApp();
+    const login = await request(app).post(`${BASE}/login`).send({ email: TEST_EMAIL, password: TEST_PASSWORD });
+    const verify = () =>
+      request(app).post(`${BASE}/2fa/verify`).set('Cookie', cookieHeader(readCookies(login))).send({ code: '000000' });
+
+    const statuses: number[] = [];
+    for (let index = 0; index < 11; index += 1) statuses.push((await verify()).status);
+
+    // 000000 can be the real code once in a million runs.
+    expect(statuses).toEqual([...Array<number>(10).fill(401), 429]);
+  });
+});

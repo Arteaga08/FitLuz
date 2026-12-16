@@ -51,7 +51,13 @@ const createAdminAccountService = ({ sessions, audit }: AdminAccountServiceDeps)
       { _id: user._id },
       {
         $set: { 'twoFactor.enabled': false },
-        $unset: { 'twoFactor.secret': '', 'twoFactor.enabledAt': '', 'twoFactor.lastTimeStep': '' },
+        $unset: {
+          'twoFactor.secret': '',
+          'twoFactor.enabledAt': '',
+          'twoFactor.lastTimeStep': '',
+          'twoFactor.failedCodes': '',
+          'twoFactor.failedCodesSince': '',
+        },
         $inc: { sessionVersion: 1 },
       },
     );

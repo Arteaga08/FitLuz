@@ -12,6 +12,9 @@ const userSchema = new Schema(
       enabledAt: { type: Date },
       // Last accepted TOTP time step: a code can be used once (anti-replay).
       lastTimeStep: { type: Number, select: false },
+      // Codes tried since failedCodesSince; a correct one clears both. See twoFactorAttempts.
+      failedCodes: { type: Number, select: false },
+      failedCodesSince: { type: Date, select: false },
     },
     // Embedded in every JWT as `sv`. Bumping it kills access tokens and challenges immediately.
     sessionVersion: { type: Number, default: 0 },
