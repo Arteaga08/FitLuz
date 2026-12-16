@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getApiOrigin } from './config';
+import { getApiOrigin, getClientIpHeader } from './config';
 
 describe('getApiOrigin', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -21,5 +21,23 @@ describe('getApiOrigin', () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     expect(() => getApiOrigin()).toThrow('API_ORIGIN');
+  });
+});
+
+describe('getClientIpHeader', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is x-real-ip outside production', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', '');
+
+    expect(getClientIpHeader()).toBe('x-real-ip');
+  });
+
+  // A header nobody chose may be one the platform does not overwrite, and then any visitor writes their own IP.
+  it('has to be chosen in production', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', '');
+    vi.stubEnv('NODE_ENV', 'production');
+
+    expect(() => getClientIpHeader()).toThrow('CLIENT_IP_HEADER');
   });
 });

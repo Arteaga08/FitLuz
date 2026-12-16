@@ -10,7 +10,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.DEV_ALLOWED_ORIGINS?.split(',').map((host) => host.trim()).filter(Boolean) ?? [],
   // Stops `next dev` from writing instructions for AI assistants (AGENTS.md) into the repo.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // caseSensitiveRoutes: proxy.ts matches /api/v1 with its case, so the rewrite must not take /API/v1 past it.
+  experimental: { agentUpgrade: false, caseSensitiveRoutes: true },
   // The API is served from the web's own origin, so its SameSite=strict cookies keep working.
   // Invitation and consent tokens are part of the address: they must not travel to another site as the referrer.
   // The Content-Security-Policy of the pages carries a nonce, so it is set by proxy.ts.

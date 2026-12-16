@@ -49,7 +49,7 @@ Scripts útiles desde la raíz: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnp
 |---|---|---|
 | `API_ORIGIN` | **sí en producción** | Dónde está la API (en desarrollo, `http://127.0.0.1:4000`). Se usa al compilar (reenvío) y al correr (páginas del servidor). Solo del servidor, nunca `NEXT_PUBLIC_*` |
 | `PROXY_SHARED_SECRET` | **sí en producción** | El mismo valor que en la API: con él, la web le dice la IP del visitante. Solo del servidor |
-| `CLIENT_IP_HEADER` | no | Cabecera donde la plataforma escribe la IP del visitante: `x-real-ip` (Railway, por defecto) o `cf-connecting-ip` (Cloudflare con nube naranja) |
+| `CLIENT_IP_HEADER` | sí (producción) | Cabecera donde la plataforma escribe la IP del visitante: `x-real-ip` (Railway) o `cf-connecting-ip` (Cloudflare con nube naranja) |
 
 ## Variables de entorno (`apps/api`)
 

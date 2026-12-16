@@ -17,6 +17,12 @@ const getProxySecret = (): string | null => {
 };
 
 // Where the platform in front of us writes the visitor IP: x-real-ip on Railway, cf-connecting-ip behind Cloudflare.
-const getClientIpHeader = (): string => process.env.CLIENT_IP_HEADER?.trim() || 'x-real-ip';
+// Production has to name it: a header the platform does not overwrite lets any visitor write their own IP.
+const getClientIpHeader = (): string => {
+  const header = process.env.CLIENT_IP_HEADER?.trim();
+  if (header) return header;
+  if (process.env.NODE_ENV === 'production') throw new Error('Missing required env var: CLIENT_IP_HEADER');
+  return 'x-real-ip';
+};
 
 export { getApiOrigin, getClientIpHeader, getProxySecret };
