@@ -3,10 +3,11 @@
 import type { RoutineSession } from '@app/shared';
 import { FlagCheckeredIcon } from '@/components/icons/glyphs/FlagCheckeredIcon';
 import { ListChecksIcon } from '@/components/icons/glyphs/ListChecksIcon';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ExercisePicker } from '@/components/plans/ExercisePicker';
 import { WideButton } from '@/components/plans/WideButton';
 import { Button } from '@/components/ui/Button';
+import { preloadWhenIdle } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/Dialog';
 import { InlineError } from '@/components/ui/InlineError';
 import { formatCalendarWeekday } from '@/lib/dates/format';
@@ -27,8 +28,8 @@ import { useRestTimer } from './useRestTimer';
 import { useStopwatch } from './useStopwatch';
 import { useWeightUnit } from './useWeightUnit';
 import { useWorkoutSession } from './useWorkoutSession';
-import { VideoPlayerDialog } from './VideoPlayerDialog';
-import { VideoRecorder } from './VideoRecorder';
+import { preloadVideoPlayer, VideoPlayerDialog } from './VideoPlayerDialog';
+import { preloadVideoRecorder, VideoRecorder } from './VideoRecorder';
 import { buttonClasses } from '@/components/ui/Button';
 import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 
@@ -75,6 +76,7 @@ const WorkoutSession = ({ date, sessionDay, session, log, save, capabilities = p
   const [picking, setPicking] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const { draft } = work;
+  useEffect(() => preloadWhenIdle(preloadVideoRecorder, preloadVideoPlayer), []);
   const started = anyDone(draft);
   // The card of the day offers the statistics once every set is done with its numbers; finishing can be done before.
   const complete = sessionComplete(draft);

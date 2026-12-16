@@ -4,7 +4,7 @@ import type { PatientDetail, PlanSummary } from '@app/shared';
 import { ClipboardTextIcon } from '@/components/icons/glyphs/ClipboardTextIcon';
 import { CopyIcon } from '@/components/icons/glyphs/CopyIcon';
 import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -17,7 +17,8 @@ import { ActivePlanCard } from './ActivePlanCard';
 import { DraftPlans } from './DraftPlans';
 import { PastPlans } from './PastPlans';
 import { PlanConfirm, type PlanQuestion } from './PlanConfirm';
-import { PlanEditorDialog } from './PlanEditorDialog';
+import { preloadWhenIdle } from '@/components/ui/deferred';
+import { PlanEditorDialog, preloadPlanEditor } from './PlanEditorDialog';
 import { PlanForm } from './PlanForm';
 import { PlanViewerDialog } from './PlanViewerDialog';
 
@@ -35,6 +36,7 @@ const PlansTab = ({ patient }: { patient: PatientDetail }) => {
   const [viewing, setViewing] = useState<PlanSummary | null>(null);
   const reload = () => setVersion((value) => value + 1);
   const { data, error } = plans;
+  useEffect(() => preloadWhenIdle(preloadPlanEditor), []);
 
   if (!data) {
     return error ? (

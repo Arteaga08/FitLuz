@@ -1,10 +1,11 @@
 'use client';
 
 import type { CalendarEventDto } from '@app/shared';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { openRecord } from '@/components/patients/useFileParams';
-import { EventDetailDialog } from './EventDetailDialog';
-import { EventFormDialog, type AppointmentPreset, type FormTarget } from './EventFormDialog';
+import { preloadWhenIdle } from '@/components/ui/deferred';
+import { EventDetailDialog, preloadEventDetail } from './EventDetailDialog';
+import { EventFormDialog, preloadEventForm, type AppointmentPreset, type FormTarget } from './EventFormDialog';
 
 type AgendaActions = {
   newAppointment: (preset?: AppointmentPreset) => void;
@@ -31,6 +32,8 @@ const AgendaProvider = ({ children }: { children: ReactNode }) => {
   const [open, setOpen] = useState<Open | null>(null);
   const [revision, setRevision] = useState(0);
   const touch = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => preloadWhenIdle(preloadEventForm, preloadEventDetail), []);
 
   const actions = useMemo(
     () => ({
