@@ -1,7 +1,7 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
-import type { Express, Router } from 'express';
+import type { Express, Request, Router } from 'express';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import type { Env } from './config/env';
@@ -17,6 +17,7 @@ import { mongoSanitize } from './middlewares/mongoSanitize';
 import { notFound } from './middlewares/notFound';
 import { createRateLimiter } from './middlewares/rateLimit';
 import { sanitizeInput } from './middlewares/sanitizeInput';
+import { hasTelegramSecret } from './middlewares/telegramSecret';
 import { createVerifyOrigin } from './middlewares/verifyOrigin';
 import { createApiRouter } from './routes';
 import { createHealthRouter } from './routes/healthRoutes';
@@ -52,7 +53,13 @@ const buildApp = ({
 
   // Header- and IP-based checks run before any body is read, so a rejected request never costs a parse.
   app.use(createVerifyOrigin(allowedOrigins));
-  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled }));
+  // Telegram sends every person's updates from the same addresses, so the genuine ones do not count here; the webhook
+  // has its own limit. Without the secret they count like any request.
+  const fromTelegram = (req: Request): boolean =>
+    env.telegram !== null &&
+    req.path.toLowerCase() === '/api/v1/telegram/webhook' &&
+    hasTelegramSecret(req, env.telegram.webhookSecret);
+  app.use(createRateLimiter({ ...GLOBAL_RATE_LIMIT, enabled: env.rateLimitEnabled, skip: fromTelegram }));
 
   // A real privacy notice is longer than 10 kb. This parser runs first on that one route; body-parser then skips the global one.
   app.use('/api/v1/privacy-notices', express.json({ limit: PRIVACY_NOTICE_BODY_LIMIT }));

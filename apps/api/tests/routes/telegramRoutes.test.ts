@@ -128,3 +128,14 @@ describe('PATCH /settings reminder fields', () => {
     expect(res.body.data).toMatchObject({ dailyDigestHour: 8, appointmentLeadMinutes: 45 });
   });
 });
+
+describe('webhook and the global limit', () => {
+  // Telegram delivers every sender from the same addresses: its updates must not spend the budget of an IP.
+  it('does not count the updates that carry the secret, and does count the others', async () => {
+    const { app } = buildFor({ ...TELEGRAM_VARS, RATE_LIMIT_ENABLED: 'true' });
+    for (let i = 0; i < 600; i += 1) await webhook(message('hola'), SECRET, app);
+    expect((await request(app).get('/api/v1/me/settings')).status).toBe(401);
+    for (let i = 0; i < 600; i += 1) await webhook(message('hola'), 'wrong', app);
+    expect((await request(app).get('/api/v1/me/settings')).status).toBe(429);
+  }, 60_000);
+});
