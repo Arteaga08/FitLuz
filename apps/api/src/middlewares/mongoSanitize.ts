@@ -1,4 +1,5 @@
 import type { Request, RequestHandler } from 'express';
+import { assertDepth } from '../utils/assertDepth';
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -6,19 +7,20 @@ const isForbiddenKey = (key: string): boolean =>
   key.startsWith('$') || key.includes('.') || FORBIDDEN_KEYS.has(key);
 
 // Recursive, in place; covers nested objects and arrays.
-const sanitizeInPlace = (value: unknown): void => {
+const sanitizeInPlace = (value: unknown, depth = 1): void => {
+  if (value === null || typeof value !== 'object') return;
+  assertDepth(depth);
   if (Array.isArray(value)) {
-    value.forEach(sanitizeInPlace);
+    value.forEach((item) => sanitizeInPlace(item, depth + 1));
     return;
   }
-  if (value === null || typeof value !== 'object') return;
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
     if (isForbiddenKey(key)) {
       delete record[key];
       continue;
     }
-    sanitizeInPlace(record[key]);
+    sanitizeInPlace(record[key], depth + 1);
   }
 };
 

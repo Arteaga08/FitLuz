@@ -70,3 +70,13 @@ describe('sanitizeInput comparison signs', () => {
     expect(res.body.name).not.toBe(value);
   });
 });
+
+describe('sanitizeInput depth', () => {
+  it('rejects more than 32 levels by itself', async () => {
+    const res = await request(buildTestApp())
+      .post('/echo')
+      .set('Content-Type', 'application/json')
+      .send(`${'['.repeat(33)}${']'.repeat(33)}`);
+    expect(res.status).toBe(400);
+  });
+});
