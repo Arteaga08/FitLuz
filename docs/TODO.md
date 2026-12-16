@@ -95,4 +95,5 @@
 - [ ] P1: si `API_ORIGIN` al correr no es el mismo con el que se compiló, el panel puede quedarse en el esqueleto.
 
 ## Pruebas
+- [ ] Prueba intermitente (anterior a P1b-2; falla igual con mongod 8.2 y 8.3): `exerciseRoutes.test.ts`, "filters, searches and hides archived unless asked". La lista se ordena por categoría y las categorías de la prueba no tienen un orden fijo.
 - [ ] Prueba intermitente (previa a F1): `exerciseService.test.ts`, "answers 400 for an archived or missing category or equipment". `exerciseService.create` valida categoría y equipo en paralelo, así que cuando fallan los dos puede ganar cualquiera de los mensajes.
