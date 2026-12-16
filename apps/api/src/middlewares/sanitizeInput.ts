@@ -1,5 +1,4 @@
 import type { RequestHandler } from 'express';
-import { filterXSS } from 'xss';
 import { assertDepth } from '../utils/assertDepth';
 import { hasMarkup } from '../validators/plainText';
 
@@ -18,9 +17,13 @@ const CREDENTIAL_KEYS = new Set([
 // Their validators must use noMarkup (validators/plainText.ts), which rejects markup instead. Only strings are exempt.
 const PLAIN_TEXT_KEYS = new Set(['injuries', 'allergies', 'conditions', 'notes', 'text', 'note', 'coachComment']);
 
+// Linear on purpose. This runs on every body, before any session check: a parser that rescans a long string (as the
+// xss library did) lets one request block the whole process.
+const escapeMarkup = (value: string): string => value.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
 const sanitizeValue = (value: unknown, depth = 1): unknown => {
-  // The library also escapes a lone "<" or ">" ("RPE >8", "<70 kg"), so it only runs on what could open a tag.
-  if (typeof value === 'string') return hasMarkup(value) ? filterXSS(value) : value;
+  // A lone "<" or ">" ("RPE >8", "<70 kg") stays as typed: only what could open a tag is escaped.
+  if (typeof value === 'string') return hasMarkup(value) ? escapeMarkup(value) : value;
   if (value !== null && typeof value === 'object') {
     assertDepth(depth);
     if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, depth + 1));
