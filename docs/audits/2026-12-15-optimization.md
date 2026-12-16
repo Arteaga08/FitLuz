@@ -124,3 +124,18 @@ Consultas a Mongo y respuesta de la API (ms), con latencia añadida a la base pa
 - Ahorros estimados, sin implementar: 3a (pedir los datos junto con `me`, solo web) ~0.16 s en local y ~0.5 s con
   +60 ms, en las 5 pantallas. 4 (leer el aviso una vez y consultar en paralelo, 5 idas a la base → 2) ~3 idas menos
   por petición: ~0.2 s por petición con +60 ms. 3b (`/portal/today`) solo mejora Hoy.
+
+## Después de P1a-3a (2026-12-16): pedir los datos junto con `me` (hallazgo 3, solo web)
+Mismo método, antes (`main`) y después (`feat/p1a-portal-parallel`), 3 pasadas, mediana. "Pantalla lista" en segundos.
+
+| Pantalla | Local | +60 ms hacia la base |
+|---|---|---|
+| Hoy | 2.39 → 2.23 | 3.11 → 2.80 |
+| Semana | 2.15 → 1.96 | 2.66 → 2.32 |
+| Plan | 2.11 → 1.93 | 2.48 → 2.15 |
+| Resumen | 2.12 → 1.92 | 2.55 → 2.22 |
+| Historial | 2.14 → 1.96 | 2.54 → 2.18 |
+
+- `PatientGuard` monta la pantalla mientras comprueba el acceso. La API sigue comprobando el acceso en cada petición.
+- El ahorro con la base lejos es 0.31–0.37 s (se había estimado ~0.5 s).
+- El hallazgo 4 y `/portal/today` (3b) no se implementan. El 4 se decide midiendo ya desplegado.

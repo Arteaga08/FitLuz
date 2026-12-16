@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ErrorScreen } from '@/components/errors/ErrorScreen';
 import { RouteError } from '@/components/errors/RouteError';
-import { PageSkeleton } from '@/components/shell/PageSkeleton';
 import { api, ApiError } from '@/lib/api/client';
 import { messages } from '@/lib/messages/es-MX';
 
@@ -14,6 +13,8 @@ const { endedTitle, askForLink } = messages.patient.access;
 type Status = 'checking' | 'allowed' | 'ended' | 'failed';
 
 // The patient cookies only travel to the portal routes, so the pages cannot see them: the check is here.
+// The page starts while the check runs, so its data is not asked for afterwards. It shows nothing the patient may
+// not see: the API checks the access again on every one of those requests.
 const PatientGuard = ({ children, dock }: { children: ReactNode; dock: ReactNode }) => {
   const router = useRouter();
   const [attempt, setAttempt] = useState(0);
@@ -36,7 +37,7 @@ const PatientGuard = ({ children, dock }: { children: ReactNode; dock: ReactNode
   const content = () => {
     if (status === 'ended') return <ErrorScreen title={endedTitle} text={askForLink} />;
     if (status === 'failed') return <RouteError retry={() => setAttempt(attempt + 1)} />;
-    return status === 'allowed' ? children : <PageSkeleton />;
+    return children;
   };
 
   return (
