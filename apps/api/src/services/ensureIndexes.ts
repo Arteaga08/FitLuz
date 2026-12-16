@@ -28,6 +28,7 @@ import { TelegramLinkToken } from '../models/TelegramLinkToken';
 import { User } from '../models/User';
 import { WorkoutLog } from '../models/WorkoutLog';
 import { WorkoutVideo } from '../models/WorkoutVideo';
+import { WorkoutVideoUpload } from '../models/WorkoutVideoUpload';
 
 const INDEXED_MODELS = [
   AuditLog,
@@ -59,6 +60,7 @@ const INDEXED_MODELS = [
   User,
   WorkoutLog,
   WorkoutVideo,
+  WorkoutVideoUpload,
 ];
 
 // Production connects with autoIndex off, and several guarantees are unique indexes (one active plan per patient,

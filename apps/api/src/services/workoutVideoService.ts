@@ -12,6 +12,7 @@ import type { VideoStorage } from '../integrations/videoStorage/videoStoragePort
 import { createVideoKey } from '../integrations/videoStorage/videoStoragePort';
 import { WorkoutLog } from '../models/WorkoutLog';
 import { WorkoutVideo } from '../models/WorkoutVideo';
+import { WorkoutVideoUpload } from '../models/WorkoutVideoUpload';
 import { AppError } from '../utils/AppError';
 import { formatCalendarDay, todayInZone } from '../utils/calendarDay';
 import { addCalendarDays } from '../utils/zonedTime';
@@ -93,18 +94,24 @@ const createWorkoutVideoService = ({ storage, codec, audit, logger, now = () => 
   const record = (actor: AuditActor, action: string, videoId: string) =>
     audit.record({ ...actor, action, module: 'workouts', targetId: videoId });
 
+  // Every request counts, uploaded or not: it is what costs money and what a runaway client would repeat. It is
+  // written before counting, so requests that arrive together cannot all pass.
+  const takeUploadSlot = async (patientId: string): Promise<Types.ObjectId> => {
+    const at = now();
+    const slot = await WorkoutVideoUpload.create({ patientId, createdAt: at });
+    const recent = await WorkoutVideoUpload.countDocuments({ patientId, createdAt: { $gte: new Date(at.getTime() - DAY_MS) } });
+    if (recent <= WORKOUT_VIDEO_DAILY_LIMIT) return slot._id;
+    await WorkoutVideoUpload.deleteOne({ _id: slot._id });
+    throw new AppError(DAILY_LIMIT_MESSAGE, 429);
+  };
+
   // Step 1: the patient says what she is about to upload. Nothing is stored yet except the pending record.
   const requestUpload = async (actor: PatientActor, logId: string, input: UploadInput): Promise<UploadRequest> => {
     const log = await findLog(actor.patientId, logId);
     if (!log) throw new AppError(LOG_NOT_FOUND_MESSAGE, 404);
     if (!isEditableDay(log.date)) throw new AppError(NOT_EDITABLE_MESSAGE, 400);
     if (!hasEntry(log, input.entryId)) throw new AppError(UNKNOWN_ENTRY_MESSAGE, 400);
-    // Every request counts, uploaded or not: it is what costs money and what a runaway client would repeat.
-    const recent = await WorkoutVideo.countDocuments({
-      patientId: actor.patientId,
-      createdAt: { $gte: new Date(now().getTime() - DAY_MS) },
-    });
-    if (recent >= WORKOUT_VIDEO_DAILY_LIMIT) throw new AppError(DAILY_LIMIT_MESSAGE, 429);
+    const slot = await takeUploadSlot(actor.patientId);
 
     const key = createVideoKey();
     const video = await WorkoutVideo.create({
@@ -120,6 +127,8 @@ const createWorkoutVideoService = ({ storage, codec, audit, logger, now = () => 
       return { videoId: video.id, uploadUrl: signed.url, expiresAt: signed.expiresAt.toISOString() };
     } catch (error) {
       await WorkoutVideo.deleteOne({ _id: video._id });
+      // Nothing was signed: our failure does not spend one of her requests.
+      await WorkoutVideoUpload.deleteOne({ _id: slot });
       throw error;
     }
   };

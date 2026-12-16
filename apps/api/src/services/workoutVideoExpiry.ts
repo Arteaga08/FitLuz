@@ -2,6 +2,7 @@ import type { Logger } from '../config/logger';
 import { WORKOUT_VIDEO_PENDING_MAX_AGE_MS } from '../config/workoutVideo';
 import type { VideoStorage } from '../integrations/videoStorage/videoStoragePort';
 import { WorkoutVideo } from '../models/WorkoutVideo';
+import { WorkoutVideoUpload } from '../models/WorkoutVideoUpload';
 import type { AuditService } from './auditService';
 
 type WorkoutVideoExpiryDeps = {
@@ -75,6 +76,7 @@ const createWorkoutVideoExpiry = ({ storage, audit, logger }: WorkoutVideoExpiry
     const videos = await WorkoutVideo.find({ patientId }).select('key').lean<DueVideo[]>();
     const results = await Promise.allSettled(videos.map((video) => storage.remove(video.key)));
     await WorkoutVideo.deleteMany({ patientId });
+    await WorkoutVideoUpload.deleteMany({ patientId });
     const failed = results.filter((result) => result.status === 'rejected').length;
     if (failed > 0) throw new Error(`Could not delete ${failed} video objects`);
   };

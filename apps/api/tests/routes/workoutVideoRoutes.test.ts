@@ -6,6 +6,7 @@ import { AuditLog } from '../../src/models/AuditLog';
 import { Patient } from '../../src/models/Patient';
 import { WorkoutLog } from '../../src/models/WorkoutLog';
 import { WorkoutVideo } from '../../src/models/WorkoutVideo';
+import { WorkoutVideoUpload } from '../../src/models/WorkoutVideoUpload';
 import { todayInZone } from '../../src/utils/calendarDay';
 import { addCalendarDays } from '../../src/utils/zonedTime';
 import { BASE, PORTAL, enroll } from '../helpers/portalHttp';
@@ -40,6 +41,10 @@ const upload = async (ctx: VideoContext, cookie: string, logId: string, entryId 
   ctx.storage.bucket.put(video!.key, bytes, contentType);
   return { videoId: res.body.data.videoId as string, key: video!.key };
 };
+
+// Requests already made, as the daily limit counts them.
+const seedRequests = (patientId: string, createdAt = new Date()) =>
+  WorkoutVideoUpload.insertMany(Array.from({ length: 30 }, () => ({ patientId, createdAt })));
 
 const patientWithLog = async (ctx: VideoContext, email = 'uno@example.com', date = TODAY) => {
   const session = await enroll(ctx, { email });
@@ -131,7 +136,7 @@ describe('asking for an upload', () => {
     const ctx = await buildVideoApp();
     const mine = await patientWithLog(ctx, 'uno@example.com');
     const other = await patientWithLog(ctx, 'dos@example.com');
-    await Promise.all(Array.from({ length: 30 }, () => seedVideo(mine.patient.id, mine.logId)));
+    await seedRequests(mine.patient.id);
     const res = await ask(ctx, mine.access, mine.logId);
     expect(res.status).toBe(429);
     expect(res.body.message).toBe('Llegaste al máximo de videos por hoy. Intenta mañana.');
@@ -141,9 +146,26 @@ describe('asking for an upload', () => {
   it('does not count what was asked more than a day ago', async () => {
     const ctx = await buildVideoApp();
     const { access, logId, patient } = await patientWithLog(ctx);
-    const old = await Promise.all(Array.from({ length: 30 }, () => seedVideo(patient.id, logId)));
-    await WorkoutVideo.collection.updateMany({ _id: { $in: old.map((video) => video._id) } }, { $set: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } });
+    await seedRequests(patient.id, new Date(Date.now() - 25 * 60 * 60 * 1000));
     expect((await ask(ctx, access, logId)).status).toBe(201);
+  });
+
+  it('keeps counting the requests she deletes before uploading', async () => {
+    const ctx = await buildVideoApp();
+    const { access, logId } = await patientWithLog(ctx);
+    for (let i = 0; i < 30; i += 1) {
+      const res = await ask(ctx, access, logId);
+      expect((await drop(ctx, access, res.body.data.videoId)).status).toBe(200);
+    }
+    expect((await ask(ctx, access, logId)).status).toBe(429);
+  });
+
+  it('lets no more than 30 through when the requests arrive together', async () => {
+    const ctx = await buildVideoApp();
+    const { access, logId } = await patientWithLog(ctx);
+    const results = await Promise.all(Array.from({ length: 35 }, () => ask(ctx, access, logId)));
+    expect(results.filter((res) => res.status === 201).length).toBeLessThanOrEqual(30);
+    expect(await WorkoutVideo.countDocuments()).toBeLessThanOrEqual(30);
   });
 
   it('has its own limit of 20 requests every 15 minutes', async () => {
@@ -514,6 +536,7 @@ describe('deleting the patient', () => {
 
     expect(res.status).toBe(200);
     expect(await WorkoutVideo.countDocuments({ patientId: gone.patient.id })).toBe(0);
+    expect(await WorkoutVideoUpload.countDocuments({ patientId: gone.patient.id })).toBe(0);
     expect(ctx.storage.bucket.keys()).toEqual([theirs.key]);
     expect(await WorkoutVideo.countDocuments({ patientId: other.patient.id })).toBe(1);
   });
