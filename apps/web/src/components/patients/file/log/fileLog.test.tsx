@@ -1,4 +1,4 @@
-import type { WorkoutLogDto } from '@app/shared';
+import type { WorkoutLogDto, WorkoutVideoDto } from '@app/shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,5 +125,54 @@ describe('the log in the file', () => {
     expect(await screen.findByText(/La libreta cambió mientras la editabas/)).toBeInTheDocument();
     expect(box).toHaveValue('Buen trabajo');
     expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(1);
+  });
+});
+
+const video = (extra: Partial<WorkoutVideoDto> = {}): WorkoutVideoDto => ({
+  id: 'v1',
+  entryId: 'x1',
+  status: 'ready',
+  readyAt: '2026-12-07T18:05:00.000Z',
+  expiresAt: '2099-12-21T18:05:00.000Z',
+  ...extra,
+});
+
+const serveVideos = (videos: WorkoutVideoDto[]) => {
+  serve = (call) =>
+    call.path.includes('workout-videos')
+      ? success({ url: 'https://bucket.example/one', expiresAt: '2026-12-07T18:15:00.000Z' })
+      : success([logOf(2, { videos })]);
+};
+
+describe('the video of an exercise in the file', () => {
+  it('marks the session that has one and asks for the link only when she opens it', async () => {
+    serveVideos([video()]);
+    const user = show();
+
+    expect(await screen.findByText('1 video')).toBeInTheDocument();
+    expect(calls.some((call) => call.path.includes('workout-videos'))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Ver video' }));
+
+    expect(await screen.findByLabelText('Reproductor del video')).toHaveAttribute('src', 'https://bucket.example/one');
+    expect(screen.getByRole('heading', { name: 'Su video · Sentadilla con barra' })).toBeInTheDocument();
+    expect(calls.map((call) => call.path)).toContain('/api/v1/patients/a1/workout-videos/v1/url');
+  });
+
+  it('says the video is gone once it expired, without a way to play it', async () => {
+    serveVideos([video({ status: 'expired' })]);
+    show();
+
+    expect(await screen.findByText('El video ya no está disponible.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver video' })).not.toBeInTheDocument();
+    expect(screen.queryByText('1 video')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing about video when the exercise has none', async () => {
+    show();
+
+    await screen.findByText('Sentadilla con barra');
+    expect(screen.queryByRole('button', { name: 'Ver video' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/video/i)).not.toBeInTheDocument();
   });
 });

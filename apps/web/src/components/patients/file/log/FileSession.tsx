@@ -1,7 +1,7 @@
 'use client';
 
 import type { WorkoutLogDto } from '@app/shared';
-import { CaretDownIcon } from '@phosphor-icons/react/ssr';
+import { CaretDownIcon, VideoCameraIcon } from '@phosphor-icons/react/ssr';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';
@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError, toErrorMessage } from '@/lib/api/client';
 import { patientsApi } from '@/lib/api/patients';
 import { messages } from '@/lib/messages/es-MX';
+import { isAvailable, videoOfEntry } from '@/lib/workout/exerciseVideo';
 import { commentsToSend, type CommentDrafts } from '@/lib/workout/fileComments';
 import { sessionTimes } from '@/lib/workout/logDays';
 import { FileExercise } from './FileExercise';
@@ -33,6 +34,7 @@ const FileSession = ({ patientId, log, defaultOpen, onChange, onStale }: FileSes
   const [failure, setFailure] = useState('');
   const times = sessionTimes(log);
   const body = commentsToSend(log, drafts);
+  const videoCount = log.videos.filter((video) => isAvailable(video)).length;
 
   const save = async () => {
     if (!body) return;
@@ -58,13 +60,21 @@ const FileSession = ({ patientId, log, defaultOpen, onChange, onStale }: FileSes
           <span className="font-semibold">{log.sessionTitle}</span>
           {times && <span className="text-[0.8125rem] text-muted">{times}</span>}
         </span>
+        {videoCount > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[0.8125rem] font-semibold">
+            <VideoCameraIcon weight="bold" size={14} aria-hidden="true" />
+            {text.video.count(videoCount)}
+          </span>
+        )}
         <CaretDownIcon weight="bold" size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
       </summary>
       <ul>
         {log.exercises.map((exercise, index) => (
           <FileExercise
             key={exercise.id}
+            patientId={patientId}
             exercise={exercise}
+            video={videoOfEntry(log.videos, exercise.id)}
             index={index}
             result={log.summary.exercises.find((item) => item.entryId === exercise.id)?.result ?? null}
             drafts={drafts}

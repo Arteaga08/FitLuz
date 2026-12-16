@@ -1008,6 +1008,12 @@ const messages = {
     failed: 'No pudimos guardar los comentarios, intenta de nuevo.',
     tooLong: 'Cada comentario puede tener máximo 1,000 caracteres.',
     open: (title: string) => `Ver ${title}`,
+    video: {
+      name: 'Su video',
+      title: (exercise: string) => `Su video · ${exercise}`,
+      loading: 'Cargando su video…',
+      count: (total: number) => (total === 1 ? '1 video' : `${total} videos`),
+    },
   },
   publicPages: {
     noticeTitle: 'Aviso de privacidad',

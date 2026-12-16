@@ -1,4 +1,4 @@
-import type { WorkoutExercise } from '@app/shared';
+import type { WorkoutExercise, WorkoutVideoDto } from '@app/shared';
 import { Chip } from '@/components/ui/Chip';
 import { TextArea } from '@/components/ui/TextArea';
 import { messages } from '@/lib/messages/es-MX';
@@ -6,6 +6,7 @@ import { commentValue, COMMENT_MAX, exerciseKey, setKey, type CommentDrafts } fr
 import { setsLine } from '@/lib/workout/logDays';
 import { exerciseOutcome } from '@/lib/workout/outcome';
 import { FileSet } from './FileSet';
+import { FileVideo } from './FileVideo';
 
 const text = messages.fileLog;
 const TONES = {
@@ -16,6 +17,9 @@ const TONES = {
 } as const;
 
 type FileExerciseProps = {
+  patientId: string;
+  /** The video of this exercise, ready or already gone. */
+  video: WorkoutVideoDto | null;
   exercise: WorkoutExercise;
   index: number;
   result: Parameters<typeof exerciseOutcome>[0];
@@ -23,7 +27,7 @@ type FileExerciseProps = {
   onComment: (key: string, value: string) => void;
 };
 
-const FileExercise = ({ exercise, index, result, drafts, onComment }: FileExerciseProps) => {
+const FileExercise = ({ patientId, video, exercise, index, result, drafts, onComment }: FileExerciseProps) => {
   const outcome = exerciseOutcome(result);
   const line = setsLine(exercise);
   const key = exerciseKey(index);
@@ -54,6 +58,7 @@ const FileExercise = ({ exercise, index, result, drafts, onComment }: FileExerci
           ) : null,
         )}
       </ul>
+      {video && <FileVideo patientId={patientId} exerciseName={exercise.nameSnapshot} video={video} />}
       <TextArea
         label={text.exerciseComment}
         rows={2}
