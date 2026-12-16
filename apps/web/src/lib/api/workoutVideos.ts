@@ -17,5 +17,11 @@ const portalVideosApi = {
   remove: (videoId: string) => api.delete(`/portal/workout-videos/${encodeURIComponent(videoId)}`),
 };
 
-export { portalVideosApi };
+// Her side: she watches the videos of one patient, and never uploads or deletes them.
+const patientVideosApi = {
+  readUrl: (patientId: string, videoId: string) =>
+    api.get<SignedVideoUrl>(`/patients/${encodeURIComponent(patientId)}/workout-videos/${encodeURIComponent(videoId)}/url`),
+};
+
+export { patientVideosApi, portalVideosApi };
 export type { SignedVideoUrl, UploadRequest };

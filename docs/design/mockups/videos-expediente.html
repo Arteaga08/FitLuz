@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+<title>Maqueta · Video en el expediente (F8b)</title>
+<style>
+  .lab{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+  .lab fieldset{border:1px solid var(--border);border-radius:var(--radius-control);padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin:0}
+  .lab legend{font-size:.8125rem;font-weight:700;color:var(--muted);padding:0 6px}
+  .lab .seg{align-self:flex-start}
+  .note{font-size:.8125rem;color:var(--muted)}
+  .sess{background:var(--surface);border-radius:var(--radius-panel);padding:0 18px}
+  .sess summary{display:flex;align-items:center;gap:12px;padding:16px 0;cursor:pointer;list-style:none}
+  .sess summary::-webkit-details-marker{display:none}
+  .sess summary>i{transition:transform .2s}
+  .sess[open] summary>i{transform:rotate(180deg)}
+  .exs{list-style:none;margin:0;padding:0}
+  .exs>li{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--border);padding:16px 0}
+  .head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .set{display:flex;flex-direction:column;gap:8px}
+  textarea.input{width:100%;resize:vertical}
+  .vid-card{display:flex;align-items:center;gap:12px;background:var(--raised);border-radius:var(--radius-control);padding:12px}
+  .ico{width:44px;height:44px;border-radius:var(--radius-control);background:var(--brand-soft);color:var(--brand-strong);display:grid;place-items:center;font-size:1.4rem;flex:none}
+  .stage{position:relative;width:100%;aspect-ratio:9/16;max-height:56dvh;background:#000;border-radius:var(--radius-control);display:grid;place-items:center;color:#fff;overflow:hidden}
+  .stage .play{width:64px;height:64px;border-radius:50%;border:0;background:#fff2;color:#fff;font-size:1.8rem;cursor:pointer;display:grid;place-items:center}
+  .stage .ctl{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:600}
+  .stage .ctl b{flex:1;height:4px;border-radius:4px;background:#fff4;overflow:hidden}
+  .stage .ctl b span{display:block;height:100%;width:0;background:#fff}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .side .vcol{display:flex;flex-direction:column;gap:6px;width:min(230px,100%);align-self:center}
+  .side .ccol{display:flex;flex-direction:column;gap:12px;min-width:0}
+  @media (min-width:640px){.side{flex-direction:row;align-items:flex-start}.side .vcol{flex:none;align-self:flex-start}.side .ccol{flex:1}}
+  .gone{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem}
+  .dstage{width:auto;height:min(52dvh,440px);margin:0 auto}
+  .foot{display:flex;justify-content:flex-end;padding-bottom:16px}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1 style="font-size:1.375rem">Video en el expediente · F8b</h1>
+  <p class="note">Maqueta para elegir. El video es simulado. Pestaña Libreta del expediente, con una sesión abierta.</p>
+
+  <fieldset>
+    <legend>Decisión 1 · Dónde se ve el video</legend>
+    <div class="seg" role="group" aria-label="Decisión 1">
+      <button type="button" data-d1="a" aria-pressed="true">A · Ficha + diálogo</button>
+      <button type="button" data-d1="b" aria-pressed="false">B · Junto al comentario</button>
+      <button type="button" data-d1="c" aria-pressed="false">C · Diálogo con comentario</button>
+    </div>
+    <p class="note" id="d1-note"></p>
+  </fieldset>
+  <fieldset>
+    <legend>Decisión 2 · Aviso de video en la sesión cerrada</legend>
+    <div class="seg" role="group" aria-label="Decisión 2">
+      <button type="button" data-d2="si" aria-pressed="true">Sí, mostrar aviso</button>
+      <button type="button" data-d2="no" aria-pressed="false">No</button>
+    </div>
+    <p class="note">Mira la sesión de abajo (cerrada).</p>
+  </fieldset>
+
+  <details class="sess" open>
+    <summary><span class="stack" style="gap:0;flex:1"><span class="strong">Pierna · lunes 14 de dic.</span><span class="note">18:05 – 19:10</span></span><span class="badge"></span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></summary>
+    <ul class="exs" id="exs"></ul>
+    <div class="foot"><button type="button" class="btn primary" id="save" disabled>Guardar comentarios</button></div>
+  </details>
+
+  <details class="sess">
+    <summary><span class="stack" style="gap:0;flex:1"><span class="strong">Espalda · viernes 11 de dic.</span><span class="note">07:30 – 08:25</span></span><span class="badge"></span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></summary>
+    <ul class="exs"><li><span class="note">(Contenido de la sesión)</span></li></ul>
+  </details>
+</div>
+
+<dialog id="dlg" aria-label="Su video"></dialog>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const icon = (n) => `<i class="ph-bold ph-${n}" aria-hidden="true"></i>`;
+const st = { d1: 'a', d2: 'si', draft: '', timer: null };
+const dlg = $('#dlg');
+const notes = {
+  a: 'Igual que lo ve el paciente. Para escribir el comentario hay que cerrar el video.',
+  b: 'Puede pausar y escribir sin cerrar nada. En celular el video va arriba del comentario; en pantalla ancha, a un lado.',
+  c: 'Escribe mientras lo ve; el texto pasa al comentario del ejercicio y se guarda con “Guardar comentarios”.'
+};
+
+const stage = (extra = '') => `<div class="stage ${extra}">
+  <button type="button" class="play" data-a="play" aria-label="Reproducir">${icon('play')}</button>
+  <span class="ctl"><time>0:00</time><b><span></span></b><time>0:34</time></span></div>`;
+
+const set = (n, what) => `<div class="set"><p><span class="strong">Serie ${n}</span> <span class="muted">· ${what}</span></p>
+  <label class="field">Tu comentario de la serie ${n}<textarea class="input" rows="2" placeholder="Escribe lo que quieres que vea"></textarea></label></div>`;
+const comment = () => `<label class="field">Tu comentario del ejercicio<textarea class="input" rows="2" data-main placeholder="Escribe lo que quieres que vea">${st.draft}</textarea></label>`;
+const card = () => `<div class="vid-card"><span class="ico">${icon('video-camera')}</span>
+  <div class="stack" style="gap:0;flex:1"><span class="strong">Su video</span><span class="note">Se borra el 28 de dic.</span></div>
+  <button type="button" class="btn primary" data-a="open">${icon('play')}Ver video</button></div>`;
+const head = (name, chip) => `<div class="head"><span class="strong">${name}</span>${chip}</div>`;
+
+const render = () => {
+  clearInterval(st.timer);
+  const sets = set(1, '10 reps · 40 kg · RER 2') + set(2, '10 reps · 42.5 kg · RER 1');
+  const withVideo = st.d1 === 'b'
+    ? `<div class="side"><div class="vcol">${stage()}<span class="note">Se borra el 28 de dic.</span></div><div class="ccol">${sets}${comment()}</div></div>`
+    : `${sets}${card()}${comment()}`;
+  $('#exs').innerHTML = `
+    <li>${head('Sentadilla', '<span class="chip ok">Progresó</span>')}${withVideo}</li>
+    <li>${head('Peso muerto rumano', '<span class="chip">Igual</span>')}${set(1, '8 reps · 50 kg')}
+      <p class="gone">${icon('video-camera-slash')}El video ya no está disponible.</p>
+      <label class="field">Tu comentario del ejercicio<textarea class="input" rows="2">Baja un poco más lento.</textarea></label></li>
+    <li>${head('Zancadas', '<span class="chip warn">Bajó</span>')}${set(1, '12 reps · 14 kg')}
+      <label class="field">Tu comentario del ejercicio<textarea class="input" rows="2" placeholder="Escribe lo que quieres que vea"></textarea></label></li>`;
+  document.querySelectorAll('.badge').forEach((b, i) => {
+    b.innerHTML = st.d2 === 'si' && i === 0 ? `<span class="chip">${icon('video-camera')}1 video</span>` : '';
+  });
+  $('#d1-note').textContent = notes[st.d1];
+  document.querySelectorAll('[data-d1]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d1 === st.d1));
+  document.querySelectorAll('[data-d2]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d2 === st.d2));
+};
+
+const play = (root) => {
+  clearInterval(st.timer);
+  const button = $('.play', root), bar = $('b span', root), time = $('time', root);
+  if (root.dataset.playing) { delete root.dataset.playing; button.innerHTML = icon('play'); return; }
+  root.dataset.playing = '1';
+  button.innerHTML = icon('pause');
+  let s = Number(root.dataset.s || 0);
+  st.timer = setInterval(() => {
+    s = s >= 34 ? 0 : s + 1;
+    root.dataset.s = s;
+    time.textContent = `0:${String(s).padStart(2, '0')}`;
+    bar.style.width = `${(s / 34) * 100}%`;
+  }, 1000);
+};
+
+const openDialog = () => {
+  dlg.innerHTML = `<div class="d-head"><h2 style="flex:1">Su video · Sentadilla</h2></div>
+    <div class="d-body">${stage('dstage')}${st.d1 === 'c' ? `<label class="field">Tu comentario del ejercicio<textarea class="input" rows="2" data-main placeholder="Escribe lo que quieres que vea">${st.draft}</textarea></label>` : ''}</div>
+    <div class="d-foot"><button type="button" class="btn ${st.d1 === 'c' ? 'primary' : 'ghost'}" data-a="close">${st.d1 === 'c' ? 'Listo' : 'Cerrar'}</button></div>`;
+  dlg.showModal();
+  play($('.stage', dlg));
+};
+
+dlg.addEventListener('close', () => { dlg.innerHTML = ''; render(); });
+
+document.addEventListener('input', (e) => {
+  if (e.target.matches('[data-main]')) st.draft = e.target.value;
+  if (e.target.matches('textarea')) $('#save').disabled = false;
+});
+
+document.addEventListener('click', (e) => {
+  const d1 = e.target.closest('[data-d1]'), d2 = e.target.closest('[data-d2]');
+  if (d1) { st.d1 = d1.dataset.d1; render(); return; }
+  if (d2) { st.d2 = d2.dataset.d2; render(); return; }
+  const a = e.target.closest('[data-a]');
+  if (a?.dataset.a === 'open') openDialog();
+  if (a?.dataset.a === 'close') dlg.close();
+  if (a?.dataset.a === 'play') play(a.closest('.stage'));
+});
+
+render();
+</script>
+</body>
+</html>

@@ -45,7 +45,7 @@ En FitLuz, Claude hace commit, merge y push a `main` al aprobarse cada checkpoin
 | B13c — Videos: vencimiento, cascada y revisión (API) | A | ✅ Hecho, revisado y mergeado a `main` (2026-12-15) | `feat/b13c-video-expiry` | Job horario, cascada, auditoría y revisión de seguridad |
 | F8a1 — Grabar video (web) | C | ✅ Hecho y mergeado a `main` (2026-12-15) | `feat/f8a1-video-recorder` | Grabación en la app, 720p, 60 s. Checkpoint en Android (2026-12-15): 19.28 MB en 60 s, `video/mp4`, 2.57 Mbit/s. Safari en iPhone sin probar |
 | F8a2 — Subir y ver video (web, paciente) | C | ✅ Hecho y mergeado a `main` (2026-12-15). Probado en Android: grabar, subir y ver | `feat/f8a2-video-upload` | Subida con avance, Cancelar y Reintentar; ver, reemplazar y borrar en Hoy; solo lectura en Historial; WhatsApp solo como plan B (fuera de `SetDoneDialog`). Maqueta: `docs/design/mockups/videos-paciente.html` (elegido A y A) |
-| F8b — Ver y comentar video (web, expediente) | C | ⏳ Pendiente | `feat/f8b-file-video` | Reproductor junto a "Tu comentario" |
+| F8b — Ver y comentar video (web, expediente) | C | ✅ Hecho y mergeado a `main` (2026-12-15). Recorrido completo en local con Edge; sin probar en iPhone | `feat/f8b-file-video` | Ficha "Ver video" junto a "Tu comentario" (abre diálogo) y aviso "1 video" en la sesión cerrada. Sin cambios en la API. Maqueta: `docs/design/mockups/videos-expediente.html` (elegido A y sí) |
 | F8c — R2 real | D | ⏳ Pendiente | — | Al final, con credenciales y visto bueno |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 

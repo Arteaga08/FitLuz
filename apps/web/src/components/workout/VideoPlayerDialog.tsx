@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { InlineError } from '@/components/ui/InlineError';
 import { ApiError } from '@/lib/api/client';
 import { useResource } from '@/lib/api/useResource';
-import { portalVideosApi } from '@/lib/api/workoutVideos';
+import { portalVideosApi, type SignedVideoUrl } from '@/lib/api/workoutVideos';
 import { messages } from '@/lib/messages/es-MX';
 
 const text = messages.workout.videos;
@@ -14,9 +14,11 @@ const text = messages.workout.videos;
 // The link to watch it, or the word that it is gone (the API answers 404 once it expired).
 type Link = { url: string } | { gone: true };
 
-const fetchLink = async (videoId: string): Promise<Link> => {
+type ReadUrl = (videoId: string) => Promise<SignedVideoUrl>;
+
+const fetchLink = async (videoId: string, readUrl: ReadUrl): Promise<Link> => {
   try {
-    return { url: (await portalVideosApi.readUrl(videoId)).url };
+    return { url: (await readUrl(videoId)).url };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return { gone: true };
     throw error;
@@ -25,10 +27,12 @@ const fetchLink = async (videoId: string): Promise<Link> => {
 
 // Asks for the link when it opens and again, once, if the browser says it can no longer play it (it lasts 10 minutes).
 // The link lives only here: it is not kept and not written anywhere.
-const PlayerBody = ({ videoId, onClose }: { videoId: string; onClose: () => void }) => {
+type PlayerBodyProps = { videoId: string; readUrl: ReadUrl; loadingText: string; onClose: () => void };
+
+const PlayerBody = ({ videoId, readUrl, loadingText, onClose }: PlayerBodyProps) => {
   const [renewals, setRenewals] = useState(0);
   const [playFailed, setPlayFailed] = useState(false);
-  const link = useResource(`video-link-${videoId}`, () => fetchLink(videoId), String(renewals));
+  const link = useResource(`video-link-${videoId}`, () => fetchLink(videoId, readUrl), String(renewals));
 
   const onPlayError = () => {
     if (renewals === 0) setRenewals(1);
@@ -45,7 +49,7 @@ const PlayerBody = ({ videoId, onClose }: { videoId: string; onClose: () => void
 
   return (
     <div className="flex flex-col gap-4">
-      {link.data === undefined && !failed && <p className="grid min-h-48 place-items-center rounded-control bg-black text-sm font-semibold text-white">{text.playerLoading}</p>}
+      {link.data === undefined && !failed && <p className="grid min-h-48 place-items-center rounded-control bg-black text-sm font-semibold text-white">{loadingText}</p>}
       {url !== null && !failed && (
         // Cross-origin on purpose: the storage answers it with CORS, and the API's own policy would block a plain request.
         <video src={url} controls autoPlay playsInline crossOrigin="anonymous" aria-label={text.playerLabel} onError={onPlayError} className="max-h-[65dvh] w-full rounded-control bg-black object-contain" />
@@ -74,11 +78,15 @@ type VideoPlayerDialogProps = {
   /** The video to watch; null keeps it closed. */
   videoId: string | null;
   onClose: () => void;
+  /** Who asks for the link; the patient by default. */
+  readUrl?: ReadUrl;
+  title?: string;
+  loadingText?: string;
 };
 
-const VideoPlayerDialog = ({ videoId, onClose }: VideoPlayerDialogProps) => (
-  <Dialog open={videoId !== null} onClose={onClose} title={text.playerTitle}>
-    {videoId !== null && <PlayerBody key={videoId} videoId={videoId} onClose={onClose} />}
+const VideoPlayerDialog = ({ videoId, onClose, readUrl = portalVideosApi.readUrl, title = text.playerTitle, loadingText = text.playerLoading }: VideoPlayerDialogProps) => (
+  <Dialog open={videoId !== null} onClose={onClose} title={title}>
+    {videoId !== null && <PlayerBody key={videoId} videoId={videoId} readUrl={readUrl} loadingText={loadingText} onClose={onClose} />}
   </Dialog>
 );
 
