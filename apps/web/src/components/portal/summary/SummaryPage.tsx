@@ -2,6 +2,7 @@
 
 import { LoadError } from '@/components/patients/LoadError';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';
+import { SignOutButton } from '@/components/shell/SignOutButton';
 import { portalApi } from '@/lib/api/portal';
 import { useResource } from '@/lib/api/useResource';
 import { messages } from '@/lib/messages/es-MX';
@@ -28,6 +29,7 @@ const SummaryPage = () => {
       <AppointmentCard title={text.last} appointment={lastAppointment} empty={text.noLast} showStatus={false} />
       <MeasurementsCard measurements={measurements} />
       <TrainingCard training={training} />
+      <SignOutButton logoutPath="/portal/logout" destination="/mi-libreta/entrar" />
     </div>
   );
 };

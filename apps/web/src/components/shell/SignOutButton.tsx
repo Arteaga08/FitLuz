@@ -10,7 +10,10 @@ import { leaveTo } from '@/lib/navigation/leaveTo';
 
 const { account } = messages.owner;
 
-const SignOutButton = () => {
+type SignOutProps = { logoutPath?: string; destination?: string };
+
+// Hers by default; the patient portal passes its own session and screen.
+const SignOutButton = ({ logoutPath = '/auth/logout', destination = '/entrar' }: SignOutProps) => {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -18,8 +21,8 @@ const SignOutButton = () => {
     setSending(true);
     setFailed(false);
     try {
-      await api.post('/auth/logout');
-      leaveTo('/entrar');
+      await api.post(logoutPath);
+      leaveTo(destination);
     } catch {
       setFailed(true);
       setSending(false);

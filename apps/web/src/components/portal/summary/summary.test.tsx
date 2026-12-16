@@ -1,8 +1,12 @@
 import type { PortalSummaryDto } from '@app/shared';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveTo } from '@/lib/navigation/leaveTo';
 import { failure, success } from '@/test/apiResponses';
 import { SummaryPage } from './SummaryPage';
+
+vi.mock('@/lib/navigation/leaveTo', () => ({ leaveTo: vi.fn() }));
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -110,5 +114,33 @@ describe('Mi resumen', () => {
     render(<SummaryPage />);
 
     expect(await screen.findByRole('button', { name: /intentar|reintentar/i })).toBeInTheDocument();
+  });
+});
+
+describe('leaving the portal', () => {
+  const press = async () => {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Salir' }));
+  };
+
+  it('closes the session and goes to the PIN screen', async () => {
+    stub(summary());
+    render(<SummaryPage />);
+
+    await press();
+
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('/mi-libreta/entrar'));
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/portal/logout', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('says so when it cannot, and stays', async () => {
+    vi.mocked(leaveTo).mockClear();
+    fetchMock.mockImplementation(async (url) => (String(url).endsWith('/logout') ? failure(500, 'x') : success(summary())));
+    render(<SummaryPage />);
+
+    await press();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cerrar tu sesión. Intenta de nuevo.');
+    expect(leaveTo).not.toHaveBeenCalled();
   });
 });
