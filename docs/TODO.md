@@ -65,7 +65,15 @@
 - [ ] La edición de pacientes tiene la misma carrera de lectura-escritura que planes y mediciones.
 - [x] La página de consentimiento manda `Referrer-Policy: no-referrer` (F1).
 - [ ] P1: fijar la versión de la imagen base `node:22-slim`.
-- [ ] P1: poner `TRUST_PROXY_HOPS` en Railway (ahora es obligatorio) y confirmarlo con los logs.
+- [ ] P1: generar `PROXY_SHARED_SECRET` (`openssl rand -base64 48`) y poner el mismo en API y web. Quitar `TRUST_PROXY_HOPS`, que ya no se lee.
+- [ ] P1: fijar `CLIENT_IP_HEADER` en la web (`x-real-ip`, o `cf-connecting-ip` con la nube naranja de Cloudflare). La documentación de Railway no dice si sobrescribe un `X-Real-IP` enviado por el cliente: en el primer despliegue, mandar `X-Real-IP` y `X-Forwarded-For` falsos y confirmar en `AuditLog` que se guarda la IP real.
+- [ ] P1: el webhook de Telegram se registra contra el dominio de la API, donde la IP que se ve es la del proxy de Railway: quien llame directo a ese dominio comparte sus límites. Registrarlo contra el dominio de la web si la API no necesita dominio público.
+- [ ] P1: con la CSP puesta, probar subida y reproducción con R2 real (F8c) y una foto y el logo de Cloudinary real. En local solo se probó con los stubs.
+- [ ] La web manda HSTS con `includeSubDomains` (igual que la API): afecta a todos los subdominios del dominio final.
+
+## Seguridad (auditoría P1b): se quedan como están
+- B1: quien sepa su correo puede dejarla fuera una hora (10 contraseñas malas). Decisión aceptada; si llegara a pasar, se puede exceptuar un equipo ya reconocido.
+- B2: un video confirmado se puede sobrescribir durante los 10 minutos del enlace (solo un video propio; tipo y tamaño van firmados). Aceptado; cerrarlo exige copiar el objeto a una clave nueva al confirmar.
 
 ## Libreta de entrenamiento (B10 / F7)
 - [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
@@ -82,7 +90,7 @@
 - [ ] F7: mostrar `note` y `coachComment` como texto, nunca como HTML.
 
 ## Web (revisión F0)
-- [ ] P1: la API ve la IP del servidor de Next, no la del visitante (el reenvío no agrega `X-Forwarded-For`). Definir el proxy de enfrente y `TRUST_PROXY_HOPS`, reenviar `x-forwarded-for` en `ownerSession.ts` y confirmarlo con los logs. Si no, 5 PIN fallidos de cualquiera bloquean a todos 15 minutos; cada consentimiento guardaría la IP de Next como evidencia, y el límite público (20 peticiones cada 15 minutos) lo compartirían todos los pacientes (unos 10 consentimientos).
+- [x] La API recibe la IP del visitante desde la web, con un secreto compartido (P1b-2).
 - [ ] P1: probar en el dominio real el login y el PIN. Con `CLIENT_URL` distinto del dominio (por ejemplo, con y sin `www`), el paciente leería que su acceso venció.
 - [ ] P1: si `API_ORIGIN` al correr no es el mismo con el que se compiló, el panel puede quedarse en el esqueleto.
 
