@@ -11,6 +11,7 @@ import { PRIVACY_NOTICE_BODY_LIMIT } from './config/patients';
 import { PLAN_BODY_LIMIT } from './config/plans';
 import { TELEGRAM_BODY_LIMIT } from './config/reminders';
 import { WORKOUT_BODY_LIMIT } from './config/workoutLog';
+import { createClientIp } from './middlewares/clientIp';
 import { createErrorHandler } from './middlewares/errorHandler';
 import { mongoSanitize } from './middlewares/mongoSanitize';
 import { notFound } from './middlewares/notFound';
@@ -39,9 +40,11 @@ const buildApp = ({
   const app = express();
   const allowedOrigins = getAllowedOrigins(env);
 
-  app.set('trust proxy', env.trustProxyHops);
+  // No proxy header is trusted by Express itself: the visitor IP comes from createClientIp.
+  app.set('trust proxy', false);
 
   app.use(helmet());
+  app.use(createClientIp(env.proxySharedSecret));
   app.use(cors({ origin: allowedOrigins, credentials: true }));
 
   // Health checks sit before body parsing and rate limiting so uptime monitors never get throttled.

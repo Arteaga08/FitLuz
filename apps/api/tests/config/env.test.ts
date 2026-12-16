@@ -23,6 +23,8 @@ const R2_ENV = {
   R2_BUCKET: 'fitluz-videos',
 };
 
+const PROXY_SHARED_SECRET = 'test-proxy-secret-0123456789-abcdefghij-uvwxyz0123';
+
 const CLOUDINARY = {
   CLOUDINARY_CLOUD_NAME: 'demo-cloud',
   CLOUDINARY_API_KEY: '123456789012345',
@@ -75,7 +77,7 @@ describe('loadEnv', () => {
   });
 
   it('requires an https CLIENT_URL in production', () => {
-    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV };
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'http://app.example.com', PROXY_SHARED_SECRET, ...CLOUDINARY, ...R2_ENV };
     expect(() => loadEnv(validSource(production))).toThrow(/CLIENT_URL must use https/);
     expect(() => loadEnv(validSource({ ...production, CLIENT_URL: 'https://app.example.com' }))).not.toThrow();
   });
@@ -85,7 +87,7 @@ describe('loadEnv', () => {
     expect(dev.cookieSecure).toBe(false);
     expect(dev.rateLimitEnabled).toBe(false);
 
-    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV }));
+    const prod = loadEnv(validSource({ NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', PROXY_SHARED_SECRET, ...CLOUDINARY, ...R2_ENV }));
     expect(prod.cookieSecure).toBe(true);
     expect(prod.rateLimitEnabled).toBe(true);
 
@@ -95,12 +97,10 @@ describe('loadEnv', () => {
   });
 
   it('lets explicit variables override the defaults and validates their format', () => {
-    const env = loadEnv(validSource({ COOKIE_SECURE: 'true', RATE_LIMIT_ENABLED: 'true', TRUST_PROXY_HOPS: '2' }));
+    const env = loadEnv(validSource({ COOKIE_SECURE: 'true', RATE_LIMIT_ENABLED: 'true' }));
     expect(env.cookieSecure).toBe(true);
     expect(env.rateLimitEnabled).toBe(true);
-    expect(env.trustProxyHops).toBe(2);
     expect(() => loadEnv(validSource({ COOKIE_SECURE: 'yes' }))).toThrow(/COOKIE_SECURE/);
-    expect(() => loadEnv(validSource({ TRUST_PROXY_HOPS: '-1' }))).toThrow(/TRUST_PROXY_HOPS/);
     expect(() => loadEnv(validSource({ PORT: '99999' }))).toThrow(/PORT/);
   });
 
@@ -135,7 +135,7 @@ describe('loadEnv', () => {
     });
 
     it('requires all three in production', () => {
-      const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1' };
+      const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', PROXY_SHARED_SECRET };
       expect(() => loadEnv(validSource(production))).toThrow(
         /CLOUDINARY_CLOUD_NAME is required[\s\S]*CLOUDINARY_API_KEY is required[\s\S]*CLOUDINARY_API_SECRET is required/,
       );
@@ -202,18 +202,38 @@ describe('loadEnv telegram', () => {
 });
 
 describe('loadEnv hardening', () => {
-  const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY, ...R2_ENV };
+  const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', PROXY_SHARED_SECRET, ...CLOUDINARY, ...R2_ENV };
 
   it('accepts a complete production configuration', () => {
-    expect(loadEnv(validSource(production))).toMatchObject({ cookieSecure: true, rateLimitEnabled: true, trustProxyHops: 1 });
+    expect(loadEnv(validSource(production))).toMatchObject({
+      cookieSecure: true,
+      rateLimitEnabled: true,
+      proxySharedSecret: PROXY_SHARED_SECRET,
+    });
   });
 
   it.each(['COOKIE_SECURE', 'RATE_LIMIT_ENABLED'])('refuses %s=false in production', (name) => {
     expect(() => loadEnv(validSource({ ...production, [name]: 'false' }))).toThrow(`${name} cannot be false in production`);
   });
 
-  it('requires TRUST_PROXY_HOPS in production', () => {
-    expect(() => loadEnv(validSource({ ...production, TRUST_PROXY_HOPS: undefined }))).toThrow(/TRUST_PROXY_HOPS is required/);
+  it('requires PROXY_SHARED_SECRET in production', () => {
+    expect(() => loadEnv(validSource({ ...production, PROXY_SHARED_SECRET: undefined }))).toThrow(
+      /PROXY_SHARED_SECRET is required/,
+    );
+  });
+
+  it('refuses a weak or reused PROXY_SHARED_SECRET, without echoing it', () => {
+    const load = (value: string) => () => loadEnv(validSource({ ...production, PROXY_SHARED_SECRET: value }));
+    expect(load('short-secret')).toThrow(/PROXY_SHARED_SECRET must be at least 48/);
+    expect(load('a'.repeat(48))).toThrow(/PROXY_SHARED_SECRET is too repetitive/);
+    expect(load(validSource().JWT_SECRET ?? '')).toThrow(/PROXY_SHARED_SECRET must differ/);
+    expect(load(validSource().ENCRYPTION_KEY ?? '')).toThrow(/PROXY_SHARED_SECRET must differ/);
+    expect(load('short-secret')).not.toThrow(/short-secret/);
+  });
+
+  it('has no proxy secret in development unless one is set', () => {
+    expect(loadEnv(validSource()).proxySharedSecret).toBeNull();
+    expect(loadEnv(validSource({ PROXY_SHARED_SECRET })).proxySharedSecret).toBe(PROXY_SHARED_SECRET);
   });
 
   it('only runs in production inside the container image', () => {
@@ -253,7 +273,7 @@ describe('loadEnv video storage (R2)', () => {
   });
 
   it('requires all four in production', () => {
-    const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', TRUST_PROXY_HOPS: '1', ...CLOUDINARY };
+    const production = { NODE_ENV: 'production', CLIENT_URL: 'https://app.example.com', PROXY_SHARED_SECRET, ...CLOUDINARY };
     expect(() => loadEnv(validSource(production))).toThrow(
       /R2_ACCOUNT_ID is required[\s\S]*R2_ACCESS_KEY_ID is required[\s\S]*R2_SECRET_ACCESS_KEY is required[\s\S]*R2_BUCKET is required/,
     );

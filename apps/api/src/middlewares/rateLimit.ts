@@ -31,6 +31,8 @@ const createRateLimiter = ({
     legacyHeaders: false,
     store: new MemoryStore(),
     skipSuccessfulRequests,
+    // Both headers are ignored on purpose (see clientIp.ts); without this the library warns that they are.
+    validate: { xForwardedForHeader: false, forwardedHeader: false },
     message: { status: 'error', message },
     ...(keyGenerator ? { keyGenerator } : {}),
   });

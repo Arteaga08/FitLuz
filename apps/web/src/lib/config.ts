@@ -8,4 +8,15 @@ const getApiOrigin = (): string => {
   return DEV_API_ORIGIN;
 };
 
-export { getApiOrigin };
+// Shared with the API: it only believes the visitor IP we send when this comes with it.
+const getProxySecret = (): string | null => {
+  const secret = process.env.PROXY_SHARED_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') throw new Error('Missing required env var: PROXY_SHARED_SECRET');
+  return null;
+};
+
+// Where the platform in front of us writes the visitor IP: x-real-ip on Railway, cf-connecting-ip behind Cloudflare.
+const getClientIpHeader = (): string => process.env.CLIENT_IP_HEADER?.trim() || 'x-real-ip';
+
+export { getApiOrigin, getClientIpHeader, getProxySecret };
