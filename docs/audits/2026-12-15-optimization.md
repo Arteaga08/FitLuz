@@ -60,3 +60,27 @@ Mismo método, antes (`main`) y después (`feat/p1a-icons`), 3 pasadas por panta
 - Un solo archivo (o un índice) con todos los íconos no sirve: el bundler carga los 70 en todas las pantallas
   (30 KB). Por eso cada ícono se importa desde `components/icons/glyphs/`.
 - Ícono o grosor nuevo: agregarlo en `apps/web/scripts/generate-icons.mjs` y correr `pnpm --filter @app/web icons`.
+
+## Después de P1a-2 (2026-12-15): hallazgo 2
+Mismo método, antes (`main`) y después (`feat/p1a-lazy-dialogs`), 3 pasadas, mediana. Los diálogos ahora se bajan 2 s
+después de `load`, así que "termina de cargar" incluye esa descarga y deja de servir para comparar. Se compara hasta la
+última respuesta de la API ("pantalla lista").
+
+| Pantalla | JS antes de estar lista (KB comprimidos) | JS en segundo plano (KB) | Pantalla lista (s) |
+|---|---|---|---|
+| `/inicio` | 232.4 → 186.8 | 55.2 | 2.42 → 2.15 |
+| `/pacientes` | 231.7 → 184.9 | 55.2 | 2.38 → 2.13 |
+| `/agenda` | 232.8 → 186.0 | 55.2 | 2.38 → 2.27 |
+| `/libreta` | 250.3 → 211.1 | 55.2 | 2.45 → 2.29 |
+| `/biblioteca` | 238.6 → 205.3 | 55.2 | 2.45 → 2.29 |
+| Expediente por enlace directo (4 vistas) | 231.7 → 211.3 | 28.8–41.1 | 2.53–2.75 → 2.45–2.65 |
+| `/mi-libreta` (5 pantallas) | 173–212 → 173–211 | 12–45 | sin cambio (±0.02) |
+
+- En total el panel baja ~10 KB más que antes (partir el código cuesta algo), pero ya no antes de poder usar la pantalla.
+- Cada diálogo, en celular lento, contra `main`: la caja se abre igual de rápido, no se cierra ni reabre, y el foco queda
+  en el mismo sitio. Tocando después de la descarga en segundo plano no hay diferencia. Tocando antes, el contenido
+  muestra un esqueleto y llega 0.18–0.25 s más tarde, una sola vez.
+- Sin señal: "No pudimos abrir esto" con reintento (probado en nueva cita, paciente nuevo, Ajustes, expediente y grabador).
+- El reproductor se probó con un video simulado (no hay almacenamiento local). No probado en iPhone.
+- En `/mi-libreta` el grabador y el reproductor pesan muy poco. Bajar más pediría diferir toda la sesión de
+  entrenamiento (~30 KB sin comprimir): no se hizo.

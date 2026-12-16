@@ -1,13 +1,12 @@
 'use client';
 
 import type { CalendarEventDto } from '@app/shared';
+import { deferred } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/Dialog';
+import { DialogSkeleton } from '@/components/ui/DialogSkeleton';
 import { messages } from '@/lib/messages/es-MX';
-import { EditAppointmentForm } from './EditAppointmentForm';
+import type { EventFormBodyProps } from './EventFormBody';
 import { eventName, whenText } from './eventLook';
-import { NewAppointmentForm } from './NewAppointmentForm';
-import { RescheduleForm } from './RescheduleForm';
-import { TaskForm } from './TaskForm';
 
 const text = messages.agenda.form;
 
@@ -32,8 +31,9 @@ const titleOf = (target: FormTarget | null) => {
   return target?.type === 'task' ? text.newTask : text.newAppointment;
 };
 
+const formBody = deferred<EventFormBodyProps>(() => import('./EventFormBody').then((module) => module.EventFormBody), DialogSkeleton);
+
 const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => {
-  const form = { onCancel: onClose, onSaved };
   const edited = target?.type === 'edit' ? target.event : undefined;
   const moved = target?.type === 'reschedule' ? target.event : undefined;
   const appointment = moved ?? (edited?.kind === 'appointment' ? edited : undefined);
@@ -52,14 +52,12 @@ const EventFormDialog = ({ target, onClose, onSaved }: EventFormDialogProps) => 
       }
       keepOnBackdrop
     >
-      {target?.type === 'appointment' && <NewAppointmentForm day={target.day} time={target.time} patient={target.patient} {...form} />}
-      {target?.type === 'task' && <TaskForm {...form} />}
-      {edited?.kind === 'task' && <TaskForm event={edited} {...form} />}
-      {edited?.kind === 'appointment' && <EditAppointmentForm event={edited} {...form} />}
-      {moved && <RescheduleForm event={moved} {...form} />}
+      {target && <formBody.Component target={target} onCancel={onClose} onSaved={onSaved} />}
     </Dialog>
   );
 };
 
-export { EventFormDialog };
+const preloadEventForm = formBody.preload;
+
+export { EventFormDialog, preloadEventForm };
 export type { AppointmentPreset, FormTarget };

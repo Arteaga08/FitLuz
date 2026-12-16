@@ -1,8 +1,9 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { NewPatientDialog } from './NewPatientDialog';
-import { PatientFileDialog } from './file/PatientFileDialog';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { preloadWhenIdle } from '@/components/ui/deferred';
+import { NewPatientDialog, preloadNewPatientForm } from './NewPatientDialog';
+import { PatientFileDialog, preloadPatientFile } from './file/PatientFileDialog';
 import { useFileParams } from './useFileParams';
 
 type PatientActions = {
@@ -20,6 +21,8 @@ const PatientsProvider = ({ children }: { children: ReactNode }) => {
   const [creating, setCreating] = useState(false);
   const [revision, setRevision] = useState(0);
   const touch = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => preloadWhenIdle(preloadPatientFile, preloadNewPatientForm), []);
 
   const actions = useMemo(
     () => ({ openFile: (id: string) => open(id), openNewPatient: () => setCreating(true), revision }),

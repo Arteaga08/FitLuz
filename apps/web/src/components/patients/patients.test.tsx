@@ -222,7 +222,9 @@ describe('patient list', () => {
 describe('new patient', () => {
   const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Nuevo paciente' }));
-    return within(screen.getByRole('dialog', { name: 'Nuevo paciente' }));
+    const box = within(screen.getByRole('dialog', { name: 'Nuevo paciente' }));
+    await box.findByRole('button', { name: 'Guardar paciente' });
+    return box;
   };
 
   it('marks what is missing and sends nothing', async () => {
@@ -256,7 +258,7 @@ describe('new patient', () => {
     await user.click(form.getByRole('button', { name: 'Guardar paciente' }));
 
     const file = within(await screen.findByRole('dialog', { name: 'Ana López' }));
-    expect(file.getByRole('tab', { name: 'Datos' })).toHaveAttribute('aria-selected', 'true');
+    expect(await file.findByRole('tab', { name: 'Datos' })).toHaveAttribute('aria-selected', 'true');
     expect(file.getByRole('status')).toHaveTextContent('Paciente guardado.');
     expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
       phone: '+525512345678',

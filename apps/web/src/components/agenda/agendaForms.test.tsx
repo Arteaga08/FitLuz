@@ -75,12 +75,18 @@ const show = async () => {
 };
 
 const dialog = (name: string) => within(screen.getByRole('dialog', { name }));
+// The dialog opens at once; what goes inside is downloaded apart.
+const filled = async (name: string) => {
+  const box = dialog(name);
+  await waitFor(() => expect(box.queryByLabelText('Cargando')).not.toBeInTheDocument());
+  return box;
+};
 const choose = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: string) => {
   await user.click(screen.getByRole('button', { name: field }));
   await user.click(screen.getByRole('option', { name: option }));
 };
 const pickPatient = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.type(screen.getByRole('combobox', { name: /^Paciente/ }), 'ana');
+  await user.type(await screen.findByRole('combobox', { name: /^Paciente/ }), 'ana');
   await user.click(await screen.findByRole('option', { name: 'Prueba Ana' }));
 };
 
@@ -110,7 +116,7 @@ describe('new appointment', () => {
   it('opens on the tapped hour and saves it', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'Nueva cita, 10 de diciembre a las 16:00' }));
-    const form = dialog('Nueva cita');
+    const form = await filled('Nueva cita');
     expect(form.getByRole('button', { name: /^Día/ })).toHaveTextContent('10 de diciembre de 2026');
     expect(form.getByRole('button', { name: /^Hora/ })).toHaveTextContent('16:00');
     expect(form.getByRole('button', { name: /^Duración/ })).toHaveTextContent('60 minutos');
@@ -135,7 +141,7 @@ describe('new appointment', () => {
   it('sends the fee she typed, in cents', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'más cita' }));
-    const fee = dialog('Nueva cita').getByLabelText('Cuota (pesos)');
+    const fee = (await filled('Nueva cita')).getByLabelText('Cuota (pesos)');
     await waitFor(() => expect(fee).toHaveValue('700'));
     await user.clear(fee);
     await user.type(fee, '850.50');
@@ -149,7 +155,7 @@ describe('new appointment', () => {
   it('says what is missing next to each field, without calling the API', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'más cita' }));
-    const fee = dialog('Nueva cita').getByLabelText('Cuota (pesos)');
+    const fee = (await filled('Nueva cita')).getByLabelText('Cuota (pesos)');
     await waitFor(() => expect(fee).toHaveValue('700'));
     await user.clear(fee);
     await user.type(fee, '700,50');
@@ -172,7 +178,7 @@ describe('new appointment', () => {
   it('opens on a half hour too', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'Nueva cita, 10 de diciembre a las 16:30' }));
-    expect(dialog('Nueva cita').getByRole('button', { name: /^Hora/ })).toHaveTextContent('16:30');
+    expect((await filled('Nueva cita')).getByRole('button', { name: /^Hora/ })).toHaveTextContent('16:30');
   });
 
   it('offers no new appointment on past days', async () => {
@@ -185,7 +191,7 @@ describe('tasks', () => {
   it('does not drop a patient she typed but never picked', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'más pendiente' }));
-    const form = dialog('Nuevo pendiente');
+    const form = await filled('Nuevo pendiente');
     await user.type(form.getByLabelText('Qué hay que hacer'), 'Mandar dieta');
     await user.type(form.getByRole('combobox', { name: /^Paciente/ }), 'ana');
     await user.click(form.getByRole('button', { name: 'Guardar' }));
@@ -196,7 +202,7 @@ describe('tasks', () => {
   it('saves a new one for the whole day', async () => {
     const user = await show();
     await user.click(screen.getByRole('button', { name: 'más pendiente' }));
-    const form = dialog('Nuevo pendiente');
+    const form = await filled('Nuevo pendiente');
     expect(form.getByRole('button', { name: /^Hora/ })).toHaveTextContent('Todo el día');
     await waitFor(() => expect(form.getByRole('button', { name: /^Etiqueta/ })).toHaveTextContent('Pendiente'));
     await user.click(form.getByRole('button', { name: 'Guardar' }));
@@ -217,7 +223,7 @@ describe('tasks', () => {
         ? success(event({ status: sent('POST').at(-1)![1].status }))
         : undefined;
     await user.click(await screen.findByRole('button', { name: /Pedir báscula/ }));
-    const detail = dialog('Pedir báscula');
+    const detail = await filled('Pedir báscula');
     expect(detail.getByText('Por hacer')).toBeInTheDocument();
     await user.click(detail.getByRole('button', { name: 'Marcar hecho' }));
     expect(await detail.findByText('Hecho')).toBeInTheDocument();
@@ -234,8 +240,8 @@ describe('tasks', () => {
     const user = await show();
     answer = (method) => (method === 'PATCH' ? success(event({ title: 'Pedir cinta' })) : undefined);
     await user.click(await screen.findByRole('button', { name: /Pedir báscula/ }));
-    await user.click(screen.getByRole('button', { name: 'Editar' }));
-    const form = dialog('Editar pendiente');
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const form = await filled('Editar pendiente');
     // The patient cannot be changed once saved.
     expect(form.queryByRole('combobox')).not.toBeInTheDocument();
     expect(form.getByText('Prueba Ana')).toBeInTheDocument();
@@ -266,7 +272,7 @@ describe('appointment detail', () => {
   const attended = appointment({ status: 'attended' });
   const openDetail = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole('button', { name: /Prueba Ana/ }));
-    return dialog('Prueba Ana');
+    return filled('Prueba Ana');
   };
 
   it('asks if she was paid, with yes ready, and notes it', async () => {
@@ -344,7 +350,7 @@ describe('appointment detail', () => {
     const user = await show();
     answer = (method) => (method === 'PATCH' ? success(appointment({ feeCents: 80000 })) : undefined);
     await openDetail(user);
-    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
     const fee = dialog('Editar cita').getByLabelText('Cuota (pesos)');
     await user.clear(fee);
     await user.type(fee, '800');

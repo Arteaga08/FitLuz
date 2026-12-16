@@ -5,8 +5,9 @@ import { GearIcon } from '@/components/icons/glyphs/GearIcon';
 import { ShieldCheckIcon } from '@/components/icons/glyphs/ShieldCheckIcon';
 import { ShieldWarningIcon } from '@/components/icons/glyphs/ShieldWarningIcon';
 import { UserIcon } from '@/components/icons/glyphs/UserIcon';
-import { useState } from 'react';
-import { SettingsDialog } from '@/components/settings/SettingsDialog';
+import { useEffect, useState } from 'react';
+import { preloadSettings, SettingsDialog } from '@/components/settings/SettingsDialog';
+import { preloadWhenIdle } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/Dialog';
 import { messages } from '@/lib/messages/es-MX';
 import { SignOutButton } from './SignOutButton';
@@ -19,6 +20,8 @@ type Account = { clinicName: string; email: string; twoFactorEnabled: boolean };
 const AccountButton = ({ account: { clinicName, email, twoFactorEnabled } }: { account: Account }) => {
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => preloadWhenIdle(preloadSettings), []);
 
   return (
     <>

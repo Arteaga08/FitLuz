@@ -1,10 +1,11 @@
 'use client';
 
 import type { CalendarEventDto } from '@app/shared';
+import { deferred } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/Dialog';
-import { AppointmentDetail } from './AppointmentDetail';
+import { DialogSkeleton } from '@/components/ui/DialogSkeleton';
 import { eventName, whenText } from './eventLook';
-import { TaskDetail } from './TaskDetail';
+import type { EventDetailBodyProps } from './EventDetailBody';
 
 type EventDetailDialogProps = {
   event: CalendarEventDto | null;
@@ -15,6 +16,8 @@ type EventDetailDialogProps = {
   onOpenRecord: (patientId: string) => void;
 };
 
+const detailBody = deferred<EventDetailBodyProps>(() => import('./EventDetailBody').then((module) => module.EventDetailBody), DialogSkeleton);
+
 const EventDetailDialog = ({ event, onClose, onChanged, onEdit, onReschedule, onOpenRecord }: EventDetailDialogProps) => (
   <Dialog
     open={event !== null}
@@ -22,18 +25,10 @@ const EventDetailDialog = ({ event, onClose, onChanged, onEdit, onReschedule, on
     title={event ? eventName(event) : ''}
     header={event && <p className="text-muted">{whenText(event)}</p>}
   >
-    {event?.kind === 'task' && <TaskDetail key={event.id} event={event} onChanged={onChanged} onEdit={onEdit} />}
-    {event?.kind === 'appointment' && (
-      <AppointmentDetail
-        key={event.id}
-        event={event}
-        onChanged={onChanged}
-        onEdit={onEdit}
-        onReschedule={onReschedule}
-        onOpenRecord={onOpenRecord}
-      />
-    )}
+    {event && <detailBody.Component event={event} onChanged={onChanged} onEdit={onEdit} onReschedule={onReschedule} onOpenRecord={onOpenRecord} />}
   </Dialog>
 );
 
-export { EventDetailDialog };
+const preloadEventDetail = detailBody.preload;
+
+export { EventDetailDialog, preloadEventDetail };

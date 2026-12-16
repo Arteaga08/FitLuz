@@ -196,7 +196,7 @@ describe('appointments and payments of a patient', () => {
     await user.click(await screen.findByRole('button', { name: /29 de diciembre/ }));
     // The record is a dialog with the same name: the detail is the one on top of it.
     await waitFor(() => expect(screen.getAllByRole('dialog', { name: 'Ana López' })).toHaveLength(2));
-    const detail = within(screen.getByRole('button', { name: 'Reagendar' }).closest('dialog')!);
+    const detail = within((await screen.findByRole('button', { name: 'Reagendar' })).closest('dialog')!);
     const push = vi.spyOn(window.history, 'pushState');
     await user.click(detail.getByRole('button', { name: 'Expediente' }));
     expect(await screen.findByRole('tab', { name: 'Seguimiento', selected: true })).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('appointments and payments of a patient', () => {
     const user = await show();
     await user.click(await screen.findByRole('button', { name: 'Nueva cita' }));
     const form = within(screen.getByRole('dialog', { name: 'Nueva cita' }));
-    expect(form.getByRole('combobox', { name: /^Paciente/ })).toHaveValue('Ana López');
+    expect(await form.findByRole('combobox', { name: /^Paciente/ })).toHaveValue('Ana López');
     await waitFor(() => expect(form.getByRole('button', { name: /^Etiqueta/ })).toHaveTextContent('Seguimiento'));
     await user.click(form.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));

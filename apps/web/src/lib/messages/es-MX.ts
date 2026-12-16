@@ -15,6 +15,7 @@ const messages = {
     dismiss: 'Quitar aviso',
     cancel: 'Cancelar',
     retry: 'Intentar de nuevo',
+    openError: 'No pudimos abrir esto. Revisa tu conexión e intenta de nuevo.',
   },
   ui: {
     choose: 'Elegir',
