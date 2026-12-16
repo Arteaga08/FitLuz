@@ -205,6 +205,106 @@ describe('patient list', () => {
     expect(screen.queryByRole('button', { name: 'Mostrar más' })).not.toBeInTheDocument();
   });
 
+  const many = (number: number) =>
+    Array.from({ length: 20 }, (_, index) => {
+      const n = (number - 1) * 20 + index + 1;
+      return { ...ana, id: `p${n}`, firstName: `Paciente${n}` };
+    });
+  const listCalls = () => calls.filter((call) => call.path === '/patients').map((call) => call.query.get('page'));
+  const rows = () => within(screen.getByRole('list', { name: /pacientes/i })).getAllByRole('listitem');
+  const more = () => screen.getByRole('button', { name: 'Mostrar más' });
+
+  it('asks only for the new page each time', async () => {
+    const user = userEvent.setup();
+    serve((call) => (call.path === '/patients' ? page(many(Number(call.query.get('page'))), 60) : undefined));
+    show();
+
+    await user.click(await screen.findByRole('button', { name: 'Mostrar más' }));
+    await screen.findByRole('button', { name: /Paciente21 / });
+    await user.click(more());
+    await screen.findByRole('button', { name: /Paciente41 / });
+
+    expect(listCalls()).toEqual(['1', '2', '3']);
+    expect(rows()).toHaveLength(60);
+  });
+
+  it('lists once a patient that moved into the next page', async () => {
+    const user = userEvent.setup();
+    serve((call) => {
+      if (call.path !== '/patients') return undefined;
+      const second = call.query.get('page') === '2';
+      return page(second ? [many(1)[19], ...many(2)] : many(1), 41);
+    });
+    show();
+
+    await user.click(await screen.findByRole('button', { name: 'Mostrar más' }));
+    await screen.findByRole('button', { name: /Paciente21 / });
+
+    expect(rows()).toHaveLength(40);
+  });
+
+  it('keeps the rows when the next page fails, and tries only that page again', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    serve((call) => {
+      if (call.path !== '/patients') return undefined;
+      const number = Number(call.query.get('page'));
+      return number === 2 && fail ? failure(500, 'boom') : page(many(number), 40);
+    });
+    show();
+
+    await user.click(await screen.findByRole('button', { name: 'Mostrar más' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal de nuestro lado.');
+    expect(rows()).toHaveLength(20);
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await screen.findByRole('button', { name: /Paciente21 / });
+
+    expect(listCalls()).toEqual(['1', '2', '2']);
+    expect(rows()).toHaveLength(40);
+  });
+
+  it('drops a next page that arrives after the filter changed', async () => {
+    const user = userEvent.setup();
+    let answer = () => {};
+    serve((call) => {
+      if (call.path !== '/patients') return undefined;
+      if (call.query.get('status') === 'inactive') return page([], 0);
+      if (call.query.get('page') === '1') return page(many(1), 40);
+      return new Promise<Response>((resolve) => {
+        answer = () => resolve(page(many(2), 40));
+      }) as unknown as Response;
+    });
+    show();
+
+    await user.click(await screen.findByRole('button', { name: 'Mostrar más' }));
+    await user.click(screen.getByRole('button', { name: 'Inactivos' }));
+    await screen.findByText('No tienes pacientes inactivos.');
+    answer();
+
+    await waitFor(() => expect(screen.getByTestId('subtitle')).toHaveTextContent('0 inactivos'));
+    expect(screen.queryByRole('button', { name: /Paciente21 / })).not.toBeInTheDocument();
+  });
+
+  it('reloads every page on screen after a patient changes', async () => {
+    const user = userEvent.setup();
+    serve((call) => {
+      if (call.method === 'PATCH') return success(ana);
+      if (call.path !== '/patients') return undefined;
+      const number = Number(call.query.get('page'));
+      return page(number === 1 ? [ana, ...many(1).slice(1)] : many(number), 40);
+    });
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Mostrar más' }));
+    await screen.findByRole('button', { name: /Paciente21 / });
+
+    const file = await openFile(user);
+    await user.click(file.getByRole('button', { name: /Editar/ }));
+    await user.click(file.getByRole('button', { name: /Guardar/ }));
+
+    await waitFor(() => expect(listCalls()).toEqual(['1', '2', '1', '2']));
+  });
+
   it('offers to try again when the list cannot load', async () => {
     const user = userEvent.setup();
     let fail = true;

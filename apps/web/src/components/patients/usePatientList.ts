@@ -1,10 +1,11 @@
 'use client';
 
 import type { PatientStatus } from '@app/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { patientsApi } from '@/lib/api/patients';
 import { useLastLoaded } from '@/lib/api/useLastLoaded';
 import { useResource } from '@/lib/api/useResource';
+import { useMorePatients } from './useMorePatients';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -14,10 +15,9 @@ const usePatientList = (revision: number) => {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [status, setStatus] = useState<PatientStatus>('active');
-  // "Mostrar más" belongs to one search: changing it starts again from the first page.
+  // The loaded pages belong to one search: changing it starts again from the first page.
   const query = `${status}:${term}`;
-  const [shown, setShown] = useState({ query, pages: 1 });
-  const pages = shown.query === query ? shown.pages : 1;
+  const onScreen = useRef({ query, pages: 1 });
   useEffect(() => {
     const timer = setTimeout(() => setTerm(search.trim()), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
@@ -26,14 +26,20 @@ const usePatientList = (revision: number) => {
   const list = useResource(
     query,
     async () => {
+      // After a change to a patient, everything already on screen is asked again, so the list does not shrink.
+      const pages = onScreen.current.query === query ? onScreen.current.pages : 1;
       const loaded = await Promise.all(
         Array.from({ length: pages }, (_, index) => patientsApi.list({ search: term, status, page: index + 1 })),
       );
       const items = loaded.flatMap((page) => page.items);
       return { items, total: loaded[0]?.meta.total ?? 0, pages, status, term, revision };
     },
-    `${pages}:${revision}`,
+    String(revision),
   );
+  const more = useMorePatients(list.data, revision, list.setData);
+  useEffect(() => {
+    if (list.data) onScreen.current = { query, pages: list.data.pages };
+  }, [query, list.data]);
 
   // The header counts everyone in the filter, not the matches of a search. A list loaded without a search already
   // says how many; it is only asked apart when this filter has not been counted since the last change.
@@ -67,8 +73,9 @@ const usePatientList = (revision: number) => {
     status,
     setStatus,
     count,
-    loadingMore: !list.error && Boolean(list.data) && list.data!.pages < pages,
-    showMore: () => setShown({ query, pages: pages + 1 }),
+    loadingMore: more.loading,
+    moreError: more.error,
+    showMore: more.load,
   };
 };
 

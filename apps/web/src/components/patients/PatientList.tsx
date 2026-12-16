@@ -98,6 +98,8 @@ const PatientList = () => {
           </ul>
           {error ? (
             <LoadError message={error} onRetry={list.retry} />
+          ) : list.moreError ? (
+            <LoadError message={list.moreError} onRetry={list.showMore} />
           ) : data.items.length < data.total && (
             <Button
               variant="secondary"

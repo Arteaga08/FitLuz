@@ -84,3 +84,43 @@ después de `load`, así que "termina de cargar" incluye esa descarga y deja de 
 - El reproductor se probó con un video simulado (no hay almacenamiento local). No probado en iPhone.
 - En `/mi-libreta` el grabador y el reproductor pesan muy poco. Bajar más pediría diferir toda la sesión de
   entrenamiento (~30 KB sin comprimir): no se hizo.
+
+## Después de P1a: "Mostrar más" (2026-12-16)
+Mismo método, antes (`main`) y después (`feat/p1a-patient-list-pages`), 61 pacientes, 3 pasadas, mediana.
+
+| Toque | `GET /patients` | KB | Hasta ver las filas (ms) |
+|---|---|---|---|
+| 1.º | 2 → 1 | 3.2 → 1.6 | 298 → 242 |
+| 2.º | 3 → 1 | 4.8 → 1.6 | 203 → 172 |
+| 3.º | 4 → 1 | 6.1 → 1.3 | 212 → 159 |
+
+- Si cambia un paciente, se vuelven a pedir las páginas que ya estaban a la vista.
+- Al cargar `/pacientes` solo salen `/patients` y `/tags`. Los datos de un paciente se piden al abrir su expediente.
+
+## Libreta del paciente, medida de nuevo (2026-12-16): hallazgos 3 y 4, sin cambios de código
+Cascada en celular (s desde que se pide la página; primer dibujo 0.7 s):
+
+| Pantalla | `me` | Después de `me` | Pantalla lista |
+|---|---|---|---|
+| Hoy | 1.87 → 2.03 | `week` 2.06 → 2.26, `workout-logs` 2.26 → 2.42 | 2.42 |
+| Semana | 1.77 → 1.93 | `week` y `workout-logs` a la vez, hasta 2.16 | 2.16 |
+| Plan | 1.74 → 1.90 | `plan` 1.93 → 2.13 | 2.13 |
+| Resumen | 1.74 → 1.90 | `summary` 1.93 → 2.11 | 2.11 |
+| Historial | 1.78 → 1.94 | `workout-logs` 1.97 → 2.14 | 2.14 |
+
+Consultas a Mongo y respuesta de la API (ms), con latencia añadida a la base para imitar una remota:
+
+| Ruta | Consultas | 0 ms | +20 ms | +60 ms |
+|---|---|---|---|---|
+| `/portal/me` | 5 | 10 | 129 | 335 |
+| `/portal/week` | 8 | 20 | 206 | 530 |
+| `/portal/workout-logs` | 6 | 15 | 153 | 401 |
+| `/portal/plan` | 6 | 15 | 158 | 396 |
+| `/portal/summary` | 12 | 19 | 186 | 468 |
+
+- Las 5 primeras consultas de cada petición son la comprobación de acceso, todas en fila: acceso, paciente, aviso,
+  aviso otra vez y próxima cita.
+- La latencia real de Atlas desde el servidor no está medida (no hay servidor desplegado).
+- Ahorros estimados, sin implementar: 3a (pedir los datos junto con `me`, solo web) ~0.16 s en local y ~0.5 s con
+  +60 ms, en las 5 pantallas. 4 (leer el aviso una vez y consultar en paralelo, 5 idas a la base → 2) ~3 idas menos
+  por petición: ~0.2 s por petición con +60 ms. 3b (`/portal/today`) solo mejora Hoy.
