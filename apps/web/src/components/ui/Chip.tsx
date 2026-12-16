@@ -1,4 +1,7 @@
-import { CheckCircleIcon, InfoIcon, WarningCircleIcon, WarningIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
+import { InfoIcon } from '@/components/icons/glyphs/InfoIcon';
+import { WarningCircleIcon } from '@/components/icons/glyphs/WarningCircleIcon';
+import { WarningIcon } from '@/components/icons/glyphs/WarningIcon';
 import type { Tone } from '@/lib/patients/libraryAccess';
 
 // A state is always an icon and a word, never color alone.

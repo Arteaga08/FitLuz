@@ -1,6 +1,6 @@
 'use client';
 
-import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
 import { useState, type FormEvent } from 'react';
 import { DietEditor } from '@/components/plans/DietEditor';
 import { RoutineEditor } from '@/components/plans/RoutineEditor';

@@ -1,5 +1,5 @@
 import type { PlanSummary } from '@app/shared';
-import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
 import { Button } from '@/components/ui/Button';
 import { messages } from '@/lib/messages/es-MX';
 import { card, cardTitle } from '../tracking/styles';

@@ -1,6 +1,6 @@
 'use client';
 
-import { PlusIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useDialogLock } from '@/components/ui/dialogLock';

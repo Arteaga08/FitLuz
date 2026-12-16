@@ -1,7 +1,7 @@
 'use client';
 
 import type { Weekday } from '@app/shared';
-import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
 import { Chip } from '@/components/ui/Chip';
 import { TextField } from '@/components/ui/TextField';
 import { EXERCISE_NOTES_MAX, SETS_MAX } from '@/lib/library/limits';

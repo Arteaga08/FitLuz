@@ -1,14 +1,12 @@
 import type { CalendarEventDto, CalendarLabelDto, EventStatus } from '@app/shared';
-import {
-  CheckCircleIcon,
-  CheckIcon,
-  CheckSquareIcon,
-  ClockIcon,
-  ProhibitIcon,
-  SquareIcon,
-  XCircleIcon,
-} from '@phosphor-icons/react/ssr';
-import type { Icon } from '@phosphor-icons/react';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { CheckSquareIcon } from '@/components/icons/glyphs/CheckSquareIcon';
+import { ClockIcon } from '@/components/icons/glyphs/ClockIcon';
+import { ProhibitIcon } from '@/components/icons/glyphs/ProhibitIcon';
+import { SquareIcon } from '@/components/icons/glyphs/SquareIcon';
+import { XCircleIcon } from '@/components/icons/glyphs/XCircleIcon';
+import type { Icon } from '@/components/icons/IconBase';
 import type { CSSProperties } from 'react';
 import { agendaTitle } from '@/lib/agenda/range';
 import { zonedParts } from '@/lib/dates/zonedTime';

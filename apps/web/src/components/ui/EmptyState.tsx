@@ -1,5 +1,5 @@
-import type { Icon } from '@phosphor-icons/react';
-import { PlusIcon } from '@phosphor-icons/react/ssr';
+import type { Icon } from '@/components/icons/IconBase';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { Button } from './Button';
 
 type EmptyStateProps = {

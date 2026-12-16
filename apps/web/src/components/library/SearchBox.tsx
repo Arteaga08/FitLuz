@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from '@phosphor-icons/react/ssr';
+import { MagnifyingGlassIcon } from '@/components/icons/glyphs/MagnifyingGlassIcon';
 import { fieldBox } from '@/components/ui/fieldClasses';
 import { LIBRARY_SEARCH_MAX } from '@/lib/library/limits';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import type { CalendarEventDto } from '@app/shared';
-import { CheckIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
 import { useState } from 'react';
 import { useAgendaActions } from '@/components/agenda/AgendaProvider';
 import { StatusChip } from '@/components/agenda/EventChips';

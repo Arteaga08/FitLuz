@@ -1,6 +1,6 @@
 'use client';
 
-import { BarbellIcon } from '@phosphor-icons/react/ssr';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
 import { useState } from 'react';
 
 type ExerciseThumbProps = { src: string | null; alt?: string; big?: boolean };

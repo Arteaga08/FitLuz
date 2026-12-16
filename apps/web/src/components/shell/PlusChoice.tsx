@@ -1,4 +1,4 @@
-import type { Icon } from '@phosphor-icons/react';
+import type { Icon } from '@/components/icons/IconBase';
 import Link from 'next/link';
 import { messages } from '@/lib/messages/es-MX';
 

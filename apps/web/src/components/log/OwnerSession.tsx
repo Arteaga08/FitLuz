@@ -1,7 +1,7 @@
 'use client';
 
 import type { OwnerRoutineDto } from '@app/shared';
-import { PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';

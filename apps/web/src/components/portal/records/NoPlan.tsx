@@ -1,4 +1,4 @@
-import { BarbellIcon } from '@phosphor-icons/react/ssr';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
 import { messages } from '@/lib/messages/es-MX';
 
 type Notice = { title: string; text: string };

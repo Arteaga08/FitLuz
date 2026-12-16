@@ -1,5 +1,10 @@
 import type { ExerciseProgress, PreviousSet } from '@app/shared';
-import { ConfettiIcon, EqualsIcon, FlagCheckeredIcon, PlusIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react/ssr';
+import { ConfettiIcon } from '@/components/icons/glyphs/ConfettiIcon';
+import { EqualsIcon } from '@/components/icons/glyphs/EqualsIcon';
+import { FlagCheckeredIcon } from '@/components/icons/glyphs/FlagCheckeredIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
+import { TrendDownIcon } from '@/components/icons/glyphs/TrendDownIcon';
+import { TrendUpIcon } from '@/components/icons/glyphs/TrendUpIcon';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatDuration } from '@/lib/library/duration';

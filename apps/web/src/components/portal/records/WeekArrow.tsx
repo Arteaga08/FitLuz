@@ -1,4 +1,5 @@
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretLeftIcon } from '@/components/icons/glyphs/CaretLeftIcon';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 
 const arrow = 'grid size-11 shrink-0 place-items-center rounded-control border-[1.5px] border-border bg-surface hover:enabled:bg-raised disabled:opacity-45';
 

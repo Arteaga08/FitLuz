@@ -1,7 +1,8 @@
 'use client';
 
 import type { ExerciseDto, ExerciseMeasure, LibraryTermDto } from '@app/shared';
-import { ArchiveIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react/ssr';
+import { ArchiveIcon } from '@/components/icons/glyphs/ArchiveIcon';
+import { ArrowCounterClockwiseIcon } from '@/components/icons/glyphs/ArrowCounterClockwiseIcon';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useDialogLock } from '@/components/ui/dialogLock';

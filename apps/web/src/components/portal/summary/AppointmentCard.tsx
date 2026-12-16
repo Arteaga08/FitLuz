@@ -1,5 +1,5 @@
 import type { PortalAppointment } from '@app/shared';
-import { CalendarBlankIcon } from '@phosphor-icons/react/ssr';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
 import { formatInstantWeekday, formatTime } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';
 

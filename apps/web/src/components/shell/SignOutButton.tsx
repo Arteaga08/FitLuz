@@ -1,6 +1,6 @@
 'use client';
 
-import { SignOutIcon } from '@phosphor-icons/react/ssr';
+import { SignOutIcon } from '@/components/icons/glyphs/SignOutIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';

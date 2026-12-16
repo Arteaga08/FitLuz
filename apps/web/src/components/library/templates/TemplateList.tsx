@@ -1,6 +1,6 @@
 'use client';
 
-import { PlusIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';

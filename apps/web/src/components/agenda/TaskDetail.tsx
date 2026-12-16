@@ -1,7 +1,9 @@
 'use client';
 
 import type { CalendarEventDto } from '@app/shared';
-import { ArrowCounterClockwiseIcon, CheckIcon, PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { ArrowCounterClockwiseIcon } from '@/components/icons/glyphs/ArrowCounterClockwiseIcon';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useDialogLock } from '@/components/ui/dialogLock';

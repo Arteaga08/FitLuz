@@ -1,4 +1,6 @@
-import { ChartBarIcon, CheckCircleIcon, PlayIcon } from '@phosphor-icons/react/ssr';
+import { ChartBarIcon } from '@/components/icons/glyphs/ChartBarIcon';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
 import { Button } from '@/components/ui/Button';
 import { messages } from '@/lib/messages/es-MX';
 import { planLine, type ExerciseDraft } from '@/lib/workout/sessionDraft';

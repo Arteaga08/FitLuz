@@ -1,7 +1,7 @@
 'use client';
 
 import type { PortalWeekDto, WorkoutLogDto } from '@app/shared';
-import { CheckCircleIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';

@@ -1,7 +1,8 @@
 'use client';
 
 import type { RoutineSession } from '@app/shared';
-import { FlagCheckeredIcon, ListChecksIcon } from '@phosphor-icons/react/ssr';
+import { FlagCheckeredIcon } from '@/components/icons/glyphs/FlagCheckeredIcon';
+import { ListChecksIcon } from '@/components/icons/glyphs/ListChecksIcon';
 import { useState, type ReactNode } from 'react';
 import { ExercisePicker } from '@/components/plans/ExercisePicker';
 import { WideButton } from '@/components/plans/WideButton';
@@ -29,7 +30,7 @@ import { useWorkoutSession } from './useWorkoutSession';
 import { VideoPlayerDialog } from './VideoPlayerDialog';
 import { VideoRecorder } from './VideoRecorder';
 import { buttonClasses } from '@/components/ui/Button';
-import { WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 
 const text = messages.workout;
 const today = messages.today;

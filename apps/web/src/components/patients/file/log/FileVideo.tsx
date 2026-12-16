@@ -1,7 +1,9 @@
 'use client';
 
 import type { WorkoutVideoDto } from '@app/shared';
-import { PlayIcon, VideoCameraIcon, VideoCameraSlashIcon } from '@phosphor-icons/react/ssr';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
+import { VideoCameraIcon } from '@/components/icons/glyphs/VideoCameraIcon';
+import { VideoCameraSlashIcon } from '@/components/icons/glyphs/VideoCameraSlashIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { VideoPlayerDialog } from '@/components/workout/VideoPlayerDialog';

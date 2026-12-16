@@ -1,4 +1,4 @@
-import { WarningCircleIcon } from '@phosphor-icons/react/ssr';
+import { WarningCircleIcon } from '@/components/icons/glyphs/WarningCircleIcon';
 
 // An error next to what caused it, with an icon so it does not depend on color.
 const InlineError = ({ id, children }: { id?: string; children: string }) => (

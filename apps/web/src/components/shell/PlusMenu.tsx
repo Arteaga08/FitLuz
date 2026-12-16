@@ -1,6 +1,10 @@
 'use client';
 
-import { BarbellIcon, CalendarPlusIcon, CheckSquareIcon, PlusIcon, UserPlusIcon } from '@phosphor-icons/react/ssr';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { CalendarPlusIcon } from '@/components/icons/glyphs/CalendarPlusIcon';
+import { CheckSquareIcon } from '@/components/icons/glyphs/CheckSquareIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
+import { UserPlusIcon } from '@/components/icons/glyphs/UserPlusIcon';
 import { useState } from 'react';
 import { useAgendaActions } from '@/components/agenda/AgendaProvider';
 import { usePatientActions } from '@/components/patients/PatientsProvider';

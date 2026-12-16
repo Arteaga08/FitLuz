@@ -1,7 +1,12 @@
 'use client';
 
 import type { WorkoutVideoDto } from '@app/shared';
-import { ArrowClockwiseIcon, ArrowsClockwiseIcon, PlayIcon, TrashIcon, VideoCameraIcon, WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
+import { ArrowClockwiseIcon } from '@/components/icons/glyphs/ArrowClockwiseIcon';
+import { ArrowsClockwiseIcon } from '@/components/icons/glyphs/ArrowsClockwiseIcon';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
+import { VideoCameraIcon } from '@/components/icons/glyphs/VideoCameraIcon';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 import { useState } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';

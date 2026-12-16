@@ -1,4 +1,4 @@
-import { PlusIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import type { ComponentProps } from 'react';
 
 type WideButtonProps = Omit<ComponentProps<'button'>, 'type' | 'className'> & {

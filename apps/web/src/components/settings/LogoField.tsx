@@ -1,7 +1,7 @@
 'use client';
 
 import type { SettingsDto } from '@app/shared';
-import { UploadSimpleIcon } from '@phosphor-icons/react/ssr';
+import { UploadSimpleIcon } from '@/components/icons/glyphs/UploadSimpleIcon';
 import Image from 'next/image';
 import { useId, useState } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';

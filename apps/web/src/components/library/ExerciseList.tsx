@@ -1,12 +1,10 @@
 "use client";
 
 import type { ExerciseDto } from "@app/shared";
-import {
-  BarbellIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-  TagIcon,
-} from "@phosphor-icons/react/ssr";
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { MagnifyingGlassIcon } from '@/components/icons/glyphs/MagnifyingGlassIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
+import { TagIcon } from '@/components/icons/glyphs/TagIcon';
 import { useState } from "react";
 import { exercisesApi } from "@/lib/api/exercises";
 import { useResource } from "@/lib/api/useResource";

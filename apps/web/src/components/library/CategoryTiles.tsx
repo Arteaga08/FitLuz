@@ -1,5 +1,5 @@
 import type { ExerciseDto, LibraryTermDto } from "@app/shared";
-import { CaretLeftIcon } from "@phosphor-icons/react/ssr";
+import { CaretLeftIcon } from '@/components/icons/glyphs/CaretLeftIcon';
 import { messages } from "@/lib/messages/es-MX";
 
 const text = messages.library.exercises;

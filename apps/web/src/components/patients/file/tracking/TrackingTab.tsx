@@ -1,7 +1,7 @@
 'use client';
 
 import type { MeasurementDto, PatientDetail } from '@app/shared';
-import { ChartLineUpIcon } from '@phosphor-icons/react/ssr';
+import { ChartLineUpIcon } from '@/components/icons/glyphs/ChartLineUpIcon';
 import { useState } from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';

@@ -1,5 +1,5 @@
 import type { Weekday } from '@app/shared';
-import { EraserIcon } from '@phosphor-icons/react/ssr';
+import { EraserIcon } from '@/components/icons/glyphs/EraserIcon';
 import { Button } from '@/components/ui/Button';
 import { messages } from '@/lib/messages/es-MX';
 import { dayName } from './DayPicker';

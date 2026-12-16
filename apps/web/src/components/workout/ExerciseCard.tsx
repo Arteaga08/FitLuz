@@ -1,7 +1,14 @@
 'use client';
 
 import type { ExerciseProgress, SetType } from '@app/shared';
-import { ArrowsLeftRightIcon, BarbellIcon, MinusIcon, NotePencilIcon, PlayIcon, PlusIcon, QuestionIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import { ArrowsLeftRightIcon } from '@/components/icons/glyphs/ArrowsLeftRightIcon';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { MinusIcon } from '@/components/icons/glyphs/MinusIcon';
+import { NotePencilIcon } from '@/components/icons/glyphs/NotePencilIcon';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
+import { QuestionIcon } from '@/components/icons/glyphs/QuestionIcon';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';

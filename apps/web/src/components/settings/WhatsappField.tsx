@@ -1,4 +1,4 @@
-import { LockSimpleIcon } from '@phosphor-icons/react/ssr';
+import { LockSimpleIcon } from '@/components/icons/glyphs/LockSimpleIcon';
 import { TextArea } from '@/components/ui/TextArea';
 import { messages } from '@/lib/messages/es-MX';
 

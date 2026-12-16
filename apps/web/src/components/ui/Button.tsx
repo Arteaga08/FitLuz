@@ -1,4 +1,4 @@
-import { CircleNotchIcon } from '@phosphor-icons/react/ssr';
+import { CircleNotchIcon } from '@/components/icons/glyphs/CircleNotchIcon';
 import type { ComponentProps } from 'react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';

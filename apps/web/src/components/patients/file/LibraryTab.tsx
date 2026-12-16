@@ -1,7 +1,7 @@
 'use client';
 
 import type { PatientDetail, PortalInvitationDto } from '@app/shared';
-import { PlusIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
