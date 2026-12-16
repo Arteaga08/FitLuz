@@ -50,7 +50,7 @@ En FitLuz, Claude hace commit, merge y push a `main` al aprobarse cada checkpoin
 | P1a-2 — Optimización: carga diferida de diálogos (web) | D | ✅ Hecho y mergeado a `main` (2026-12-15) | `feat/p1a-lazy-dialogs` | Hallazgo 2. Panel: 20–47 KB menos de JS comprimido antes de que la pantalla esté lista; `/inicio`, `/pacientes` y `/agenda` 0.1–0.25 s antes. `/mi-libreta` casi igual |
 | P1a — Optimización: "Mostrar más" en pacientes (web) | D | ✅ Hecho y mergeado a `main` (2026-12-16) | `feat/p1a-patient-list-pages` | Cada toque pide solo la página nueva (antes repetía las anteriores). Libreta del paciente medida de nuevo para decidir P1a-3 |
 | P1a-3 — Optimización: peticiones de la libreta del paciente (web) | D | ✅ 3a hecho y mergeado a `main` (2026-12-16) | `feat/p1a-portal-parallel` | Hallazgo 3: los datos se piden junto con `me`; 0.16–0.2 s antes en local, 0.3–0.37 s con la base lejos. Hallazgo 4 (comprobaciones de acceso) se decide ya desplegado |
-| P1b — Auditoría de seguridad de todo el sistema | D | ⏳ Pendiente | — | Web y rutas posteriores a B9. Antes de producción |
+| P1b — Auditoría de seguridad de todo el sistema | D | 🔎 Informe listo, correcciones por aprobar | `feat/p1b-security-audit` | `docs/audits/2026-12-16-security.md`: sin críticos, 2 altos (límites por IP y segundo factor), 1 medio, 4 bajos |
 | F8c — R2 real | D | ⏳ Pendiente | — | Al final, con credenciales y visto bueno |
 | P1 — Producción | D | ⏳ Pendiente | — | Decidir respaldos de Atlas antes de cargar pacientes reales |
 
