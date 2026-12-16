@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AUDIO_BITS_PER_SECOND,
   COUNTDOWN_SECONDS,
   MAX_VIDEO_SECONDS,
   VIDEO_BITS_PER_SECOND,
@@ -104,7 +103,7 @@ const useVideoRecorder = () => {
       return;
     }
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(live, { mimeType, videoBitsPerSecond: VIDEO_BITS_PER_SECOND, audioBitsPerSecond: AUDIO_BITS_PER_SECOND });
+    const recorder = new MediaRecorder(live, { mimeType, videoBitsPerSecond: VIDEO_BITS_PER_SECOND });
     const startedAt = Date.now();
     recorderRef.current = recorder;
 

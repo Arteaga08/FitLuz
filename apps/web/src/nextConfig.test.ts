@@ -13,13 +13,13 @@ const headersFor = async (source: string): Promise<Record<string, string>> => {
 };
 
 describe('web headers', () => {
-  it('protects every page and allows the camera and the microphone of the recorder only', async () => {
+  it('protects every page and allows only the camera of the recorder, never the microphone', async () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     expect(await headersFor('/:path*')).toEqual({
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=()',
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
       'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     });
     expect(nextConfig.poweredByHeader).toBe(false);

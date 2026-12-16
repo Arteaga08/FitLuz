@@ -78,8 +78,9 @@
 ## Libreta de entrenamiento (B10 / F7)
 - [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
 - [ ] Etapa 2: videos en Cloudflare R2. Diseño aprobado el 2026-12-15 (precios revisados): hitos B13a–c y F8a1–F8c en `docs/MILESTONES.md`.
-- [ ] El aviso de privacidad debe incluir los videos (cara y cuerpo, Cloudflare como encargado fuera de México, 14 días de conservación, ARCO). Ver el spec de videos.
+- [ ] El aviso de privacidad debe incluir los videos (cara y cuerpo, Cloudflare como encargado fuera de México, 14 días de conservación, ARCO). Ver el spec de videos. La voz ya no hace falta mencionarla: se graba sin sonido.
 - [ ] F8a1: probar el grabador en Safari de iPhone (formato, tamaño y permiso de cámara); solo se probó en Chrome de Android.
+- [ ] Volver a probar la grabación en Chrome de Android con la CSP puesta (build de producción) y sin micrófono: grabar, repasar, subir y reproducir.
 - [ ] F8a2: probar la subida y la reproducción en Safari de iPhone. La ruta falsa del stub no responde a `Range`, que Safari pide para reproducir: la reproducción se revisa con R2 real en F8c.
 - [ ] Al crear la cuenta de R2, confirmar si pide tarjeta aunque se use solo la capa gratis.
 - [x] La página de invitación manda `Referrer-Policy: no-referrer` (F0).

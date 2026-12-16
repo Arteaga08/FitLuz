@@ -82,6 +82,7 @@ describe('useVideoRecorder', () => {
     act(() => void vi.advanceTimersByTime(1000));
     expect(result.current.status).toBe('recording');
     expect(FakeRecorder.instances[0]?.options).toMatchObject({ mimeType: 'video/mp4', videoBitsPerSecond: 2_500_000 });
+    expect(FakeRecorder.instances[0]?.options).not.toHaveProperty('audioBitsPerSecond');
   });
 
   it('can leave the countdown without recording', async () => {

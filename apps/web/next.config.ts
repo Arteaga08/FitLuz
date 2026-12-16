@@ -20,8 +20,8 @@ const nextConfig: NextConfig = {
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        // The recorder of the workout log uses both.
-        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' },
+        // The recorder of the workout log uses the camera; it records without sound.
+        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
         ...(process.env.NODE_ENV === 'production'
           ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
           : []),
