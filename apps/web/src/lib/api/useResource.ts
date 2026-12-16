@@ -6,6 +6,14 @@ import { ApiError, toErrorMessage } from './client';
 
 type Result<T> = { key: string; data?: T; error?: string };
 
+/** The session is gone and could not be renewed: leaves for the right door and says so. */
+const leftSignedOut = (error: unknown): boolean => {
+  if (!(error instanceof ApiError && error.status === 401)) return false;
+  // The patient has her own door.
+  leaveTo(window.location.pathname.startsWith('/mi-libreta') ? '/mi-libreta/entrar' : '/entrar');
+  return true;
+};
+
 /**
  * Loads something from the API. A new `key` starts over (skeleton); a new `version` loads again while the old
  * data stays on screen.
@@ -27,11 +35,7 @@ const useResource = <T>(key: string, load: () => Promise<T>, version = '') => {
         if (!stale) setResult({ key, data });
       })
       .catch((error: unknown) => {
-        if (stale) return;
-        // The session is gone and could not be renewed. The patient has her own door.
-        if (error instanceof ApiError && error.status === 401) {
-          return leaveTo(window.location.pathname.startsWith('/mi-libreta') ? '/mi-libreta/entrar' : '/entrar');
-        }
+        if (stale || leftSignedOut(error)) return;
         // What was already loaded for this key stays; the caller decides whether to keep showing it.
         const message = toErrorMessage(error);
         setResult((previous) =>
@@ -56,4 +60,4 @@ const useResource = <T>(key: string, load: () => Promise<T>, version = '') => {
   return { data: current?.data, error: current?.error, retry, setData };
 };
 
-export { useResource };
+export { leftSignedOut, useResource };
