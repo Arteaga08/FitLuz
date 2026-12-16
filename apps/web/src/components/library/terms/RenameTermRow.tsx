@@ -1,7 +1,8 @@
 'use client';
 
 import type { LibraryTermDto } from '@app/shared';
-import { CheckIcon, XIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { XIcon } from '@/components/icons/glyphs/XIcon';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useDialogLock } from '@/components/ui/dialogLock';
 import { fieldBox } from '@/components/ui/fieldClasses';

@@ -1,6 +1,7 @@
 'use client';
 
-import { ClipboardTextIcon, MagnifyingGlassIcon } from '@phosphor-icons/react/ssr';
+import { ClipboardTextIcon } from '@/components/icons/glyphs/ClipboardTextIcon';
+import { MagnifyingGlassIcon } from '@/components/icons/glyphs/MagnifyingGlassIcon';
 import { LoadError } from '@/components/patients/LoadError';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';

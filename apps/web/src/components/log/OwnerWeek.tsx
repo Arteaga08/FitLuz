@@ -1,7 +1,7 @@
 'use client';
 
 import type { OwnerRoutineDto, OwnerWorkoutLogDto } from '@app/shared';
-import { CheckCircleIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
 import { useState } from 'react';
 import { DayChooser } from '@/components/portal/records/DayChooser';
 import { WeekArrow } from '@/components/portal/records/WeekArrow';

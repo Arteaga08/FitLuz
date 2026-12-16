@@ -1,4 +1,4 @@
-import type { Icon } from '@phosphor-icons/react';
+import type { Icon } from '@/components/icons/IconBase';
 
 const ConsentOutcome = ({ icon: IconComponent, title, text }: { icon: Icon; title: string; text: string }) => (
   <div className="flex animate-enter flex-col items-center gap-3 rounded-panel bg-surface px-5 py-12 text-center">

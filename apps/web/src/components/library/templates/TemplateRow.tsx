@@ -1,4 +1,4 @@
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { messages } from '@/lib/messages/es-MX';
 import type { TemplateItem } from '@/lib/api/templates';
 import { dietSummary, routineSummary } from '@/lib/plans/templateDraft';

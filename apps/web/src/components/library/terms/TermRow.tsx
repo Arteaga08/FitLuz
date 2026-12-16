@@ -1,7 +1,9 @@
 'use client';
 
 import type { LibraryTermDto } from '@app/shared';
-import { ArchiveIcon, ArrowCounterClockwiseIcon, PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { ArchiveIcon } from '@/components/icons/glyphs/ArchiveIcon';
+import { ArrowCounterClockwiseIcon } from '@/components/icons/glyphs/ArrowCounterClockwiseIcon';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
 import { useState } from 'react';
 import { useDialogLock } from '@/components/ui/dialogLock';
 import { InlineError } from '@/components/ui/InlineError';

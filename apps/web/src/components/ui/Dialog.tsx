@@ -1,6 +1,6 @@
 'use client';
 
-import { XIcon } from '@phosphor-icons/react/ssr';
+import { XIcon } from '@/components/icons/glyphs/XIcon';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { messages } from '@/lib/messages/es-MX';
 import { DialogLockContext } from './dialogLock';

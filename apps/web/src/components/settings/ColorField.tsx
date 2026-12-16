@@ -1,7 +1,7 @@
 'use client';
 
 import type { ThemeId } from '@app/shared';
-import { CheckIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
 import type { CSSProperties } from 'react';
 import { getBrandColors } from '@/lib/brand/brandColors';
 import { swatchesFor, THEME_SURFACES } from '@/lib/brand/swatches';

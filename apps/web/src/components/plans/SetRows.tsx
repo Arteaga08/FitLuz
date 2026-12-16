@@ -1,7 +1,7 @@
 'use client';
 
 import type { ExerciseMeasure, RoutineSet, SetType } from '@app/shared';
-import { XIcon } from '@phosphor-icons/react/ssr';
+import { XIcon } from '@/components/icons/glyphs/XIcon';
 import { fieldBox } from '@/components/ui/fieldClasses';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/ToastProvider';

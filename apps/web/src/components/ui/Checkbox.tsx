@@ -1,4 +1,4 @@
-import { CheckIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
 import type { ComponentProps, ReactNode } from 'react';
 
 type CheckboxProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & { children: ReactNode };

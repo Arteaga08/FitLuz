@@ -1,7 +1,8 @@
 'use client';
 
 import type { WorkoutLogDto } from '@app/shared';
-import { CaretDownIcon, VideoCameraIcon } from '@phosphor-icons/react/ssr';
+import { CaretDownIcon } from '@/components/icons/glyphs/CaretDownIcon';
+import { VideoCameraIcon } from '@/components/icons/glyphs/VideoCameraIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';

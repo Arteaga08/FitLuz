@@ -1,6 +1,7 @@
 'use client';
 
-import { CopyIcon, WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
+import { CopyIcon } from '@/components/icons/glyphs/CopyIcon';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 import { useId, useState } from 'react';
 import { messages } from '@/lib/messages/es-MX';
 import { whatsappUrl } from '@/lib/patients/whatsapp';

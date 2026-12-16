@@ -1,4 +1,4 @@
-import type { Icon } from '@phosphor-icons/react';
+import type { Icon } from '@/components/icons/IconBase';
 import { Button, type ButtonVariant } from '@/components/ui/Button';
 
 type CardActionProps = {

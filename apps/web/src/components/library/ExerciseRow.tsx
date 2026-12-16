@@ -1,5 +1,5 @@
 import type { ExerciseDto } from '@app/shared';
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';
 import { ExerciseThumb } from './ExerciseThumb';

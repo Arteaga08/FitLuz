@@ -1,7 +1,9 @@
 'use client';
 
 import type { PatientDetail, PlanSummary } from '@app/shared';
-import { ClipboardTextIcon, CopyIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { ClipboardTextIcon } from '@/components/icons/glyphs/ClipboardTextIcon';
+import { CopyIcon } from '@/components/icons/glyphs/CopyIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';

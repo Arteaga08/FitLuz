@@ -1,6 +1,7 @@
 'use client';
 
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretLeftIcon } from '@/components/icons/glyphs/CaretLeftIcon';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { useState } from 'react';
 import { addMonths, clampIso, parts } from '@/lib/dates/calendar';
 import { messages } from '@/lib/messages/es-MX';

@@ -120,6 +120,38 @@ describe('patient list', () => {
     expect(screen.getByTestId('subtitle')).toHaveTextContent('1 activo');
   });
 
+  it('asks for the list only once, and the header keeps counting everyone while she searches', async () => {
+    const user = userEvent.setup();
+    serve((call) => (call.path === '/patients' && call.query.get('search') === 'zz' ? page([]) : undefined));
+    show();
+    await screen.findByRole('button', { name: /Ana López/ });
+    await waitFor(() => expect(screen.getByTestId('subtitle')).toHaveTextContent('1 activo'));
+    expect(calls.filter((call) => call.path === '/patients')).toHaveLength(1);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'zz');
+
+    expect(await screen.findByText('Nadie coincide con esa búsqueda.')).toBeInTheDocument();
+    expect(screen.getByTestId('subtitle')).toHaveTextContent('1 activo');
+    // The count was already known: searching asks for the matches only.
+    expect(calls.filter((call) => call.path === '/patients')).toHaveLength(2);
+  });
+
+  it('counts everyone in a filter first opened with a search written', async () => {
+    const user = userEvent.setup();
+    serve((call) => {
+      if (call.path !== '/patients' || call.query.get('status') !== 'inactive') return undefined;
+      return call.query.get('search') ? page([]) : page([ana], 3);
+    });
+    show();
+    await screen.findByRole('button', { name: /Ana López/ });
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'zz');
+    await waitFor(() => expect(calls.at(-1)?.query.get('search')).toBe('zz'));
+
+    await user.click(screen.getByRole('button', { name: 'Inactivos' }));
+
+    await waitFor(() => expect(screen.getByTestId('subtitle')).toHaveTextContent('3 inactivos'));
+  });
+
   it('searches and filters on the server', async () => {
     const user = userEvent.setup();
     serve((call) => (call.path === '/patients' && call.query.get('search') === 'zz' ? page([]) : undefined));

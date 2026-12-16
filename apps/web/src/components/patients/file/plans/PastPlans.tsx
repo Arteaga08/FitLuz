@@ -1,5 +1,5 @@
 import type { PlanSummary } from '@app/shared';
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { messages } from '@/lib/messages/es-MX';
 import { card, cardTitle } from '../tracking/styles';
 import { PlanName } from './PlanName';

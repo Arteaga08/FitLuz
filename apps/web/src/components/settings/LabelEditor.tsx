@@ -1,7 +1,8 @@
 'use client';
 
 import type { CalendarLabelDto } from '@app/shared';
-import { ArchiveIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react/ssr';
+import { ArchiveIcon } from '@/components/icons/glyphs/ArchiveIcon';
+import { ArrowCounterClockwiseIcon } from '@/components/icons/glyphs/ArrowCounterClockwiseIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';

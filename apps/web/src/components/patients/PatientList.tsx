@@ -1,6 +1,8 @@
 'use client';
 
-import { MagnifyingGlassIcon, UserPlusIcon, UsersIcon } from '@phosphor-icons/react/ssr';
+import { MagnifyingGlassIcon } from '@/components/icons/glyphs/MagnifyingGlassIcon';
+import { UserPlusIcon } from '@/components/icons/glyphs/UserPlusIcon';
+import { UsersIcon } from '@/components/icons/glyphs/UsersIcon';
 import { useHeaderSubtitle } from '@/components/shell/headerSubtitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';

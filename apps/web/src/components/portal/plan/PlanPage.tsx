@@ -1,7 +1,7 @@
 'use client';
 
 import type { PortalPlanDto } from '@app/shared';
-import { FilePdfIcon } from '@phosphor-icons/react/ssr';
+import { FilePdfIcon } from '@/components/icons/glyphs/FilePdfIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { DietText, RoutineText } from '@/components/patients/file/plans/PlanContent';

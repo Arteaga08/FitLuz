@@ -1,6 +1,7 @@
 'use client';
 
-import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react/ssr';
+import { CaretDownIcon } from '@/components/icons/glyphs/CaretDownIcon';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { messages } from '@/lib/messages/es-MX';
 import { fieldBox, fieldLabel } from './fieldClasses';

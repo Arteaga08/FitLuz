@@ -1,6 +1,6 @@
 'use client';
 
-import { CameraIcon } from '@phosphor-icons/react/ssr';
+import { CameraIcon } from '@/components/icons/glyphs/CameraIcon';
 import { useId } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';

@@ -1,6 +1,7 @@
 'use client';
 
-import { CheckCircleIcon, LinkBreakIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
+import { LinkBreakIcon } from '@/components/icons/glyphs/LinkBreakIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { messages } from '@/lib/messages/es-MX';

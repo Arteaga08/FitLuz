@@ -1,7 +1,8 @@
 'use client';
 
 import type { PortalWeekDto } from '@app/shared';
-import { BarbellIcon, MoonIcon } from '@phosphor-icons/react/ssr';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { MoonIcon } from '@/components/icons/glyphs/MoonIcon';
 import { useState } from 'react';
 import { PageSkeleton } from '@/components/shell/PageSkeleton';
 import { Button } from '@/components/ui/Button';

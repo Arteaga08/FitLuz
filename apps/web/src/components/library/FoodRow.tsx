@@ -1,5 +1,5 @@
 import type { FoodDto } from '@app/shared';
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { messages } from '@/lib/messages/es-MX';
 
 const FoodRow = ({ food, onOpen }: { food: FoodDto; onOpen: () => void }) => (

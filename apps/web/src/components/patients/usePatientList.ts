@@ -8,6 +8,8 @@ import { useResource } from '@/lib/api/useResource';
 
 const SEARCH_DELAY_MS = 300;
 
+type Count = { status: PatientStatus; total: number; revision: number };
+
 const usePatientList = (revision: number) => {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
@@ -16,13 +18,6 @@ const usePatientList = (revision: number) => {
   const query = `${status}:${term}`;
   const [shown, setShown] = useState({ query, pages: 1 });
   const pages = shown.query === query ? shown.pages : 1;
-  // The header counts everyone in the filter, not the matches of a search.
-  const everyone = useResource(
-    status,
-    async () => ({ status, total: (await patientsApi.list({ search: '', status, page: 1 })).meta.total }),
-    String(revision),
-  );
-
   useEffect(() => {
     const timer = setTimeout(() => setTerm(search.trim()), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
@@ -35,13 +30,33 @@ const usePatientList = (revision: number) => {
         Array.from({ length: pages }, (_, index) => patientsApi.list({ search: term, status, page: index + 1 })),
       );
       const items = loaded.flatMap((page) => page.items);
-      return { items, total: loaded[0]?.meta.total ?? 0, pages, status, term };
+      return { items, total: loaded[0]?.meta.total ?? 0, pages, status, term, revision };
     },
     `${pages}:${revision}`,
   );
 
+  // The header counts everyone in the filter, not the matches of a search. A list loaded without a search already
+  // says how many; it is only asked apart when this filter has not been counted since the last change.
+  const [counted, setCounted] = useState<Count>();
+  const uncounted = term !== '' && !(counted?.status === status && counted.revision === revision);
+  const asked = useResource(
+    `${status}:${uncounted}`,
+    async (): Promise<Count | undefined> =>
+      uncounted
+        ? { status, revision, total: (await patientsApi.list({ search: '', status, page: 1 })).meta.total }
+        : undefined,
+    String(revision),
+  );
+  const found: Count | undefined = list.data?.term === '' ? list.data : asked.data;
+  if (
+    found &&
+    (found.status !== counted?.status || found.total !== counted.total || found.revision !== counted.revision)
+  ) {
+    setCounted({ status: found.status, total: found.total, revision: found.revision });
+  }
+
   const data = useLastLoaded(list.data, list.error);
-  const count = useLastLoaded(everyone.data, everyone.error);
+  const count = useLastLoaded(counted?.status === status ? counted : undefined, list.error ?? asked.error);
 
   return {
     ...list,

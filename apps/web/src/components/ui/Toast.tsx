@@ -1,6 +1,7 @@
 'use client';
 
-import { CheckCircleIcon, XIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
+import { XIcon } from '@/components/icons/glyphs/XIcon';
 import { useEffect } from 'react';
 import { messages } from '@/lib/messages/es-MX';
 

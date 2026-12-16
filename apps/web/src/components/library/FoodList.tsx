@@ -1,7 +1,9 @@
 'use client';
 
 import type { FoodDto } from '@app/shared';
-import { ForkKnifeIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { ForkKnifeIcon } from '@/components/icons/glyphs/ForkKnifeIcon';
+import { MagnifyingGlassIcon } from '@/components/icons/glyphs/MagnifyingGlassIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { Button } from '@/components/ui/Button';

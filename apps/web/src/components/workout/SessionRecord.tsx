@@ -1,6 +1,7 @@
 import type { WorkoutLogDto, WorkoutVideoDto } from '@app/shared';
 import type { SessionLog } from '@/lib/workout/sessionDraft';
-import { CaretDownIcon, PlayIcon } from '@phosphor-icons/react/ssr';
+import { CaretDownIcon } from '@/components/icons/glyphs/CaretDownIcon';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';

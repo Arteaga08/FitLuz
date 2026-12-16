@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExerciseDto } from "@app/shared";
-import { PlusIcon } from "@phosphor-icons/react/ssr";
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import {
   CategoryBack,
   CategoryTiles,

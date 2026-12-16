@@ -1,5 +1,5 @@
 import type { DietContent, DietMeal, RoutineContent, RoutineExercise, Weekday } from '@app/shared';
-import { CaretDownIcon } from '@phosphor-icons/react/ssr';
+import { CaretDownIcon } from '@/components/icons/glyphs/CaretDownIcon';
 import type { ReactNode } from 'react';
 import { dayName } from '@/components/plans/DayPicker';
 import { formatDuration } from '@/lib/library/duration';

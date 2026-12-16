@@ -1,7 +1,8 @@
 'use client';
 
 import type { CalendarEventDto, CalendarLabelDto, PatientDetail } from '@app/shared';
-import { CalendarBlankIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useId } from 'react';
 import { useAgendaActions } from '@/components/agenda/AgendaProvider';
 import { Button } from '@/components/ui/Button';

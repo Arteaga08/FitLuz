@@ -1,6 +1,7 @@
 'use client';
 
-import { RecordIcon, StopIcon } from '@phosphor-icons/react/ssr';
+import { RecordIcon } from '@/components/icons/glyphs/RecordIcon';
+import { StopIcon } from '@/components/icons/glyphs/StopIcon';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';

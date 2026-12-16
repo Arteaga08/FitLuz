@@ -1,7 +1,9 @@
 'use client';
 
 import type { CalendarEventDto, EventStatus } from '@app/shared';
-import { CheckIcon, FolderUserIcon, WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { FolderUserIcon } from '@/components/icons/glyphs/FolderUserIcon';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 import { useState } from 'react';
 import { useAgendaActions } from '@/components/agenda/AgendaProvider';
 import { StatusChip } from '@/components/agenda/EventChips';

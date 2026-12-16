@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarBlankIcon } from '@phosphor-icons/react/ssr';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
 import { useRef, useState } from 'react';
 import { CalendarPanel } from '@/components/ui/CalendarPanel';
 import { Dialog } from '@/components/ui/Dialog';

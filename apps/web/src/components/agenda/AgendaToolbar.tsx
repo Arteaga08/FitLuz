@@ -1,4 +1,5 @@
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretLeftIcon } from '@/components/icons/glyphs/CaretLeftIcon';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type { AgendaView } from '@/lib/agenda/range';

@@ -1,6 +1,8 @@
 'use client';
 
-import { ArchiveIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { ArchiveIcon } from '@/components/icons/glyphs/ArchiveIcon';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { useState } from 'react';
 import { LoadError } from '@/components/patients/LoadError';
 import { Button } from '@/components/ui/Button';

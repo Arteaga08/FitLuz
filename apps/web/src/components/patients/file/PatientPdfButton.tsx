@@ -1,6 +1,6 @@
 'use client';
 
-import { FilePdfIcon } from '@phosphor-icons/react/ssr';
+import { FilePdfIcon } from '@/components/icons/glyphs/FilePdfIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';

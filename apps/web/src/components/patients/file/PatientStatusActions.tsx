@@ -1,7 +1,7 @@
 'use client';
 
 import type { PatientDetail } from '@app/shared';
-import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';

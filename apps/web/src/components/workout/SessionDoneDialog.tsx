@@ -1,5 +1,5 @@
 import type { WorkoutLogDto } from '@app/shared';
-import { FlagCheckeredIcon } from '@phosphor-icons/react/ssr';
+import { FlagCheckeredIcon } from '@/components/icons/glyphs/FlagCheckeredIcon';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatTime } from '@/lib/dates/format';

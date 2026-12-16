@@ -1,5 +1,6 @@
 import type { OwnerRoutineListDto } from '@app/shared';
-import { BarbellIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { PlusIcon } from '@/components/icons/glyphs/PlusIcon';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { routinesOn } from '@/lib/log/ownerWeek';

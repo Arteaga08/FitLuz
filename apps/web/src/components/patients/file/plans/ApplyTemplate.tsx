@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanDetail } from '@app/shared';
-import { ClipboardTextIcon } from '@phosphor-icons/react/ssr';
+import { ClipboardTextIcon } from '@/components/icons/glyphs/ClipboardTextIcon';
 import { useState } from 'react';
 import { SearchBox } from '@/components/library/SearchBox';
 import { TemplateResults } from '@/components/library/templates/TemplateResults';

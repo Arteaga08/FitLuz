@@ -1,7 +1,7 @@
 'use client';
 
 import type { SettingsDto } from '@app/shared';
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon } from '@/components/icons/glyphs/CaretRightIcon';
 import { messages } from '@/lib/messages/es-MX';
 import { LabelsPanel } from './LabelsPanel';
 import { NoticePanel } from './NoticePanel';

@@ -1,14 +1,12 @@
 'use client';
 
 import type { CalendarEventDto, EventStatus } from '@app/shared';
-import {
-  ArrowCounterClockwiseIcon,
-  CalendarBlankIcon,
-  CheckIcon,
-  FolderUserIcon,
-  PencilSimpleIcon,
-  WhatsappLogoIcon,
-} from '@phosphor-icons/react/ssr';
+import { ArrowCounterClockwiseIcon } from '@/components/icons/glyphs/ArrowCounterClockwiseIcon';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { FolderUserIcon } from '@/components/icons/glyphs/FolderUserIcon';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 import { useState } from 'react';
 import { Button, type ButtonVariant } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';

@@ -1,5 +1,5 @@
 import type { PlanSummary } from '@app/shared';
-import { PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
 import type { ButtonVariant } from '@/components/ui/Button';
 import { messages } from '@/lib/messages/es-MX';
 import { CardAction } from './CardAction';

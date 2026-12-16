@@ -1,5 +1,5 @@
 import type { ResolvedDay, WorkoutLogDto } from '@app/shared';
-import { CheckCircleIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon } from '@/components/icons/glyphs/CheckCircleIcon';
 import { Button } from '@/components/ui/Button';
 import { formatCalendarWeekday } from '@/lib/dates/format';
 import { messages } from '@/lib/messages/es-MX';

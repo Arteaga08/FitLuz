@@ -1,4 +1,5 @@
-import { CheckIcon, NotePencilIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon } from '@/components/icons/glyphs/CheckIcon';
+import { NotePencilIcon } from '@/components/icons/glyphs/NotePencilIcon';
 import { useState } from 'react';
 import { DurationCell } from '@/components/plans/DurationCell';
 import { messages } from '@/lib/messages/es-MX';

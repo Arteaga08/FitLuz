@@ -1,5 +1,7 @@
 import type { OwnerRoutineDto } from '@app/shared';
-import { CalendarBlankIcon, PencilSimpleIcon, PlayIcon } from '@phosphor-icons/react/ssr';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
+import { PlayIcon } from '@/components/icons/glyphs/PlayIcon';
 import { Button } from '@/components/ui/Button';
 import { messages } from '@/lib/messages/es-MX';
 import { WEEKDAYS } from '@/lib/plans/weekdays';

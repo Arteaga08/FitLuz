@@ -1,6 +1,6 @@
 'use client';
 
-import { FileTextIcon } from '@phosphor-icons/react/ssr';
+import { FileTextIcon } from '@/components/icons/glyphs/FileTextIcon';
 import { LoadError } from '@/components/patients/LoadError';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { NoticeSkeleton } from './NoticeSkeleton';

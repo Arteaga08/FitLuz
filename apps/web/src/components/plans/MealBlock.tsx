@@ -1,7 +1,8 @@
 'use client';
 
 import type { DietMeal, Weekday } from '@app/shared';
-import { TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
+import { TrashIcon } from '@/components/icons/glyphs/TrashIcon';
+import { XIcon } from '@/components/icons/glyphs/XIcon';
 import { useId } from 'react';
 import { fieldBox } from '@/components/ui/fieldClasses';
 import { InlineError } from '@/components/ui/InlineError';

@@ -1,7 +1,8 @@
 'use client';
 
 import type { PatientDetail, PlanSummary } from '@app/shared';
-import { FilePdfIcon, ShareNetworkIcon } from '@phosphor-icons/react/ssr';
+import { FilePdfIcon } from '@/components/icons/glyphs/FilePdfIcon';
+import { ShareNetworkIcon } from '@/components/icons/glyphs/ShareNetworkIcon';
 import { Chip } from '@/components/ui/Chip';
 import { InlineError } from '@/components/ui/InlineError';
 import { messages } from '@/lib/messages/es-MX';

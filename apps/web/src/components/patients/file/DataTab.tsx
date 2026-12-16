@@ -1,7 +1,7 @@
 'use client';
 
 import type { PatientDetail } from '@app/shared';
-import { PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { PencilSimpleIcon } from '@/components/icons/glyphs/PencilSimpleIcon';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/ToastProvider';

@@ -1,14 +1,12 @@
-import {
-  BarbellIcon,
-  BooksIcon,
-  CalendarBlankIcon,
-  ClockCounterClockwiseIcon,
-  ForkKnifeIcon,
-  HouseIcon,
-  UserIcon,
-  UsersIcon,
-} from '@phosphor-icons/react/ssr';
-import type { Icon } from '@phosphor-icons/react';
+import { BarbellIcon } from '@/components/icons/glyphs/BarbellIcon';
+import { BooksIcon } from '@/components/icons/glyphs/BooksIcon';
+import { CalendarBlankIcon } from '@/components/icons/glyphs/CalendarBlankIcon';
+import { ClockCounterClockwiseIcon } from '@/components/icons/glyphs/ClockCounterClockwiseIcon';
+import { ForkKnifeIcon } from '@/components/icons/glyphs/ForkKnifeIcon';
+import { HouseIcon } from '@/components/icons/glyphs/HouseIcon';
+import { UserIcon } from '@/components/icons/glyphs/UserIcon';
+import { UsersIcon } from '@/components/icons/glyphs/UsersIcon';
+import type { Icon } from '@/components/icons/IconBase';
 import { messages } from '@/lib/messages/es-MX';
 
 type Section = { href: string; label: string; title: string; empty: string; icon: Icon };

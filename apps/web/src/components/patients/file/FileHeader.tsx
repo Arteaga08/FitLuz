@@ -1,5 +1,5 @@
 import type { PatientDetail } from '@app/shared';
-import { WhatsappLogoIcon } from '@phosphor-icons/react/ssr';
+import { WhatsappLogoIcon } from '@/components/icons/glyphs/WhatsappLogoIcon';
 import { buttonClasses } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { toIso } from '@/lib/dates/calendar';

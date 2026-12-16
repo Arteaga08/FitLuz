@@ -1,6 +1,7 @@
 'use client';
 
-import { ProhibitIcon, TelegramLogoIcon } from '@phosphor-icons/react/ssr';
+import { ProhibitIcon } from '@/components/icons/glyphs/ProhibitIcon';
+import { TelegramLogoIcon } from '@/components/icons/glyphs/TelegramLogoIcon';
 import type { TelegramLinkDto, TelegramStatusDto } from '@app/shared';
 import { useState } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';
