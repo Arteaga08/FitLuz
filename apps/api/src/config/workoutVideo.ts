@@ -7,6 +7,10 @@ const WORKOUT_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 
 // A video lives 14 days from the moment it is confirmed.
 const WORKOUT_VIDEO_RETENTION_DAYS = 14;
+// An upload that was never confirmed is cleaned up after this long.
+const WORKOUT_VIDEO_PENDING_MAX_AGE_MS = 60 * 60 * 1000;
+// How often the expiry job runs.
+const WORKOUT_VIDEO_EXPIRY_INTERVAL_MS = 60 * 60 * 1000;
 // Upload requests per patient in the last 24 hours, whatever happened to them.
 const WORKOUT_VIDEO_DAILY_LIMIT = 30;
 // Its own budget, apart from every other limiter: counted per patient, not per IP.
@@ -17,8 +21,10 @@ const WORKOUT_VIDEO_HEADER_BYTES = 16;
 export {
   WORKOUT_VIDEO_CONTENT_TYPES,
   WORKOUT_VIDEO_DAILY_LIMIT,
+  WORKOUT_VIDEO_EXPIRY_INTERVAL_MS,
   WORKOUT_VIDEO_HEADER_BYTES,
   WORKOUT_VIDEO_MAX_BYTES,
+  WORKOUT_VIDEO_PENDING_MAX_AGE_MS,
   WORKOUT_VIDEO_RETENTION_DAYS,
   WORKOUT_VIDEO_STATUSES,
   WORKOUT_VIDEO_UPLOAD_RATE_LIMIT,

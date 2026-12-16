@@ -82,7 +82,7 @@ const createApiRouter = ({ env, logger, videoStorage = createVideoStorage({ env,
   const { portalInvitationService, portalAuthService, portalRoutineService, portalPlanService, portalAccessClosure } = createPortalServices({ env, audit, plans: planService });
   const { ownerRoutineService, ownerWorkoutLogService } = createNotebookServices({ env, logger, audit, content: planContent, exercises: exerciseService });
   const { calendarLabelService, calendarEventService, appointmentLifecycle, chargeService } = createCalendarServices({ env, logger, audit, portalAccess: portalAccessClosure });
-  const { workoutLogService, workoutVideoService } = createWorkoutServices({ env, logger, audit, plans: planService, videoStorage });
+  const { workoutLogService, workoutVideoService, workoutVideoExpiry } = createWorkoutServices({ env, logger, audit, plans: planService, videoStorage });
   const { settingsService, tagService, patientService, patientExportService, privacyNoticeService, consentService } =
     createPatientServices({
       env,
@@ -95,6 +95,7 @@ const createApiRouter = ({ env, logger, videoStorage = createVideoStorage({ env,
         { name: 'calendarEvents', run: calendarEventService.purgeForPatient },
         { name: 'portalAccess', run: portalInvitationService.purgeForPatient },
         { name: 'workoutLogs', run: workoutLogService.purgeForPatient },
+        { name: 'workoutVideos', run: workoutVideoExpiry.purgeForPatient },
       ],
     });
   const { telegramLinkService, telegramWebhookService, whatsappLinkService } = createReminderServices({ env, logger, audit });

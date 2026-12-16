@@ -41,6 +41,7 @@ import type { PlanService } from '../services/planService';
 import { createWorkoutLogCodec } from '../services/workoutLogCodec';
 import { createWorkoutLogService } from '../services/workoutLogService';
 import { createWorkoutVideoReader } from '../services/workoutVideoReader';
+import { createWorkoutVideoExpiry } from '../services/workoutVideoExpiry';
 import { createWorkoutVideoService } from '../services/workoutVideoService';
 import type { VideoStorage } from '../integrations/videoStorage/videoStoragePort';
 import { createWorkoutSessionLookup } from '../services/workoutSessionLookup';
@@ -289,6 +290,17 @@ const createNotebookServices = ({ env, logger, audit, content, exercises }: Note
   return { ownerRoutineService, ownerWorkoutLogService };
 };
 
+type VideoExpiryServicesDeps = {
+  logger: Pick<Logger, 'warn'>;
+  audit: AuditService;
+  videoStorage: VideoStorage;
+};
+
+// The hourly clean-up and the patient delete step. Apart from the workout services so the job can start without the plans.
+const createVideoExpiryServices = ({ logger, audit, videoStorage }: VideoExpiryServicesDeps) => ({
+  workoutVideoExpiry: createWorkoutVideoExpiry({ storage: videoStorage, audit, logger }),
+});
+
 type WorkoutServicesDeps = {
   env: Pick<Env, 'encryptionKey'>;
   logger: Pick<Logger, 'error' | 'warn'>;
@@ -307,7 +319,8 @@ const createWorkoutServices = ({ env, logger, audit, plans, videoStorage }: Work
     videos: createWorkoutVideoReader(),
   });
   const workoutVideoService = createWorkoutVideoService({ storage: videoStorage, codec, audit, logger });
-  return { workoutLogService, workoutVideoService };
+  const { workoutVideoExpiry } = createVideoExpiryServices({ logger, audit, videoStorage });
+  return { workoutLogService, workoutVideoService, workoutVideoExpiry };
 };
 
 type PortalServicesDeps = {
@@ -341,5 +354,6 @@ export {
   createReminderServices,
   createReportServices,
   createTrackingServices,
+  createVideoExpiryServices,
   createWorkoutServices,
 };

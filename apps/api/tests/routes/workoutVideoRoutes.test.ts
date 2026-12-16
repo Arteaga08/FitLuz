@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { APP_TIMEZONE } from '../../src/config/tracking';
 import { createVideoKey } from '../../src/integrations/videoStorage/videoStoragePort';
 import { AuditLog } from '../../src/models/AuditLog';
+import { Patient } from '../../src/models/Patient';
 import { WorkoutLog } from '../../src/models/WorkoutLog';
 import { WorkoutVideo } from '../../src/models/WorkoutVideo';
 import { todayInZone } from '../../src/utils/calendarDay';
@@ -495,5 +496,25 @@ describe('videos in the log', () => {
     const res = await save([exercise(ENTRY_B)]);
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('No puedes quitar un ejercicio que tiene video. Bórralo primero.');
+  });
+});
+
+describe('deleting the patient', () => {
+  it('removes their video objects and records, and not those of another patient', async () => {
+    const ctx = await buildVideoApp();
+    const gone = await patientWithLog(ctx, 'uno@example.com');
+    const other = await patientWithLog(ctx, 'dos@example.com');
+    const mine = await upload(ctx, gone.access, gone.logId);
+    await confirm(ctx, gone.access, mine.videoId);
+    const theirs = await upload(ctx, other.access, other.logId);
+    await confirm(ctx, other.access, theirs.videoId);
+    await Patient.updateOne({ _id: gone.patient.id }, { status: 'inactive' });
+
+    const res = await request(ctx.app).delete(`${BASE}/patients/${gone.patient.id}`).set('Cookie', ctx.owner);
+
+    expect(res.status).toBe(200);
+    expect(await WorkoutVideo.countDocuments({ patientId: gone.patient.id })).toBe(0);
+    expect(ctx.storage.bucket.keys()).toEqual([theirs.key]);
+    expect(await WorkoutVideo.countDocuments({ patientId: other.patient.id })).toBe(1);
   });
 });
