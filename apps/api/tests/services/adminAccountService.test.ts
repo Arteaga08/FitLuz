@@ -56,7 +56,7 @@ describe('createAdmin', () => {
 describe('resetPassword', () => {
   it('sets the new password, bumps the session version, revokes every refresh token and audits', async () => {
     const user = await createTestUser();
-    const { token } = await sessions.issue(user.id);
+    const { token } = await sessions.issue(user.id, 0);
 
     await admin.resetPassword({ email: TEST_EMAIL, password: NEW_PASSWORD });
 
@@ -98,7 +98,7 @@ describe('resetPassword', () => {
 describe('resetTwoFactor', () => {
   it('wipes the secret, turns the second factor off, bumps the session version and revokes sessions', async () => {
     const { user } = await createTestUserWithTwoFactor(env);
-    const { token } = await sessions.issue(user.id);
+    const { token } = await sessions.issue(user.id, 0);
     await User.updateOne({ _id: user._id }, {
       $set: { 'twoFactor.lastTimeStep': 9, 'twoFactor.failedCodes': 10, 'twoFactor.failedCodesSince': new Date() },
     });

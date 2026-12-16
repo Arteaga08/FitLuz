@@ -159,3 +159,13 @@ describe('getMe', () => {
     await expect(auth.getMe(user.id)).rejects.toMatchObject({ statusCode: 401 });
   });
 });
+
+describe('refresh after the account was reset', () => {
+  it('refuses a token from before the reset, even one that revocation did not reach', async () => {
+    const { user, secret } = await createTestUserWithTwoFactor(env);
+    const session = await auth.verifyTwoFactor(user.id, await generate({ secret }), {});
+    await User.updateOne({ _id: user.id }, { $inc: { sessionVersion: 1 } });
+    expect(await auth.refresh(session.refresh.token, {})).toBeNull();
+    expect(await RefreshToken.countDocuments({ revokedAt: null })).toBe(0);
+  });
+});

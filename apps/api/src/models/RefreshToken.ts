@@ -7,6 +7,8 @@ const refreshTokenSchema = new Schema(
     tokenHash: { type: String, required: true, unique: true },
     // All tokens descended from one login share a family, so a reuse can revoke the whole lineage.
     familyId: { type: String, required: true, index: true },
+    // The account's sessionVersion at login, kept through every rotation: a reset makes the whole family useless.
+    sessionVersion: { type: Number, required: true },
     expiresAt: { type: Date, required: true },
     // Hard cap: the family cannot be renewed past login + 30 days, however often it is used.
     familyExpiresAt: { type: Date, required: true },

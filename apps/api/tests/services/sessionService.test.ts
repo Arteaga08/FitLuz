@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('issue', () => {
   it('stores only the hash of the token and expires it in 7 days', async () => {
     const userId = newUserId();
-    const refresh = await sessions.issue(userId);
+    const refresh = await sessions.issue(userId, 0);
     expect(refresh.token).toMatch(/^[0-9a-f]{64}$/);
     expect(refresh.expiresAt).toEqual(at(7));
     const stored = await RefreshToken.findOne({ tokenHash: hashToken(refresh.token) });
@@ -37,7 +37,7 @@ describe('issue', () => {
 describe('rotate', () => {
   it('revokes the presented token and issues a new one in the same family', async () => {
     const userId = newUserId();
-    const first = await sessions.issue(userId);
+    const first = await sessions.issue(userId, 0);
     current = at(1);
     const rotated = await sessions.rotate(first.token, { ip: '1.2.3.4' });
     expect(rotated?.userId).toBe(userId);
@@ -56,7 +56,7 @@ describe('rotate', () => {
   });
 
   it('answers null for an expired token without revoking anything', async () => {
-    const first = await sessions.issue(newUserId());
+    const first = await sessions.issue(newUserId(), 0);
     current = at(8);
     expect(await sessions.rotate(first.token, {})).toBeNull();
     expect(audit.record).not.toHaveBeenCalled();
@@ -65,14 +65,14 @@ describe('rotate', () => {
   });
 
   it('slides the window: every rotation grants 7 more days', async () => {
-    const first = await sessions.issue(newUserId());
+    const first = await sessions.issue(newUserId(), 0);
     current = at(6);
     const rotated = await sessions.rotate(first.token, {});
     expect(rotated?.refresh.expiresAt).toEqual(at(13));
   });
 
   it('never extends the family past 30 days from login', async () => {
-    let token = (await sessions.issue(newUserId())).token;
+    let token = (await sessions.issue(newUserId(), 0)).token;
     for (const day of [6, 12, 18, 24]) {
       current = at(day);
       const rotated = await sessions.rotate(token, {});
@@ -87,14 +87,14 @@ describe('rotate', () => {
   });
 
   it('lets exactly one of two simultaneous rotations of the same token win', async () => {
-    const first = await sessions.issue(newUserId());
+    const first = await sessions.issue(newUserId(), 0);
     const results = await Promise.all([sessions.rotate(first.token, {}), sessions.rotate(first.token, {})]);
     expect(results.filter((result) => result !== null)).toHaveLength(1);
   });
 
   it('revokes the whole family and raises an alarm when a spent token is presented again', async () => {
     const userId = newUserId();
-    const first = await sessions.issue(userId);
+    const first = await sessions.issue(userId, 0);
     const second = await sessions.rotate(first.token, {});
     expect(second).not.toBeNull();
 
@@ -114,7 +114,7 @@ describe('rotate', () => {
 
 describe('revokeFamilyOf (logout)', () => {
   it('revokes the family without making later requests look like a theft', async () => {
-    const first = await sessions.issue(newUserId());
+    const first = await sessions.issue(newUserId(), 0);
     const second = await sessions.rotate(first.token, {});
     await sessions.revokeFamilyOf(second?.refresh.token ?? '');
     expect(await sessions.rotate(second?.refresh.token ?? '', {})).toBeNull();
@@ -129,12 +129,52 @@ describe('revokeFamilyOf (logout)', () => {
 describe('revokeAll', () => {
   it('revokes every family of one user and leaves other users alone', async () => {
     const userId = newUserId();
-    const laptop = await sessions.issue(userId);
-    const phone = await sessions.issue(userId);
-    const other = await sessions.issue(newUserId());
+    const laptop = await sessions.issue(userId, 0);
+    const phone = await sessions.issue(userId, 0);
+    const other = await sessions.issue(newUserId(), 0);
     await sessions.revokeAll(userId);
     expect(await sessions.rotate(laptop.token, {})).toBeNull();
     expect(await sessions.rotate(phone.token, {})).toBeNull();
     expect(await sessions.rotate(other.token, {})).not.toBeNull();
   });
+});
+
+describe('a revocation while a rotation is in flight', () => {
+  // Runs `revoke` after the old token is claimed and before its successor is written.
+  const rotateWhile = async (token: string, revoke: () => Promise<void>) => {
+    const create = RefreshToken.create.bind(RefreshToken);
+    const spy = vi.spyOn(RefreshToken, 'create').mockImplementationOnce((async (doc: never) => {
+      await revoke();
+      return create(doc);
+    }) as never);
+    const rotated = await sessions.rotate(token, {});
+    spy.mockRestore();
+    return rotated;
+  };
+
+  it('leaves no live session after revokeAll (password or 2FA reset)', async () => {
+    const userId = newUserId();
+    const first = await sessions.issue(userId, 0);
+    expect(await rotateWhile(first.token, () => sessions.revokeAll(userId))).toBeNull();
+    expect(await RefreshToken.countDocuments({ userId, revokedAt: null })).toBe(0);
+  });
+
+  it('leaves no live session after a logout', async () => {
+    const userId = newUserId();
+    const first = await sessions.issue(userId, 0);
+    expect(await rotateWhile(first.token, () => sessions.revokeFamilyOf(first.token))).toBeNull();
+    expect(await RefreshToken.countDocuments({ userId, revokedAt: null })).toBe(0);
+  });
+});
+
+it('carries the session version of the login through every rotation', async () => {
+  const first = await sessions.issue(newUserId(), 3);
+  expect((await sessions.rotate(first.token, {}))?.sessionVersion).toBe(3);
+});
+
+it('asks for a new login, without an error, for a session stored before it carried a version', async () => {
+  const first = await sessions.issue(newUserId(), 0);
+  await RefreshToken.collection.updateMany({}, { $unset: { sessionVersion: '' } });
+  expect(await sessions.rotate(first.token, {})).toBeNull();
+  expect(audit.record).not.toHaveBeenCalled();
 });
