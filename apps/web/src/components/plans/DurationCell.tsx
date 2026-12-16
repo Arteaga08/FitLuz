@@ -49,21 +49,33 @@ const DurationCell = ({ label, seconds, onChange, suggested = false, large = fal
           suggested ? 'border-dashed font-normal text-muted' : large ? 'font-bold' : ''
         }`}
       />
-      <div role="group" aria-label={text.durationUnit} className={`${large ? 'h-[52px]' : 'h-11'} flex shrink-0 overflow-hidden rounded-control border border-border`}>
-        {UNITS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={unit === option}
-            // The field keeps focus, so what is typed is not rewritten by the blur before the unit changes.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => change(amount, option)}
-            className={`min-w-10 cursor-pointer px-2 text-[0.8125rem] ${unit === option ? 'bg-brand-soft font-semibold text-brand-strong' : 'text-muted hover:bg-raised'}`}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
+      {large ? (
+        <button
+          type="button"
+          aria-label={`${text.durationUnit}: ${unit}`}
+          // The field keeps focus, so what is typed is not rewritten by the blur before the unit changes.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => change(amount, unit === 'seg' ? 'min' : 'seg')}
+          className="h-[52px] w-14 shrink-0 cursor-pointer rounded-control bg-brand-soft text-base font-semibold text-brand-strong"
+        >
+          {unit}
+        </button>
+      ) : (
+        <div role="group" aria-label={text.durationUnit} className="flex h-11 shrink-0 overflow-hidden rounded-control border border-border">
+          {UNITS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={unit === option}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => change(amount, option)}
+              className={`min-w-10 cursor-pointer px-2 text-[0.8125rem] ${unit === option ? 'bg-brand-soft font-semibold text-brand-strong' : 'text-muted hover:bg-raised'}`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
