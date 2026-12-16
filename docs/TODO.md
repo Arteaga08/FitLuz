@@ -71,6 +71,7 @@
 - [ ] El aviso de privacidad debe incluir el registro de entrenamientos y su plazo de conservación (antes de la prueba con 3 pacientes).
 - [ ] Etapa 2: videos en Cloudflare R2. Diseño aprobado el 2026-12-15 (precios revisados): hitos B13a–c y F8a1–F8c en `docs/MILESTONES.md`.
 - [ ] El aviso de privacidad debe incluir los videos (cara y cuerpo, Cloudflare como encargado fuera de México, 14 días de conservación, ARCO). Ver el spec de videos.
+- [ ] F8a1: probar el grabador en Safari de iPhone (formato, tamaño y permiso de cámara); solo se probó en Chrome de Android.
 - [ ] Al crear la cuenta de R2, confirmar si pide tarjeta aunque se use solo la capa gratis.
 - [x] La página de invitación manda `Referrer-Policy: no-referrer` (F0).
 - [ ] F7: probar en iPhone que el celular siga reconocido: Safari y la app instalada no comparten cookies, así que el enlace se abre en uno y no sirve en el otro.

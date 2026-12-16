@@ -43,7 +43,7 @@ En FitLuz, Claude hace commit, merge y push a `main` al aprobarse cada checkpoin
 | B13a — Videos: almacenamiento y modelo (API) | A | ✅ Hecho, revisado y mergeado a `main` (aws4fetch 1.0.20 verificado; 107 tests nuevos) | `feat/b13a-video-storage` | R2, puerto `VideoStorage` con stub, modelo `WorkoutVideo`. Plan: `docs/superpowers/plans/2026-12-15-f8-workout-videos.md` |
 | B13b — Videos: subida, confirmación y lectura (API) | A | ✅ Hecho, revisado y mergeado a `main` (2026-12-15) | `feat/b13b-video-upload` | Presigned PUT, confirmación con tipo y bytes, URL de lectura, `videos` en el registro |
 | B13c — Videos: vencimiento, cascada y revisión (API) | A | ⏳ Pendiente | `feat/b13c-video-expiry` | Job horario, cascada, auditoría y revisión de seguridad |
-| F8a1 — Grabar video (web) | C | ⏳ Pendiente | `feat/f8a1-video-recorder` | Grabación en la app, 720p, 60 s; checkpoint en iPhone |
+| F8a1 — Grabar video (web) | C | 🟡 Listo, falta tu commit y merge | `feat/f8a1-video-recorder` | Grabación en la app, 720p, 60 s. Checkpoint en Android (2026-12-15): 19.28 MB en 60 s, `video/mp4`, 2.57 Mbit/s. Safari en iPhone sin probar |
 | F8a2 — Subir y ver video (web, paciente) | C | ⏳ Pendiente | `feat/f8a2-video-upload` | Subida con avance y Reintentar; WhatsApp como plan B |
 | F8b — Ver y comentar video (web, expediente) | C | ⏳ Pendiente | `feat/f8b-file-video` | Reproductor junto a "Tu comentario" |
 | F8c — R2 real | D | ⏳ Pendiente | — | Al final, con credenciales y visto bueno |
