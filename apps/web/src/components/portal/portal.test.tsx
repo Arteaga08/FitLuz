@@ -2,6 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { portalApi } from '@/lib/api/portal';
+import { useResource } from '@/lib/api/useResource';
 import { failure, success } from '@/test/apiResponses';
 import { router } from '@/test/navigation';
 import { CreatePinForm } from './CreatePinForm';
@@ -232,14 +234,37 @@ describe('PatientGuard', () => {
       </StrictMode>,
     );
 
-  it('shows a skeleton, then the page', async () => {
-    fetchMock.mockImplementation(async () => success(me));
+  it('starts the page while the access is checked, so it can ask for its data', async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
 
     renderGuard();
 
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando');
-    expect(screen.queryByText('rutina')).not.toBeInTheDocument();
+    expect(screen.getByText('rutina')).toBeInTheDocument();
+    expect(calledPaths().every((path) => path.endsWith('/portal/me'))).toBe(true);
+  });
+
+  it('renews the session once when the page and the check find it expired together', async () => {
+    let renewed = false;
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).endsWith('/portal/refresh')) {
+        renewed = true;
+        return success();
+      }
+      return renewed ? success(me) : failure(401, 'x');
+    });
+    const Page = () => {
+      const week = useResource('week', portalApi.week);
+      return <p>{week.data === undefined ? 'cargando' : 'rutina'}</p>;
+    };
+
+    render(
+      <PatientGuard dock={null}>
+        <Page />
+      </PatientGuard>,
+    );
+
     expect(await screen.findByText('rutina')).toBeInTheDocument();
+    expect(calledPaths().filter((path) => path.endsWith('/portal/refresh'))).toHaveLength(1);
   });
 
   it('renews an expired session once', async () => {
@@ -265,7 +290,6 @@ describe('PatientGuard', () => {
     renderGuard();
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mi-libreta/entrar'));
-    expect(screen.queryByText('rutina')).not.toBeInTheDocument();
   });
 
   it('says that only a new link helps when the access ended', async () => {
@@ -275,6 +299,7 @@ describe('PatientGuard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Tu acceso venció' })).toBeInTheDocument();
     expect(screen.queryByText('dock')).not.toBeInTheDocument();
+    expect(screen.queryByText('rutina')).not.toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
