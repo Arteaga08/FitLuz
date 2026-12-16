@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="log.css">
+<title>Maqueta · Videos de la libreta (F8a2)</title>
+<style>
+  .lab{max-width:460px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .lab fieldset{border:1px solid var(--border);border-radius:var(--radius-control);padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin:0}
+  .lab legend{font-size:.8125rem;font-weight:700;color:var(--muted);padding:0 6px}
+  .lab .seg{align-self:flex-start}
+  .vid{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .vid-card{display:flex;align-items:center;gap:12px;background:var(--raised);border-radius:var(--radius-control);padding:12px}
+  .vid-card .ico{width:44px;height:44px;border-radius:var(--radius-control);background:var(--brand-soft);color:var(--brand-strong);display:grid;place-items:center;font-size:1.4rem;flex:none}
+  .vid-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .bar{height:10px;border-radius:var(--radius-pill);background:var(--raised);overflow:hidden}
+  .bar>span{display:block;height:100%;width:0;background:var(--brand);transition:width .2s linear}
+  .err{color:var(--error);font-size:.875rem;font-weight:600}
+  .thumb{position:relative;aspect-ratio:16/9;border-radius:var(--radius-control);overflow:hidden;border:0;width:100%;padding:0;
+    background:linear-gradient(135deg,oklch(32% .08 285),oklch(20% .04 285))}
+  .thumb i{position:absolute;inset:0;display:grid;place-items:center;font-size:2.6rem;color:#fff;text-shadow:0 2px 12px #0008}
+  .thumb small{position:absolute;left:10px;bottom:8px;background:#000a;color:#fff;border-radius:var(--radius-pill);padding:1px 8px;font-weight:600}
+  .stage{position:relative;aspect-ratio:9/12;max-height:56dvh;background:#000;border-radius:var(--radius-control);display:grid;place-items:center;color:#fff;overflow:hidden;width:100%}
+  .stage .big{font-size:5rem;font-weight:700}
+  .stage .tag{position:absolute;top:10px;left:10px;background:#000a;border-radius:var(--radius-pill);padding:2px 12px;font-weight:600;font-size:.875rem}
+  .stage.cam{background:linear-gradient(160deg,#2b3a2f,#1b2230)}
+  .note{font-size:.8125rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1 style="font-size:1.375rem">Videos del ejercicio · F8a2</h1>
+  <p class="note">Maqueta para elegir. Todo es simulado: nada se sube. Toca “Grabar video” en la tarjeta y prueba el flujo completo.</p>
+
+  <fieldset>
+    <legend>Decisión 1 · Video ya guardado</legend><p class="note">Al tocar un botón, la tarjeta de abajo salta a “video guardado”.</p>
+    <div class="seg" role="group" aria-label="Decisión 1">
+      <button type="button" data-d1="card" aria-pressed="true">A · Ficha + Ver</button>
+      <button type="button" data-d1="thumb" aria-pressed="false">B · Miniatura</button>
+    </div>
+    <p class="note" id="d1-note"></p>
+  </fieldset>
+  <fieldset>
+    <legend>Decisión 2 · Dónde va la subida</legend><p class="note">Al tocar un botón, se abre un video ya grabado: toca “Usar” para ver la subida (marca la casilla de falla para ver el error).</p>
+    <div class="seg" role="group" aria-label="Decisión 2">
+      <button type="button" data-d2="inline" aria-pressed="true">A · En la tarjeta</button>
+      <button type="button" data-d2="dialog" aria-pressed="false">B · En el grabador</button>
+    </div>
+    <p class="note" id="d2-note"></p>
+  </fieldset>
+  <fieldset>
+    <legend>Simulación</legend>
+    <label class="row small"><input type="checkbox" id="fail"> La subida falla (para ver Reintentar y WhatsApp)</label>
+    <div class="vid-actions">
+      <button type="button" class="btn" id="reset">Empezar sin video</button>
+      <button type="button" class="btn" id="saved">Saltar a “video guardado”</button>
+    </div>
+  </fieldset>
+
+  <section class="ex" aria-label="Sentadilla">
+    <div class="row" style="gap:14px">
+      <span class="ex-icon"><i class="ph-bold ph-barbell" aria-hidden="true"></i></span>
+      <div class="stack" style="gap:2px"><h2>Sentadilla</h2><p>3 × 10</p></div>
+    </div>
+    <div class="sets" aria-hidden="true">
+      <span class="muted small">Set</span><span class="muted small">Reps</span><span class="muted small">kg</span><span class="muted small">RIR</span><span></span>
+      <span class="set-no">1</span><input class="input" value="10" tabindex="-1"><input class="input" value="40" tabindex="-1"><input class="input" value="2" tabindex="-1"><button class="btn done" tabindex="-1"><i class="ph-bold ph-check"></i></button>
+    </div>
+    <div class="vid" id="vid" aria-live="polite"></div>
+  </section>
+</div>
+
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const icon = (n) => `<i class="ph-bold ph-${n}" aria-hidden="true"></i>`;
+const st = { d1: 'card', d2: 'inline', video: null, upload: null, attempts: 0, progress: 0, timer: null };
+const dlg = $('#dlg');
+const notes = {
+  card: 'La URL se pide solo al tocar “Ver”. Abrir Hoy no deja ninguna vista en la auditoría.',
+  thumb: 'Se pide la URL al abrir la tarjeta para pintar el primer cuadro: cada vez que abre Hoy hay una vista auditada y un GET a R2.',
+  inline: 'El grabador se cierra al tocar “Usar”; la barra y Cancelar quedan en la tarjeta y ella sigue anotando. Si sale de Hoy, se pierde.',
+  dialog: 'El grabador se queda abierto con la barra y no se cierra hasta terminar o cancelar. Más simple, pero bloquea la sesión.'
+};
+const WA = '<a class="btn" href="#" onclick="return false">' + icon('whatsapp-logo') + 'Mandar por WhatsApp</a>';
+
+const close = () => { if (dlg.open) dlg.close(); };
+const show = (html) => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const head = (t) => `<div class="d-head"><h2 style="flex:1">${t}</h2></div>`;
+
+// ---- card ----
+const renderCard = () => {
+  const box = $('#vid');
+  const u = st.d2 === 'dialog' && dlg.open ? null : st.upload;
+  if (u === 'working') {
+    box.innerHTML = `<div class="stack" style="gap:8px"><p class="strong">Subiendo tu video… ${st.progress}%</p>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.progress}"><span style="width:${st.progress}%"></span></div>
+      <div class="vid-actions"><button class="btn" data-a="cancel">Cancelar</button></div></div>`;
+  } else if (u === 'failed') {
+    box.innerHTML = `<div class="stack" style="gap:8px"><p class="err" role="alert">No pudimos subir tu video, intenta de nuevo.</p>
+      <div class="vid-actions"><button class="btn primary" data-a="retry">${icon('arrow-clockwise')}Reintentar</button>${st.attempts >= 2 ? WA : ''}</div>
+      ${st.attempts >= 2 ? '<p class="note">Si sigue sin subir, puedes mandárselo por WhatsApp.</p>' : ''}</div>`;
+  } else if (st.video) {
+    const actions = `<div class="vid-actions"><button class="btn" data-a="replace">${icon('arrows-clockwise')}Reemplazar</button><button class="btn danger" data-a="delete">${icon('trash')}Borrar</button></div>`;
+    box.innerHTML = st.d1 === 'card'
+      ? `<div class="vid-card"><span class="ico">${icon('video-camera')}</span><div class="stack" style="gap:0;flex:1"><span class="strong">Video guardado</span><span class="small muted">Se borra el 29 de dic.</span></div><button class="btn primary" data-a="play">${icon('play')}Ver</button></div>${actions}`
+      : `<button class="thumb" data-a="play" aria-label="Ver video">${icon('play-circle')}<small>0:34</small></button><p class="small muted">Se borra el 29 de dic.</p>${actions}`;
+  } else {
+    box.innerHTML = `<button class="btn" data-a="record">${icon('video-camera')}Grabar video</button>`;
+  }
+};
+
+// ---- recorder ----
+const recorder = (phase, extra = '') => {
+  const body = {
+    ready: `<div class="stage cam"><span class="tag">Cámara trasera · 720p</span>${icon('person-simple-run')}</div>
+      <div class="d-foot"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn primary" data-a="start">${icon('record')}Grabar</button></div>`,
+    count: `<div class="stage cam"><span class="big">${extra}</span></div><div class="d-foot"><button class="btn ghost" data-a="close">Cancelar</button></div>`,
+    rec: `<div class="stage cam"><span class="tag">● ${extra} s · quedan ${60 - extra} s</span></div><div class="d-foot"><button class="btn danger" data-a="stop">${icon('stop')}Detener</button></div>`,
+    review: `<div class="stage"><span class="tag">Tu video grabado · 0:34</span>${icon('play-circle')}</div>
+      <div class="d-foot"><button class="btn" data-a="again">Repetir</button><button class="btn primary" data-a="use">Usar</button></div>`
+  }[phase];
+  show(head('Grabar video') + `<div class="d-body" style="padding-bottom:0">${body.split('<div class="d-foot">')[0]}</div><div class="d-foot">${body.split('<div class="d-foot">')[1]}`);
+};
+const recorderUploading = () => {
+  const u = st.upload;
+  const failed = u === 'failed';
+  show(head('Subiendo video') + `<div class="d-body"><div class="stack" style="gap:10px">
+    ${failed ? `<p class="err" role="alert">No pudimos subir tu video, intenta de nuevo.</p>` : `<p class="strong">Subiendo tu video… ${st.progress}%</p>`}
+    <div class="bar" role="progressbar" aria-valuenow="${st.progress}"><span style="width:${st.progress}%"></span></div>
+    ${failed && st.attempts >= 2 ? '<p class="note">Si sigue sin subir, puedes mandárselo por WhatsApp.</p>' : ''}</div></div>
+    <div class="d-foot">${failed ? `<button class="btn ghost" data-a="close-fail">Cerrar</button>${st.attempts >= 2 ? WA : ''}<button class="btn primary" data-a="retry">${icon('arrow-clockwise')}Reintentar</button>` : '<button class="btn" data-a="cancel">Cancelar</button>'}</div>`);
+};
+
+// ---- upload simulation ----
+const startUpload = () => {
+  clearInterval(st.timer);
+  st.upload = 'working'; st.progress = 0;
+  const failAt = $('#fail').checked ? 55 : 101;
+  st.timer = setInterval(() => {
+    st.progress = Math.min(100, st.progress + 7);
+    if (st.progress >= failAt) { clearInterval(st.timer); st.upload = 'failed'; st.attempts++; }
+    else if (st.progress >= 100) { clearInterval(st.timer); st.upload = null; st.video = true; st.attempts = 0; if (st.d2 === 'dialog') close(); }
+    paint();
+  }, 250);
+  paint();
+};
+const paint = () => {
+  renderCard();
+  if (st.d2 === 'dialog' && dlg.open && st.upload) recorderUploading();
+};
+
+// ---- player & confirm ----
+const player = () => show(head('Tu video') + `<div class="d-body"><div class="stage"><span class="tag">Sentadilla · 0:34</span>${icon('play-circle')}</div></div><div class="d-foot"><button class="btn" data-a="close">Cerrar</button></div>`);
+const confirmDelete = () => show(head('¿Borrar este video?') + `<div class="d-body"><p>Se borra de FitLuz y ya no podrás verlo. Tus series y notas se quedan.</p></div><div class="d-foot"><button class="btn ghost" data-a="close">Mejor no</button><button class="btn danger" data-a="confirm-delete">Sí, borrar</button></div>`);
+
+let count;
+document.addEventListener('click', (e) => {
+  const d1 = e.target.closest('[data-d1]'), d2 = e.target.closest('[data-d2]');
+  if (d1) { st.d1 = d1.dataset.d1; clearInterval(st.timer); Object.assign(st, { video: true, upload: null }); close(); setSeg(); paint(); $('#vid').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  if (d2) { st.d2 = d2.dataset.d2; clearInterval(st.timer); clearInterval(count); Object.assign(st, { video: null, upload: null, attempts: 0 }); close(); setSeg(); paint(); recorder('review'); return; }
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (!a) return;
+  if (a === 'record' || a === 'replace' || a === 'again') recorder('ready');
+  if (a === 'close') { clearInterval(count); close(); }
+  if (a === 'start') {
+    let n = 3; recorder('count', n);
+    count = setInterval(() => {
+      n--;
+      if (n > 0) return recorder('count', n);
+      clearInterval(count); let s = 0; recorder('rec', s);
+      count = setInterval(() => { s++; if (s >= 34) { clearInterval(count); recorder('review'); } else recorder('rec', s); }, 90);
+    }, 700);
+  }
+  if (a === 'stop') { clearInterval(count); recorder('review'); }
+  if (a === 'use') { st.attempts = 0; if (st.d2 === 'inline') close(); startUpload(); }
+  if (a === 'retry') startUpload();
+  if (a === 'cancel') { clearInterval(st.timer); st.upload = null; close(); paint(); }
+  if (a === 'close-fail') { st.upload = null; close(); paint(); }
+  if (a === 'play') player();
+  if (a === 'delete') confirmDelete();
+  if (a === 'confirm-delete') { st.video = null; close(); paint(); }
+});
+const setSeg = () => {
+  document.querySelectorAll('[data-d1]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d1 === st.d1));
+  document.querySelectorAll('[data-d2]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d2 === st.d2));
+  $('#d1-note').textContent = notes[st.d1]; $('#d2-note').textContent = notes[st.d2];
+};
+$('#reset').onclick = () => { clearInterval(st.timer); Object.assign(st, { video: null, upload: null, attempts: 0 }); close(); paint(); };
+$('#saved').onclick = () => { clearInterval(st.timer); Object.assign(st, { video: true, upload: null }); close(); paint(); };
+setSeg(); paint();
+</script>
+</body>
+</html>

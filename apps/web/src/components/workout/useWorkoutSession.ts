@@ -41,6 +41,7 @@ const useWorkoutSession = ({ initial, log, save: write, withSetTypes }: Options)
   const [failure, setFailure] = useState<Failure | null>(null);
   const [finish, setFinish] = useState<Finish | null>(null);
   const current = useRef(initial);
+  const savedRef = useRef<SessionLog | null>(log);
   const dirty = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -58,6 +59,7 @@ const useWorkoutSession = ({ initial, log, save: write, withSetTypes }: Options)
         try {
           const log = await write(toSaveBody(current.current, withSetTypes));
           replace(applySaved(current.current, log));
+          savedRef.current = log;
           setSaved(log);
           setFailure(null);
           afterSave?.(log);
@@ -96,6 +98,15 @@ const useWorkoutSession = ({ initial, log, save: write, withSetTypes }: Options)
   /** Saves what changed since the last save; does nothing when nothing did. */
   const commit = () => save();
 
+  /** The log as the server keeps it, saving first when it has none yet or an exercise has no id: what a video hangs from. */
+  const ensureSaved = async (): Promise<SessionLog | null> => {
+    const ready = () => savedRef.current !== null && savedRef.current.id !== undefined && current.current.exercises.every((exercise) => exercise.id !== undefined);
+    if (ready()) return savedRef.current;
+    dirty.current = true;
+    await save();
+    return ready() ? savedRef.current : null;
+  };
+
   return {
     draft,
     saved,
@@ -106,6 +117,7 @@ const useWorkoutSession = ({ initial, log, save: write, withSetTypes }: Options)
     change,
     toggle,
     commit,
+    ensureSaved,
     retry: () => {
       dirty.current = true;
       return save();

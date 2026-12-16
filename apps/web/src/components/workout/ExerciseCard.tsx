@@ -2,7 +2,7 @@
 
 import type { ExerciseProgress, SetType } from '@app/shared';
 import { ArrowsLeftRightIcon, BarbellIcon, MinusIcon, NotePencilIcon, PlayIcon, PlusIcon, QuestionIcon, TrashIcon } from '@phosphor-icons/react/ssr';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { messages } from '@/lib/messages/es-MX';
 import { exerciseOutcome } from '@/lib/workout/outcome';
@@ -38,9 +38,11 @@ type ExerciseCardProps = {
   onRemoveSet: () => void;
   onCommit: () => void;
   onDetail: () => void;
+  /** The video of this exercise; only the patient has one. */
+  video?: ReactNode;
 };
 
-const ExerciseCard = ({ exercise, progress, index: position, stopwatch, unit, onToggleUnit, onField, onDuration, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, setTypes, onRemoveExercise, onCommit, onDetail }: ExerciseCardProps) => {
+const ExerciseCard = ({ exercise, progress, index: position, stopwatch, unit, onToggleUnit, onField, onDuration, onToggleDone, onSetNote, onExerciseNote, onAddSet, onRemoveSet, setTypes, onRemoveExercise, onCommit, onDetail, video }: ExerciseCardProps) => {
   const [rirHelp, setRirHelp] = useState(false);
   const [choosingType, setChoosingType] = useState(false);
   const [openNotes, setOpenNotes] = useState<ReadonlySet<number>>(new Set());
@@ -205,6 +207,8 @@ const ExerciseCard = ({ exercise, progress, index: position, stopwatch, unit, on
           </button>
         </div>
       )}
+
+      {video && <div className="mt-3">{video}</div>}
 
       {exercise.coachComment && (
         <div className="mt-2.5 rounded-control bg-brand-soft px-3.5 py-2.5">

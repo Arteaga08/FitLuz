@@ -218,3 +218,52 @@ describe('Historial', () => {
     expect(screen.getByText('No hay entrenamiento registrado ese día.')).toBeInTheDocument();
   });
 });
+
+describe('Historial with videos', () => {
+  const readyVideo = { id: 'vid-ready', entryId: `ready-e`.padEnd(16, '0'), status: 'ready' as const, readyAt: '2026-12-08T17:30:00.000Z', expiresAt: '2099-01-01T00:00:00.000Z' };
+  const goneVideo = { id: 'vid-gone', entryId: `gone-e`.padEnd(16, '0'), status: 'expired' as const, readyAt: '2026-12-01T17:30:00.000Z', expiresAt: '2026-12-15T17:30:00.000Z' };
+  const withExercise = (id: string, videos: WorkoutLogDto['videos']) => {
+    const base = log(id, '2026-12-08', 'Pierna');
+    return { ...base, exercises: [{ ...base.exercises[0]!, id: `${id}-e`.padEnd(16, '0') }], videos };
+  };
+
+  const stubWithUrl = (logs: WorkoutLogDto[]) =>
+    fetchMock.mockImplementation(async (url) => {
+      const path = String(url);
+      if (path.includes('/portal/week')) return success(weeks['1']);
+      if (path.includes('/portal/workout-logs?')) return success(logs);
+      if (path.endsWith('/url')) return success({ url: 'https://bucket.example/v', expiresAt: '2026-12-15T10:10:00.000Z' });
+      return failure(500, 'x');
+    });
+
+  it('lets her watch a video that is still there, read only', async () => {
+    const logs = [withExercise('ready', [{ ...readyVideo, entryId: `ready-e`.padEnd(16, '0') }])];
+    stubWithUrl(logs);
+    render(<HistoryPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ver video' }));
+
+    expect(await screen.findByLabelText('Reproductor del video')).toHaveAttribute('src', 'https://bucket.example/v');
+    expect(get('/portal/workout-videos/vid-ready/url')).toHaveLength(1);
+    // Recording, replacing and deleting belong to Hoy.
+    expect(screen.queryByRole('button', { name: /Grabar|Reemplazar|Borrar/ })).not.toBeInTheDocument();
+  });
+
+  it('says the video is no longer available once it expired, and does not ask for a link', async () => {
+    stubWithUrl([withExercise('gone', [{ ...goneVideo, entryId: `gone-e`.padEnd(16, '0') }])]);
+    render(<HistoryPage />);
+
+    expect(await screen.findByText('El video ya no está disponible.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver video' })).not.toBeInTheDocument();
+    expect(get('/url')).toHaveLength(0);
+  });
+
+  it('shows nothing about videos on a session that has none', async () => {
+    stub({ logs: [log('plain', '2026-12-08', 'Pierna')] });
+    render(<HistoryPage />);
+
+    await screen.findByText('Pierna');
+    expect(screen.queryByText(/video/i)).not.toBeInTheDocument();
+  });
+});
