@@ -31,7 +31,7 @@ const createAuthService = ({ jwt, sessions, totp, audit }: AuthServiceDeps) => {
   const openSession = async (userId: string, meta: SessionMeta): Promise<OpenedSession> => {
     const user = await User.findById(userId).select('sessionVersion');
     if (!user) throw new AppError(INVALID_SESSION_MESSAGE, 401);
-    const refresh = await sessions.issue(userId);
+    const refresh = await sessions.issue(userId, user.sessionVersion);
     await audit.record({
       actorType: 'user',
       actorId: userId,
@@ -72,9 +72,13 @@ const createAuthService = ({ jwt, sessions, totp, audit }: AuthServiceDeps) => {
   const refresh = async (rawToken: string, meta: SessionMeta): Promise<OpenedSession | null> => {
     const rotated = await sessions.rotate(rawToken, meta);
     if (!rotated) return null;
-    const user = await User.findById(rotated.userId).select('sessionVersion');
-    if (!user) return null;
-    return { accessToken: jwt.signAccess(rotated.userId, user.sessionVersion), refresh: rotated.refresh };
+    // A family from before a password or 2FA reset is over, whether or not the revocation reached it.
+    const current = await User.exists({ _id: rotated.userId, sessionVersion: rotated.sessionVersion });
+    if (!current) {
+      await sessions.revokeFamilyOf(rotated.refresh.token);
+      return null;
+    }
+    return { accessToken: jwt.signAccess(rotated.userId, rotated.sessionVersion), refresh: rotated.refresh };
   };
 
   const logout = async (rawToken: string | undefined): Promise<void> => {

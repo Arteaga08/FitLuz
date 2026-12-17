@@ -10,6 +10,8 @@ type RateLimiterOptions = {
   skipSuccessfulRequests?: boolean;
   // What is counted. By default the client IP.
   keyGenerator?: (req: Request) => string;
+  // Requests that do not count at all.
+  skip?: (req: Request) => boolean;
 };
 
 const DEFAULT_MESSAGE = 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
@@ -22,6 +24,7 @@ const createRateLimiter = ({
   message = DEFAULT_MESSAGE,
   skipSuccessfulRequests = false,
   keyGenerator,
+  skip,
 }: RateLimiterOptions): RequestHandler => {
   if (!enabled) return (_req, _res, next) => next();
   return rateLimit({
@@ -31,8 +34,11 @@ const createRateLimiter = ({
     legacyHeaders: false,
     store: new MemoryStore(),
     skipSuccessfulRequests,
+    // Both headers are ignored on purpose (see clientIp.ts); without this the library warns that they are.
+    validate: { xForwardedForHeader: false, forwardedHeader: false },
     message: { status: 'error', message },
     ...(keyGenerator ? { keyGenerator } : {}),
+    ...(skip ? { skip } : {}),
   });
 };
 

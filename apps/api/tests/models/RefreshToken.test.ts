@@ -9,6 +9,7 @@ const buildToken = (overrides: Record<string, unknown> = {}) => ({
   userId: new mongoose.Types.ObjectId(),
   tokenHash: 'a'.repeat(64),
   familyId: 'family-1',
+  sessionVersion: 0,
   expiresAt: new Date(Date.now() + 1000),
   familyExpiresAt: new Date(Date.now() + 5000),
   ...overrides,

@@ -4,6 +4,7 @@ import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import type { FieldCipher } from '../utils/fieldCipher';
 import type { AuditService } from './auditService';
+import { clearCodeAttempts, reserveCodeAttempt } from './twoFactorAttempts';
 
 type TotpServiceDeps = {
   cipher: FieldCipher;
@@ -75,6 +76,7 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
     const pendingSecret = user?.twoFactor?.secret;
     if (!user || !pendingSecret || user.twoFactor?.enabled) throw new AppError(NO_PENDING_SETUP_MESSAGE, 409);
 
+    await reserveCodeAttempt(userId, now() * 1000);
     const timeStep = await checkCode(cipher.decrypt(pendingSecret, secretAad(userId)), code);
     if (timeStep === null) return failCode(userId, meta);
 
@@ -83,6 +85,7 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
       { $set: { 'twoFactor.enabled': true, 'twoFactor.enabledAt': new Date(), 'twoFactor.lastTimeStep': timeStep } },
     );
     if (result.matchedCount !== 1) throw new AppError(NO_PENDING_SETUP_MESSAGE, 409);
+    await clearCodeAttempts(userId);
     await audit.record({
       actorType: 'user',
       actorId: userId,
@@ -98,6 +101,8 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
   const verifyCode = async (userId: string, code: string, meta: TotpMeta): Promise<void> => {
     const user = await User.findById(userId).select('+twoFactor.secret +twoFactor.lastTimeStep');
     const secret = user?.twoFactor?.enabled ? user.twoFactor.secret : undefined;
+    // Reserved before the code is looked at, so simultaneous requests cannot get past the cap.
+    if (secret) await reserveCodeAttempt(userId, now() * 1000);
     const timeStep = secret
       ? await checkCode(cipher.decrypt(secret, secretAad(userId)), code, user?.twoFactor?.lastTimeStep ?? undefined)
       : null;
@@ -115,7 +120,8 @@ const createTotpService = ({ cipher, issuer, audit, now = () => Math.floor(Date.
         )
       ).matchedCount === 1;
 
-    if (!claimed) await failCode(userId, meta);
+    if (!claimed) return failCode(userId, meta);
+    await clearCodeAttempts(userId);
   };
 
   return { setup, enable, verify: verifyCode };

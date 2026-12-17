@@ -56,7 +56,7 @@ describe('createAdmin', () => {
 describe('resetPassword', () => {
   it('sets the new password, bumps the session version, revokes every refresh token and audits', async () => {
     const user = await createTestUser();
-    const { token } = await sessions.issue(user.id);
+    const { token } = await sessions.issue(user.id, 0);
 
     await admin.resetPassword({ email: TEST_EMAIL, password: NEW_PASSWORD });
 
@@ -98,16 +98,22 @@ describe('resetPassword', () => {
 describe('resetTwoFactor', () => {
   it('wipes the secret, turns the second factor off, bumps the session version and revokes sessions', async () => {
     const { user } = await createTestUserWithTwoFactor(env);
-    const { token } = await sessions.issue(user.id);
-    await User.updateOne({ _id: user._id }, { $set: { 'twoFactor.lastTimeStep': 9 } });
+    const { token } = await sessions.issue(user.id, 0);
+    await User.updateOne({ _id: user._id }, {
+      $set: { 'twoFactor.lastTimeStep': 9, 'twoFactor.failedCodes': 10, 'twoFactor.failedCodesSince': new Date() },
+    });
 
     await admin.resetTwoFactor({ email: TEST_EMAIL });
 
-    const stored = await User.findById(user.id).select('+twoFactor.secret +twoFactor.lastTimeStep');
+    const stored = await User.findById(user.id).select(
+      '+twoFactor.secret +twoFactor.lastTimeStep +twoFactor.failedCodes +twoFactor.failedCodesSince',
+    );
     expect(stored?.twoFactor?.enabled).toBe(false);
     expect(stored?.twoFactor?.secret).toBeUndefined();
     expect(stored?.twoFactor?.enabledAt).toBeUndefined();
     expect(stored?.twoFactor?.lastTimeStep).toBeUndefined();
+    expect(stored?.twoFactor?.failedCodes).toBeUndefined();
+    expect(stored?.twoFactor?.failedCodesSince).toBeUndefined();
     expect(stored?.sessionVersion).toBe(1);
     expect(await sessions.rotate(token, {})).toBeNull();
     expect(await RefreshToken.countDocuments({ revokedAt: null })).toBe(0);

@@ -24,7 +24,7 @@ describe('sanitizeInput', () => {
         active: true,
       });
     expect(res.body.name).not.toContain('<script>');
-    expect(res.body.items[0].label).not.toContain('onerror');
+    expect(res.body.items[0].label).not.toContain('<img');
     expect(res.body.count).toBe(3);
     expect(res.body.active).toBe(true);
   });
@@ -42,7 +42,7 @@ describe('sanitizeInput', () => {
     const res = await request(buildTestApp())
       .post('/echo')
       .send({ notes: [{ label: '<img src=x onerror=alert(1)>' }] });
-    expect(res.body.notes[0].label).not.toContain('onerror');
+    expect(res.body.notes[0].label).not.toContain('<img');
   });
 
   it('leaves credential fields untouched', async () => {
@@ -68,5 +68,28 @@ describe('sanitizeInput comparison signs', () => {
   it.each(['<script>x</script>', '< img src=x>', '</iframe>', '<!-- x -->', '<?php'])('still escapes %s', async (value) => {
     const res = await request(buildTestApp()).post('/echo').send({ name: value });
     expect(res.body.name).not.toBe(value);
+  });
+});
+
+describe('sanitizeInput depth', () => {
+  it('rejects more than 32 levels by itself', async () => {
+    const res = await request(buildTestApp())
+      .post('/echo')
+      .set('Content-Type', 'application/json')
+      .send(`${'['.repeat(33)}${']'.repeat(33)}`);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('sanitizeInput cost', () => {
+  // A scanner that rereads the string at every space takes seconds here and blocks every other request.
+  it.each([
+    ['one long tag', `<a b${' '.repeat(40_000)}c>`],
+    ['many tags', '<a x '.repeat(8_000)],
+  ])('handles %s in time linear in its length', async (_name, value) => {
+    const started = performance.now();
+    const res = await request(buildTestApp()).post('/echo').send({ name: value });
+    expect(res.body.name).not.toContain('<');
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

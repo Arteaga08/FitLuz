@@ -48,6 +48,8 @@ Scripts útiles desde la raíz: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnp
 | Variable | Requerida | Descripción |
 |---|---|---|
 | `API_ORIGIN` | **sí en producción** | Dónde está la API (en desarrollo, `http://127.0.0.1:4000`). Se usa al compilar (reenvío) y al correr (páginas del servidor). Solo del servidor, nunca `NEXT_PUBLIC_*` |
+| `PROXY_SHARED_SECRET` | **sí en producción** | El mismo valor que en la API: con él, la web le dice la IP del visitante. Solo del servidor |
+| `CLIENT_IP_HEADER` | sí (producción) | Cabecera donde la plataforma escribe la IP del visitante: `x-real-ip` (Railway) o `cf-connecting-ip` (Cloudflare con nube naranja) |
 
 ## Variables de entorno (`apps/api`)
 
@@ -64,7 +66,7 @@ El servidor se niega a arrancar si falta alguna requerida o si es inválida. Los
 | `CLIENT_URL` | sí | Origen del frontend; `https` obligatorio en producción |
 | `COOKIE_SECURE` | no | Default `true` fuera de desarrollo; en producción no puede ser `false` |
 | `RATE_LIMIT_ENABLED` | no | Default `true` fuera de desarrollo; en producción no puede ser `false` |
-| `TRUST_PROXY_HOPS` | en producción | Saltos de proxy delante de la API (default 0 fuera de producción) |
+| `PROXY_SHARED_SECRET` | **sí en producción** | El mismo en la API y en la web, 48 caracteres o más, distinto de los otros dos secretos. Con él la API le cree a la web la IP del visitante; sin él cuenta la IP de la conexión |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | **sí en producción** | Fotos de ejercicios y logo. Van las tres o ninguna: con dos de tres el servidor no arranca. En desarrollo y test, vacías = almacenamiento en memoria (URLs falsas, sin subidas reales). Solo en el servidor, nunca en `NEXT_PUBLIC_*` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | no | Avisos por Telegram. Van las tres o ninguna. Usuario del bot sin `@`; secreto de 32 a 256 caracteres `A-Z a-z 0-9 _ -`. Sin ellas no se envía nada |
 
@@ -91,7 +93,7 @@ Una sola usuaria, sin registro público. Login en dos pasos con TOTP obligatorio
 | `GET /api/v1/auth/me` | sesión | `{ id, email, twoFactorEnabled }` |
 
 - **Cookies:** `HttpOnly`, `SameSite=Strict`, `Secure` según `COOKIE_SECURE`. Access de 15 min (se renueva solo con el refresh); refresh de 7 días sin usar, con tope de 30 días desde el inicio de sesión; reto de 5 min. Refresh y reto solo viajan a `/api/v1/auth`.
-- **Bloqueo:** 5 intentos fallidos cada 15 minutos por IP, compartidos entre login, código y alta del 2FA. Los intentos correctos no cuentan. Además, 10 fallos por hora para un mismo correo desde cualquier IP (quien conozca el correo puede retrasarle la entrada hasta una hora). **Requiere `TRUST_PROXY_HOPS` bien configurado en Railway**: si no, todas las visitas se verían con la IP del proxy y un atacante bloquearía a la usuaria.
+- **Bloqueo:** 5 intentos fallidos cada 15 minutos por IP, compartidos entre login, código y alta del 2FA. Los intentos correctos no cuentan. Además, 10 fallos por hora para un mismo correo desde cualquier IP (quien conozca el correo puede retrasarle la entrada hasta una hora). La IP es la que manda la web con `PROXY_SHARED_SECRET`; `X-Forwarded-For` se ignora. Aparte, 10 códigos 2FA incorrectos por hora para la cuenta, desde cualquier IP, guardados en la base.
 - **Códigos TOTP de un solo uso** y tolerancia de ±30 s de reloj.
 - **Auditoría** (sin correo, contraseña, código ni tokens): `auth.login_succeeded`, `auth.login_failed`, `auth.2fa_failed`, `auth.2fa_enabled`, `auth.refresh_reuse_detected`, `auth.admin_created`, `auth.password_reset`, `auth.2fa_reset`.
 - **Sin códigos de recuperación:** si pierde el celular se corre `reset-2fa`.
@@ -374,7 +376,7 @@ Rutas privadas (sesión, `Cache-Control: no-store`), bajo `/api/v1`:
 2. **Secretos:** generarlos con `openssl rand -base64 48` y pegarlos en el panel de Railway; nunca por chat ni en el repo.
 3. **Servicio `api`:** Root Directory `/` (vacío), variable `RAILWAY_DOCKERFILE_PATH=apps/api/Dockerfile`, Custom Start Command **vacío**, healthcheck `/api/v1/health/ready`, una sola réplica.
 4. Hacer **push** de todo lo que el build necesita antes de desplegar: Railway construye lo que hay en GitHub, no tu copia local.
-5. Tras el primer despliegue, confirmar `TRUST_PROXY_HOPS` mirando `x-forwarded-for` en logs reales.
+5. Tras el primer despliegue, enviar al dominio de la web un login fallido con `X-Real-IP` y `X-Forwarded-For` inventados y confirmar en `AuditLog` que se guardó tu IP real (ver `CLIENT_IP_HEADER`).
 
 - Los índices de todos los modelos se crean al arrancar; si uno no se puede crear (p. ej. datos duplicados), la API no levanta.
 - La imagen fija `APP_RUNTIME=container`: dentro del contenedor solo arranca con `NODE_ENV=production`.

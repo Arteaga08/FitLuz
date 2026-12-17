@@ -16,7 +16,8 @@ type Env = Readonly<{
   clientUrl: string;
   cookieSecure: boolean;
   rateLimitEnabled: boolean;
-  trustProxyHops: number;
+  // Shared with the web, which sends the visitor IP along with it. null = every request counts by its connection IP.
+  proxySharedSecret: string | null;
   // null = no Cloudinary credentials: the API falls back to the in-memory stub (development and test only).
   storage: StorageCredentials | null;
   // null = no R2 credentials: the API falls back to the in-memory stub video storage (development and test only).
@@ -165,19 +166,17 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
   const cookieSecure = parseBoolean(source.COOKIE_SECURE, !isDevelopment, 'COOKIE_SECURE', errors);
   const rateLimitEnabled = parseBoolean(source.RATE_LIMIT_ENABLED, !isDevelopment, 'RATE_LIMIT_ENABLED', errors);
   const port = parseInteger(source.PORT, 4000, 'PORT', { min: 1, max: 65535 }, errors);
-  const trustProxyHops = parseInteger(
-    source.TRUST_PROXY_HOPS,
-    0,
-    'TRUST_PROXY_HOPS',
-    { min: 0, max: 10 },
-    errors,
-  );
+  let proxySharedSecret: string | null = null;
+  if (nodeEnv === 'production' || source.PROXY_SHARED_SECRET?.trim()) {
+    proxySharedSecret = requiredSecret('PROXY_SHARED_SECRET');
+    if (proxySharedSecret && [jwtSecret, encryptionKey].includes(proxySharedSecret)) {
+      errors.push('PROXY_SHARED_SECRET must differ from JWT_SECRET and ENCRYPTION_KEY');
+    }
+  }
 
   if (nodeEnv === 'production') {
     if (!cookieSecure) errors.push('COOKIE_SECURE cannot be false in production');
     if (!rateLimitEnabled) errors.push('RATE_LIMIT_ENABLED cannot be false in production');
-    // No default: too low and every client shares one IP; too high and X-Forwarded-For can be forged.
-    if (!source.TRUST_PROXY_HOPS?.trim()) errors.push('TRUST_PROXY_HOPS is required in production');
   }
 
   // All or none. Production needs them: stub URLs would break the interface and the PDFs.
@@ -209,7 +208,7 @@ const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     clientUrl,
     cookieSecure,
     rateLimitEnabled,
-    trustProxyHops,
+    proxySharedSecret,
     storage,
     videoStorage,
     telegram,

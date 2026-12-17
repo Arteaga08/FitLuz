@@ -59,3 +59,22 @@ describe('validate', () => {
     expect(defaulted.body).toEqual({ page: 1 });
   });
 });
+
+describe('validate with lists', () => {
+  const listApp = () => {
+    const app = express();
+    app.use(express.json());
+    const item = Joi.object({ reps: Joi.number().required() });
+    app.post('/sets', validate(Joi.object({ sets: Joi.array().items(item).max(3).required() })), (req, res) => {
+      res.json(req.body);
+    });
+    app.use(miniErrorHandler);
+    return app;
+  };
+
+  it('stops at the first bad item, so a huge list costs no more than its first error', async () => {
+    const res = await request(listApp()).post('/sets').send({ sets: [{}, {}, {}] });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('"sets[0].reps" is required');
+  });
+});

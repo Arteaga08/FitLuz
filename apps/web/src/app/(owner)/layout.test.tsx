@@ -10,6 +10,7 @@ import OwnerLayout from './layout';
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined) }),
+  headers: async () => new Headers({ 'x-real-ip': '203.0.113.9' }),
 }));
 
 const user = { id: '1', email: 'luz@consultorio.mx', twoFactorEnabled: true };
@@ -26,6 +27,7 @@ afterEach(() => {
   jar.clear();
   fetchMock.mockReset();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('owner guard', () => {
@@ -44,6 +46,17 @@ describe('owner guard', () => {
       headers: { cookie: 'access_token=token' },
       cache: 'no-store',
     });
+  });
+
+  it('reads them in the name of the visitor, not of the web server', async () => {
+    vi.stubEnv('PROXY_SHARED_SECRET', 'secret');
+    api(() => success(user));
+
+    await getOwnerSession();
+
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options?.headers).toMatchObject({ 'x-fitluz-client-ip': '203.0.113.9', 'x-fitluz-proxy-secret': 'secret' });
+    }
   });
 
   it('shows no panel to an expired session, only the restore step', async () => {
