@@ -16,6 +16,7 @@
     "migrate-routine-sets": "tsx src/scripts/migrateRoutineSets.ts",
     "migrate-exercise-measure": "tsx src/scripts/migrateExerciseMeasure.ts",
     "migrate-workout-log-index": "tsx src/scripts/migrateWorkoutLogIndex.ts",
+    "migrate-portal-devices": "tsx src/scripts/migratePortalDevices.ts",
     "telegram-webhook": "tsx src/scripts/telegramWebhook.ts"
   },
   "dependencies": {

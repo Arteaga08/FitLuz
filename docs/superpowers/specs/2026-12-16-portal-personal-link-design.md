@@ -1,6 +1,6 @@
 # Portal del paciente: enlace personal y PIN
 
-Aprobado el 2026-12-16. Sin construir.
+Aprobado el 2026-12-16. Construido en `feat/portal-personal-link` (decisiones de "Por decidir" abajo).
 
 ## Problema
 
@@ -33,9 +33,28 @@ Descartado: entrar con teléfono y PIN (quien conozca el número podría probar 
 Reglas de cierre (cita siguiente o 60 días, consentimiento, paciente inactivo), bloqueo a los 5 PIN, límite por IP,
 revocar e invitar de nuevo invalidan enlace, PIN, equipos y sesiones.
 
-## Por decidir en el plan
+## Decisiones tomadas en el plan
 
-- Cómo sabe la página del enlace si debe crear el PIN o pedirlo, sin revelar de quién es.
-- Cuántos equipos reconocidos se guardan y la conversión de `deviceHash`.
-- Navegador compartido por dos pacientes: en `/entrar` el PIN de uno cuenta como fallo del otro y 5 lo bloquean.
-- Probar el recorrido también con `pnpm dev`.
+- **Qué muestra la página del enlace.** `GET /portal/invitations/:token` responde solo `{ step: 'create' | 'pin' }`
+  (nada del paciente). Enlace malo, vencido, revocado o terminado: el mismo 404. Bloqueado: 423. Límite propio por IP
+  (30 fallos / 15 min) para no gastar los 5 intentos de PIN.
+- **El enlace sobrevive al PIN.** `acceptInvitation` ya no borra `invitationHash`; solo `invitationExpiresAt` (los 7 días
+  aplican mientras no haya PIN). `POST /portal/invitations/:token/login` comprueba el PIN con el **mismo contador de 5**
+  que `/portal/login` y reconoce el navegador.
+- **Equipos.** `deviceHash` pasa a `devices[]` (hasta 5; el sexto saca al menos usado). Un navegador ya reconocido no se
+  duplica. Conversión: `pnpm --filter @app/api migrate-portal-devices [--dry-run]`. Los accesos que ya estaban activos
+  conservan su equipo, pero su enlace se borró antes: para otro navegador necesitan invitación nueva.
+- **Navegador compartido por dos pacientes.** La cookie guarda un solo equipo: el del último que entró por su enlace.
+  Si el segundo paciente entra por su propio enlace, la cookie pasa a él y ya no choca. Se acepta que, mientras no lo
+  haga, un PIN de uno en `/entrar` cuente como fallo del otro; el bloqueo se resuelve invitando de nuevo. No se
+  muestra el nombre en `/entrar`.
+- **Mensajes.** `login` responde 403 con `code`: `portal_device_unknown` ("No reconocemos este navegador…") o
+  `portal_access_ended`. Cualquier otro 403 (como el de origen) ya no dice "pide un enlace nuevo".
+- **Riesgo aceptado.** El enlace es ahora un secreto de larga vida: quien lo tenga puede gastar los 5 intentos y bloquear
+  el acceso, pero no entra sin el PIN.
+
+## Verificado
+
+Pruebas de API (2090) y web (767), typecheck y lint; revisión de seguridad del diff sin hallazgos; recorrido con
+`next dev` en Edge y Chromium (crear PIN en uno, abrir el mismo enlace en el otro, `/entrar` en ambos, navegador limpio,
+5 PIN mal entre enlace y equipo, invitar de nuevo y revocar); migración con un acceso en el formato viejo.

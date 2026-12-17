@@ -24,6 +24,8 @@ class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Set by the API only where the status alone does not say what happened. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -47,11 +49,11 @@ const send = async (method: string, path: string, body?: unknown): Promise<Respo
 };
 
 const readEnvelope = async <T>(response: Response): Promise<ApiResponse<T>> => {
-  const envelope = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+  const envelope = (await response.json().catch(() => null)) as (ApiResponse<T> & { code?: string }) | null;
   if (response.ok && envelope) return envelope;
   // The API writes its 4xx messages for the user. Server failures and the origin check are not for her eyes.
   const readable = response.status < 500 && response.status !== 403 && envelope?.message;
-  throw new ApiError(readable || messages.errors.generic, response.status);
+  throw new ApiError(readable || messages.errors.generic, response.status, envelope?.code);
 };
 
 const read = async <T>(response: Response): Promise<T> => (await readEnvelope<T>(response)).data as T;

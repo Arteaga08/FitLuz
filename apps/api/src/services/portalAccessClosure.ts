@@ -14,7 +14,7 @@ type PortalAccessClosureDeps = {
 // A locked or revoked access is already dead: only these two can still come back.
 const OPEN_STATUSES: Array<'invited' | 'active'> = ['invited', 'active'];
 
-// Closing is permanent: the PIN, the phone and the sessions go, and only a new invitation opens the door again.
+// Closing is permanent: the link, the PIN, the browsers and the sessions go, and only a new invitation opens the door again.
 const createPortalAccessClosure = ({ rules, sessions, audit, now = () => new Date() }: PortalAccessClosureDeps) => {
   // With a generation, a newer invitation than the one that was evaluated is left untouched.
   const close = async (patientId: string, reason: PortalEndReason, generation?: number): Promise<void> => {
@@ -22,7 +22,7 @@ const createPortalAccessClosure = ({ rules, sessions, audit, now = () => new Dat
       { patientId, status: { $in: OPEN_STATUSES }, ...(generation === undefined ? {} : { generation }) },
       {
         $set: { status: 'ended', endReason: reason },
-        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, deviceHash: 1 },
+        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, devices: 1 },
         $inc: { generation: 1 },
       },
     );

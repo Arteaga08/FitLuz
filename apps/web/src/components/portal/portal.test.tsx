@@ -7,6 +7,7 @@ import { useResource } from '@/lib/api/useResource';
 import { failure, success } from '@/test/apiResponses';
 import { router } from '@/test/navigation';
 import { CreatePinForm } from './CreatePinForm';
+import { InvitationAccess } from './InvitationAccess';
 import { PatientGuard } from './PatientGuard';
 import { PinLoginForm } from './PinLoginForm';
 
@@ -136,7 +137,6 @@ describe('PinLoginForm', () => {
 
   it.each([
     [401, 'Ese PIN no es correcto.', 'Ese PIN no es correcto.'],
-    [403, 'x', 'Pídele a tu nutrióloga un enlace nuevo.'],
     [423, 'x', 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.'],
   ])('explains a %i next to the field', async (status, fromApi, shown) => {
     fetchMock.mockResolvedValueOnce(failure(status, fromApi));
@@ -146,6 +146,97 @@ describe('PinLoginForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(shown);
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
     expect(calledPaths()).toEqual(['/api/v1/portal/login']);
+  });
+});
+
+describe('PinLoginForm refusals', () => {
+  const submit = async () => {
+    const user = userEvent.setup();
+    render(<PinLoginForm />);
+    await typePin(user, '482915');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  };
+
+  it.each([
+    ['portal_device_unknown', 'No reconocemos este navegador. Entra con el enlace que te mandó tu nutrióloga.'],
+    ['portal_access_ended', 'Pídele a tu nutrióloga un enlace nuevo.'],
+  ])('explains %s next to the field', async (code, shown) => {
+    fetchMock.mockResolvedValueOnce(failure(403, 'x', code));
+
+    await submit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+  });
+
+  // The origin check also answers 403: a new link would not fix it.
+  it('does not ask for a new link over any other 403', async () => {
+    fetchMock.mockResolvedValueOnce(failure(403, 'x'));
+
+    await submit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal');
+    expect(screen.queryByText(/enlace/)).not.toBeInTheDocument();
+    expect(boxes()[0]).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('InvitationAccess', () => {
+  const token = 'a'.repeat(64);
+  const link = `/api/v1/portal/invitations/${token}`;
+
+  it('asks to create the PIN the first time', async () => {
+    fetchMock.mockResolvedValueOnce(success({ step: 'create' }));
+
+    render(<InvitationAccess token={token} />);
+
+    expect(await screen.findByRole('heading', { name: 'Crea tu PIN' })).toBeInTheDocument();
+    expect(calledPaths()).toEqual([link]);
+  });
+
+  it('asks for the PIN afterwards and enters with the link', async () => {
+    fetchMock.mockResolvedValueOnce(success({ step: 'pin' })).mockResolvedValueOnce(success());
+    const user = userEvent.setup();
+    render(<InvitationAccess token={token} />);
+
+    expect(await screen.findByRole('heading', { name: 'Entra a tu libreta' })).toBeInTheDocument();
+    await typePin(user, '482915');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mi-libreta'));
+    expect(calledPaths()).toEqual([link, `${link}/login`]);
+  });
+
+  it('says the link no longer works if it dies while the PIN is typed', async () => {
+    fetchMock.mockResolvedValueOnce(success({ step: 'pin' })).mockResolvedValueOnce(failure(404, 'x'));
+    const user = userEvent.setup();
+    render(<InvitationAccess token={token} />);
+
+    await screen.findByRole('heading', { name: 'Entra a tu libreta' });
+    await typePin(user, '482915');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Este enlace ya no sirve' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [404, 'Este enlace ya no sirve'],
+    [423, 'Acceso bloqueado'],
+  ])('explains a %i instead of showing a form', async (status, title) => {
+    fetchMock.mockResolvedValueOnce(failure(status, 'x'));
+
+    render(<InvitationAccess token={token} />);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /PIN|Entrar/ })).not.toBeInTheDocument();
+  });
+
+  it('lets the patient try again after a server failure', async () => {
+    fetchMock.mockResolvedValueOnce(failure(500, 'boom')).mockResolvedValueOnce(success({ step: 'create' }));
+    render(<InvitationAccess token={token} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Intentar de nuevo' }));
+
+    expect(await screen.findByRole('heading', { name: 'Crea tu PIN' })).toBeInTheDocument();
   });
 });
 

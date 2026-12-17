@@ -321,6 +321,8 @@ type PortalAccessDto = {
   lastLoginAt: string | null;
 };
 type PortalInvitationDto = { url: string; expiresAt: string };
+// What the personal link asks for: a new PIN the first time, the PIN afterwards.
+type PortalLinkStepDto = { step: 'create' | 'pin' };
 type PortalMeDto = { firstName: string; accessExpiresAt: string };
 
 // "Mi plan": the active plan, read only. Nothing of the owner's bookkeeping (ids, status, templates).
@@ -541,6 +543,7 @@ export type {
   PortalAccessStatus,
   PortalEndReason,
   PortalInvitationDto,
+  PortalLinkStepDto,
   PortalAppointment,
   PortalMeasurements,
   PortalMeDto,
