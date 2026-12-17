@@ -98,3 +98,7 @@
 ## Pruebas
 - [ ] Prueba intermitente (anterior a P1b-2; falla igual con mongod 8.2 y 8.3): `exerciseRoutes.test.ts`, "filters, searches and hides archived unless asked". La lista se ordena por categoría y las categorías de la prueba no tienen un orden fijo.
 - [ ] Prueba intermitente (previa a F1): `exerciseService.test.ts`, "answers 400 for an archived or missing category or equipment". `exerciseService.create` valida categoría y equipo en paralelo, así que cuando fallan los dos puede ganar cualquiera de los mensajes.
+
+## Acceso y cuentas (2026-12-16)
+- [ ] Enlace personal y PIN del paciente: diseño aprobado, sin construir (`docs/superpowers/specs/2026-12-16-portal-personal-link-design.md`).
+- [ ] Perfil de Manuel aparte del de ella, solo para desarrollo y mejoras. Por decidir: (a) separar por entorno, sin código (él con `dev@fitluz.local` y datos ficticios, ella en una base de producción aparte; recomendado), o (b) una segunda cuenta en producción, que requiere roles y permisos, deja ver a sus pacientes y debe contemplarse en el aviso de privacidad. Hoy el sistema admite una sola cuenta.
