@@ -54,10 +54,11 @@ const createErrorHandler =
       logger.error({ errorName: name, method: req.method, path: req.path.replace(TOKEN_IN_PATH, ':token') }, 'Unhandled error');
     }
 
-    const body: { status: 'error'; message: string; stack?: string } = {
+    const body: { status: 'error'; message: string; code?: string; stack?: string } = {
       status: 'error',
       message: appError.message,
     };
+    if (appError.code) body.code = appError.code;
     if (env.nodeEnv === 'development' && error instanceof Error && error.stack) {
       body.stack = error.stack;
     }

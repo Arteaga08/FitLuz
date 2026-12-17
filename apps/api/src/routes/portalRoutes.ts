@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Env } from '../config/env';
 import { PDF_RATE_LIMIT } from '../config/pdf';
-import { PORTAL_RATE_LIMIT } from '../config/portal';
+import { PORTAL_LINK_LOOKUP_RATE_LIMIT, PORTAL_RATE_LIMIT } from '../config/portal';
 import { WORKOUT_VIDEO_UPLOAD_RATE_LIMIT } from '../config/workoutVideo';
 import { createPortalController } from '../controllers/portalController';
 import { createPortalPlanController } from '../controllers/portalPlanController';
@@ -67,6 +67,12 @@ const createPortalRouter = ({
     message: 'Pediste subir varios videos seguidos. Espera unos minutos e intenta de nuevo.',
   });
   const portalProtect = createPortalProtect({ portalAuthService });
+  const linkLimiter = createRateLimiter({
+    ...PORTAL_LINK_LOOKUP_RATE_LIMIT,
+    enabled: env.rateLimitEnabled,
+    skipSuccessfulRequests: true,
+    message: 'Abriste varios enlaces que no sirven. Espera 15 minutos e intenta de nuevo.',
+  });
   // Shared by invitation and PIN: the same failed-attempt counter per IP, besides the lock per access.
   const attemptsLimiter = createRateLimiter({
     ...PORTAL_RATE_LIMIT,
@@ -76,6 +82,8 @@ const createPortalRouter = ({
   });
 
   router.use(noStore);
+  router.get('/invitations/:token', linkLimiter, controller.lookupLink);
+  router.post('/invitations/:token/login', attemptsLimiter, validate(portalPinSchema), controller.loginWithLink);
   router.post('/invitations/:token/accept', attemptsLimiter, validate(portalPinSchema), controller.acceptInvitation);
   router.post('/login', attemptsLimiter, validate(portalPinSchema), controller.login);
   router.post('/refresh', controller.refresh);

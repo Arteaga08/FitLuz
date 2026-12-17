@@ -27,7 +27,7 @@ const setPortalSessionCookies = (res: Response, env: CookieEnv, { accessToken, r
   });
 };
 
-// The recognized phone. Lasts as long as the longest possible access; the server decides whether it still works.
+// The recognized browser. Lasts as long as the longest possible access; the server decides whether it still works.
 const setPortalDeviceCookie = (res: Response, env: CookieEnv, deviceToken: string): void => {
   res.cookie(PORTAL_DEVICE_COOKIE, deviceToken, { ...baseOptions(env), maxAge: PORTAL_ACCESS_MAX_MS });
 };

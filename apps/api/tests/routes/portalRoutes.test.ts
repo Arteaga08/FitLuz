@@ -8,7 +8,7 @@ import { createJwtService } from '../../src/services/jwtService';
 import { createPlanCodec } from '../../src/services/planCodec';
 import { createFieldCipher } from '../../src/utils/fieldCipher';
 import { PIN, seedPortalPatient } from '../helpers/portalFixtures';
-import { BASE, PORTAL, buildTestApp, cookiePair, enroll, setCookies } from '../helpers/portalHttp';
+import { BASE, PORTAL, buildTestApp, cookiePair, enroll, invite, setCookies } from '../helpers/portalHttp';
 import type { Context } from '../helpers/portalHttp';
 import { useTestDatabase } from '../helpers/testDatabase';
 
@@ -134,6 +134,53 @@ describe('patient side: /portal', () => {
     const attempt = () => request(ctx.app).post(`${PORTAL}/invitations/${'a'.repeat(64)}/accept`).send({ pin: PIN });
     for (let index = 0; index < 5; index += 1) expect((await attempt()).status).toBe(404);
     expect((await attempt()).status).toBe(429);
+  });
+
+  it('tells the link page only which step to show', async () => {
+    const ctx = await buildTestApp();
+    const patient = await seedPortalPatient();
+    const token = await invite(ctx, patient.id);
+    const url = `${PORTAL}/invitations/${token}`;
+    const before = await request(ctx.app).get(url);
+    expect(before.body.data).toEqual({ step: 'create' });
+    expect(before.headers['cache-control']).toBe('no-store');
+    await request(ctx.app).post(`${url}/accept`).send({ pin: PIN });
+    expect((await request(ctx.app).get(url)).body.data).toEqual({ step: 'pin' });
+  });
+
+  it('enters from a second browser with the link and the PIN, keeping the first one in', async () => {
+    const ctx = await buildTestApp();
+    const patient = await seedPortalPatient();
+    const token = await invite(ctx, patient.id);
+    const url = `${PORTAL}/invitations/${token}`;
+    const first = cookiePair(await request(ctx.app).post(`${url}/accept`).send({ pin: PIN }), 'portal_device');
+    expect((await request(ctx.app).post(`${url}/login`).send({ pin: 'abc' })).status).toBe(400);
+    const res = await request(ctx.app).post(`${url}/login`).send({ pin: PIN });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toBeUndefined();
+    expect(setCookies(res)).toHaveLength(3);
+    for (const cookie of setCookies(res)) expect(cookie).toContain('HttpOnly');
+    for (const device of [first, cookiePair(res, 'portal_device')]) {
+      expect((await request(ctx.app).post(`${PORTAL}/login`).set('Cookie', device).send({ pin: PIN })).status).toBe(200);
+    }
+  });
+
+  it('names the reason of a refused PIN login, but not of a foreign origin', async () => {
+    const ctx = await buildTestApp();
+    const unknown = await request(ctx.app).post(`${PORTAL}/login`).send({ pin: PIN });
+    expect(unknown.body.code).toBe('portal_device_unknown');
+    const foreign = await request(ctx.app).post(`${PORTAL}/login`).set('Origin', 'https://evil.example').send({ pin: PIN });
+    expect(foreign.status).toBe(403);
+    expect(foreign.body).not.toHaveProperty('code');
+  });
+
+  it('limits link lookups apart from PIN attempts', async () => {
+    const ctx = await buildTestApp({ RATE_LIMIT_ENABLED: 'true' });
+    const lookup = () => request(ctx.app).get(`${PORTAL}/invitations/${'a'.repeat(64)}`);
+    for (let index = 0; index < 30; index += 1) expect((await lookup()).status).toBe(404);
+    expect((await lookup()).status).toBe(429);
+    const attempt = await request(ctx.app).post(`${PORTAL}/invitations/${'a'.repeat(64)}/login`).send({ pin: PIN });
+    expect(attempt.status).toBe(404);
   });
 
   it('rejects a request from a foreign origin', async () => {

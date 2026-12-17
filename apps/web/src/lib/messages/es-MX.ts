@@ -981,7 +981,7 @@ const messages = {
     },
     invite: 'Invitar a la libreta',
     inviting: 'Creando el enlace',
-    expires: (date: string) => `La invitación vence el ${date}. Si generas otra, esta deja de funcionar.`,
+    expires: (date: string) => `Si no crea su PIN antes del ${date}, el enlace vence. Si generas otro, este deja de funcionar.`,
     message: (name: string, url: string) => `Hola ${name}, entra a tu libreta de entrenamiento con este enlace: ${url}`,
     revoke: 'Revocar acceso',
     confirm: {
@@ -1257,6 +1257,7 @@ const messages = {
       digit: (position: number, total: number) => `Número ${position} de ${total}`,
       askForLink: 'Pídele a tu nutrióloga un enlace nuevo.',
       endedTitle: 'Tu acceso venció',
+      deviceUnknown: 'No reconocemos este navegador. Entra con el enlace que te mandó tu nutrióloga.',
       missing: 'Escribe tu PIN.',
       incomplete: 'El PIN tiene 6 números.',
       login: {
@@ -1265,9 +1266,16 @@ const messages = {
         submitting: 'Entrando',
         locked: 'Bloqueamos tu acceso. Pídele a tu nutrióloga un enlace nuevo.',
       },
+      // The personal link page, before and after the PIN exists.
+      link: {
+        title: 'Tu libreta',
+        pinText: 'Escribe tu PIN.',
+        loading: 'Abriendo tu enlace',
+        lockedTitle: 'Acceso bloqueado',
+      },
       create: {
         title: 'Crea tu PIN',
-        text: 'Son 6 números. Con ellos vas a entrar a tu libreta en este celular.',
+        text: 'Son 6 números. Guarda este enlace: con él y tu PIN entras desde cualquier celular o computadora.',
         confirm: 'Repite tu PIN',
         submit: 'Crear PIN',
         submitting: 'Creando',

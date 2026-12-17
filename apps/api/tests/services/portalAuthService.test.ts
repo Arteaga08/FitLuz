@@ -49,7 +49,7 @@ describe('portalAuthService.acceptInvitation', () => {
     expect(stored).not.toContain(session.refresh.token);
   });
 
-  it('works only once, even with two simultaneous requests', async () => {
+  it('creates the PIN only once, even with two simultaneous requests', async () => {
     const { auth, token } = await invited();
     const results = await Promise.allSettled([auth.acceptInvitation(token, PIN), auth.acceptInvitation(token, PIN)]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
@@ -129,8 +129,144 @@ describe('portalAuthService.login', () => {
   });
 });
 
+// A browser that is not recognized yet enters with the link and the PIN.
+const secondBrowser = async (context: Awaited<ReturnType<typeof enrolled>>) => ({
+  ...context,
+  other: await context.auth.loginWithLink(context.token, PIN),
+});
+
+const statusOf = async (promise: Promise<unknown>) =>
+  promise.then(
+    () => 200,
+    (error: { statusCode: number }) => error.statusCode,
+  );
+
+describe('portalAuthService.lookupLink', () => {
+  it('asks to create the PIN first and for the PIN afterwards, saying nothing about the patient', async () => {
+    const { auth, token } = await invited();
+    expect(await auth.lookupLink(token)).toEqual({ step: 'create' });
+    await auth.acceptInvitation(token, PIN);
+    expect(await auth.lookupLink(token)).toEqual({ step: 'pin' });
+  });
+
+  it('says a locked access is locked', async () => {
+    const { auth, token, session } = await enrolled();
+    for (let attempt = 1; attempt <= 5; attempt += 1) await auth.login(session.deviceToken, '999111').catch(() => undefined);
+    await expect(auth.lookupLink(token)).rejects.toMatchObject({ statusCode: 423 });
+    await expect(auth.loginWithLink(token, PIN)).rejects.toMatchObject({ statusCode: 423 });
+  });
+
+  it('answers the same 404 to a malformed, unknown or expired link', async () => {
+    let at = new Date();
+    const { auth, token } = await invited(build(() => at));
+    await expect(auth.lookupLink('zzz')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(auth.lookupLink('a'.repeat(64))).rejects.toMatchObject({ statusCode: 404 });
+    await expect(auth.loginWithLink(token, PIN)).rejects.toMatchObject({ statusCode: 404 });
+    at = new Date(at.getTime() + 8 * DAY_MS);
+    await expect(auth.lookupLink(token)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('keeps the link alive past 7 days once the PIN exists', async () => {
+    let at = new Date();
+    const context = await enrolled(build(() => at));
+    await seedAppointment(context.patient.id, new Date(at.getTime() + 30 * DAY_MS));
+    at = new Date(at.getTime() + 20 * DAY_MS);
+    expect(await context.auth.lookupLink(context.token)).toEqual({ step: 'pin' });
+    await expect(context.auth.loginWithLink(context.token, PIN)).resolves.toBeDefined();
+  });
+
+  it('kills the old link when a new one is issued', async () => {
+    const { auth, invitations, patient, token } = await enrolled();
+    await invitations.invite(patient.id, TEST_ACTOR);
+    await expect(auth.lookupLink(token)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(auth.loginWithLink(token, PIN)).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('portalAuthService.loginWithLink', () => {
+  const storedDevices = async () => (await PatientAccess.findOne().lean())?.devices ?? [];
+
+  it('recognizes a second browser without forgetting the first', async () => {
+    const { auth, session, other } = await secondBrowser(await enrolled());
+    expect(other.deviceToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(other.deviceToken).not.toBe(session.deviceToken);
+    await expect(auth.login(other.deviceToken, PIN)).resolves.toBeDefined();
+    await expect(auth.login(session.deviceToken, PIN)).resolves.toBeDefined();
+    await expect(auth.authenticate(session.accessToken)).resolves.toBeDefined();
+    await expect(auth.authenticate(other.accessToken)).resolves.toBeDefined();
+    expect(JSON.stringify(await storedDevices())).not.toContain(other.deviceToken);
+  });
+
+  it('does not add a browser that is already recognized', async () => {
+    const { auth, token, session } = await enrolled();
+    const again = await auth.loginWithLink(token, PIN, session.deviceToken);
+    expect(again.deviceToken).toBe(session.deviceToken);
+    expect(await storedDevices()).toHaveLength(1);
+  });
+
+  it('replaces the cookie of a browser that another patient was using', async () => {
+    const context = build();
+    const first = await enrolled(context);
+    const second = await invited(context);
+    await context.auth.acceptInvitation(second.token, '730264');
+    const own = await context.auth.loginWithLink(second.token, '730264', first.session.deviceToken);
+    expect(own.deviceToken).not.toBe(first.session.deviceToken);
+    await expect(context.auth.login(first.session.deviceToken, PIN)).resolves.toBeDefined();
+  });
+
+  it('keeps at most 5 browsers, dropping the least recently used', async () => {
+    let at = new Date();
+    const context = await enrolled(build(() => at));
+    const tick = () => (at = new Date(at.getTime() + 1000));
+    const tokens = [context.session.deviceToken];
+    for (let index = 0; index < 4; index += 1) {
+      tick();
+      tokens.push((await context.auth.loginWithLink(context.token, PIN)).deviceToken);
+    }
+    tick();
+    await context.auth.login(tokens[0]!, PIN);
+    tick();
+    await context.auth.loginWithLink(context.token, PIN);
+    expect(await storedDevices()).toHaveLength(5);
+    await expect(context.auth.login(tokens[1]!, PIN)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(context.auth.login(tokens[0]!, PIN)).resolves.toBeDefined();
+  });
+
+  it('shares the 5 attempts with the recognized browser', async () => {
+    const { auth, token, session } = await enrolled();
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      expect(await statusOf(auth.login(session.deviceToken, '999111'))).toBe(401);
+      expect(await statusOf(auth.loginWithLink(token, '999111'))).toBe(401);
+    }
+    expect(await statusOf(auth.loginWithLink(token, '999111'))).toBe(423);
+    expect(await statusOf(auth.login(session.deviceToken, PIN))).toBe(423);
+    expect(await PortalSession.countDocuments()).toBe(0);
+  });
+
+  it('never checks more than 5 PINs when they arrive together', async () => {
+    const { auth, token } = await enrolled();
+    const results = await Promise.allSettled(Array.from({ length: 12 }, () => auth.loginWithLink(token, '999111')));
+    const wrongPin = results.filter((result) => result.status === 'rejected' && result.reason.statusCode === 401);
+    expect(wrongPin.length).toBeLessThanOrEqual(4);
+    expect((await PatientAccess.findOne().lean())?.status).toBe('locked');
+  });
+});
+
+describe('portalAuthService.login refusals', () => {
+  it('tells an unrecognized browser apart from an access that ended', async () => {
+    let at = new Date();
+    const context = await enrolled(build(() => at));
+    await expect(context.auth.login('', PIN)).rejects.toMatchObject({ statusCode: 403, code: 'portal_device_unknown' });
+    await expect(context.auth.login('b'.repeat(64), PIN)).rejects.toMatchObject({ statusCode: 403, code: 'portal_device_unknown' });
+    at = new Date(at.getTime() + 61 * DAY_MS);
+    await expect(context.auth.login(context.session.deviceToken, PIN)).rejects.toMatchObject({ statusCode: 403, code: 'portal_access_ended' });
+  });
+});
+
 describe('portalAuthService immediate cuts', () => {
-  const expectCut = async ({ auth, session }: Awaited<ReturnType<typeof enrolled>>) => {
+  const expectCut = async ({ auth, session, token }: Awaited<ReturnType<typeof enrolled>>) => {
+    await expect(auth.lookupLink(token)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(auth.loginWithLink(token, PIN)).rejects.toMatchObject({ statusCode: 404 });
     await expect(auth.authenticate(session.accessToken)).rejects.toMatchObject({ statusCode: 403 });
     await expect(auth.login(session.deviceToken, PIN)).rejects.toMatchObject({ statusCode: 403 });
     await expect(auth.refresh(session.refresh.token)).rejects.toMatchObject({ statusCode: expect.any(Number) });

@@ -37,7 +37,7 @@ const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now 
     await Promise.all([PatientAccess.deleteMany({ patientId }), sessions.purgeForPatient(patientId)]);
   };
 
-  // Each invitation replaces the previous one together with its PIN, phone and sessions.
+  // Each invitation replaces the previous one together with its PIN, browsers and sessions.
   const invite = async (patientId: string, actor: Actor): Promise<PortalInvitationDto> => {
     const patient = await requirePatient(patientId);
     if (patient.status !== 'active') throw new AppError(INACTIVE_MESSAGE, 409);
@@ -51,7 +51,7 @@ const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now 
       { patientId },
       {
         $set: { status: 'invited', invitationHash: hashToken(token), invitationExpiresAt: expiresAt, issuedAt, noticeVersion, failedPinAttempts: 0 },
-        $unset: { pinHash: 1, deviceHash: 1, lastLoginAt: 1, endReason: 1 },
+        $unset: { pinHash: 1, devices: 1, lastLoginAt: 1, endReason: 1 },
         $inc: { generation: 1 },
       },
       { upsert: true },
@@ -92,7 +92,7 @@ const createPortalInvitationService = ({ rules, sessions, audit, clientUrl, now 
       { patientId },
       {
         $set: { status: 'revoked' },
-        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, deviceHash: 1, endReason: 1 },
+        $unset: { invitationHash: 1, invitationExpiresAt: 1, pinHash: 1, devices: 1, endReason: 1 },
         $inc: { generation: 1 },
       },
     );

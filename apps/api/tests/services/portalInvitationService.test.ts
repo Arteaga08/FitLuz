@@ -34,17 +34,17 @@ describe('portalInvitationService.invite', () => {
     expect(stored).not.toContain(token);
   });
 
-  it('cuts the previous PIN, phone and sessions', async () => {
+  it('cuts the previous PIN, browsers and sessions', async () => {
     const { invitations, sessions } = build();
     const patient = await seedPortalPatient();
     await invitations.invite(patient.id, TEST_ACTOR);
-    await PatientAccess.updateOne({}, { $set: { status: 'locked', pinHash: 'x', deviceHash: 'y', failedPinAttempts: 5 } });
+    await PatientAccess.updateOne({}, { $set: { status: 'locked', pinHash: 'x', devices: [{ hash: 'y', createdAt: new Date(), lastUsedAt: new Date() }], failedPinAttempts: 5 } });
     await sessions.issue(patient.id, 1);
     await invitations.invite(patient.id, TEST_ACTOR);
     const access = await PatientAccess.findOne().lean();
     expect(access).toMatchObject({ status: 'invited', failedPinAttempts: 0, generation: 2 });
     expect(access?.pinHash).toBeUndefined();
-    expect(access?.deviceHash).toBeUndefined();
+    expect(access?.devices).toBeUndefined();
     expect(await PortalSession.countDocuments()).toBe(0);
   });
 

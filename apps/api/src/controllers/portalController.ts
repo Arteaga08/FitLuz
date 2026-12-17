@@ -15,7 +15,7 @@ type PortalControllerDeps = {
   env: Pick<Env, 'cookieSecure'>;
 };
 
-// An unknown device and a missing cookie get the same answer from the service.
+// An unknown browser and a missing cookie get the same answer from the service.
 const NO_DEVICE = '';
 
 const createPortalController = ({ portalAuthService, portalRoutineService, env }: PortalControllerDeps) => ({
@@ -25,6 +25,18 @@ const createPortalController = ({ portalAuthService, portalRoutineService, env }
     setPortalSessionCookies(res, env, tokens);
     setPortalDeviceCookie(res, env, deviceToken);
     sendResponse(res, { message: 'Listo, ya puedes entrar.' });
+  }),
+  lookupLink: asyncHandler(async (req, res) => {
+    const data = await portalAuthService.lookupLink(String(req.params.token));
+    sendResponse(res, { message: 'Tu enlace.', data });
+  }),
+  loginWithLink: asyncHandler(async (req, res) => {
+    const { pin } = req.body as { pin: string };
+    const current = readCookie(req, PORTAL_DEVICE_COOKIE);
+    const { deviceToken, ...tokens } = await portalAuthService.loginWithLink(String(req.params.token), pin, current);
+    setPortalSessionCookies(res, env, tokens);
+    setPortalDeviceCookie(res, env, deviceToken);
+    sendResponse(res, { message: 'Entraste.' });
   }),
   login: asyncHandler(async (req, res) => {
     const { pin } = req.body as { pin: string };
